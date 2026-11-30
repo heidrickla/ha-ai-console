@@ -1,10 +1,12 @@
-// Local runs only. `mock <port>` serves what the add-on pulls (the router's /routes, /cloud and /health
-// and Home Assistant's /template and /states) from the fixtures with their times moved to now.
+// Local runs only. `mock <port>` serves what the add-on pulls (the router's /routes, /cloud and /health,
+// Home Assistant's /template and /states, the model proxy's management API under /v8/management, and
+// forge-review's API under /api, both taking any bearer key) from the fixtures with their times moved to now.
 // `seed <addon-url>` pushes quota, meter and routes with synthetic history to a running add-on, for screenshots.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import http from 'node:http';
+import { managementFixture } from './management-demo.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const fx = (n) => JSON.parse(readFileSync(join(root, 'fixtures', n), 'utf8'));
@@ -85,6 +87,18 @@ const mode = process.argv[2];
 if (mode === 'mock') {
   const delta = Date.now() - FIXTURE_NOW;
   const routerEvents = events(Date.now()).filter((e) => e.caller !== 'delegate');
+  // The proxy's usage queue is a destructive read: the records are handed over once.
+  let queue = fx('proxy-usage-queue.json').map((r) => r && typeof r === 'object' && r.timestamp ? { ...r, timestamp: iso(Date.parse(r.timestamp) + delta) } : r);
+  // forge-review's answers were captured live; their times move by the capture's own age.
+  const reviewFixture = fx('forge-review.json');
+  const captured = Math.max(...reviewFixture['/api/pushes'].map((p) => Date.parse(p.finished_at || p.created_at)));
+  const reviews = shift(reviewFixture, Date.now() - captured);
+  // Blast radius: push 9 carries the live ready pack, 3 the failed and 1 the retried pending shape.
+  const blast = fx('forge-review-blast.json');
+  Object.assign(reviews, {
+    '/api/pushes/9/blast': { ...blast['/api/pushes/52/blast'], push: 9 }, '/api/pushes/9/blast/prompt': blast['/api/pushes/52/blast/prompt'],
+    '/api/pushes/3/blast': { ...blast['/api/pushes/6/blast'], push: 3 }, '/api/pushes/1/blast': { ...blast['/api/pushes/7/blast'], push: 1 },
+  });
   const body = (name) => name === 'routes' ? { v: 1, at: iso(Date.now()), capacity: 2000, events: routerEvents } : shift(fx(name + '.json'), delta);
   http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x');
@@ -94,12 +108,36 @@ if (mode === 'mock') {
     if (u.pathname === '/health') return send(200, body('health'));
     if (u.pathname === '/ha/template') return send(200, null, JSON.stringify(fx('ha-entities.json')));
     if (u.pathname === '/ha/states') return send(200, fx('ha-states.json'));
+    if (u.pathname.startsWith('/api/')) {
+      if (!/^Bearer \S/.test(req.headers.authorization || '')) return send(401, { error: 'bearer token required' });
+      if (req.method !== 'GET') return send(200, { ok: true });
+      let answer = reviews[u.pathname];
+      if (u.pathname === '/api/pushes') {
+        // forge-review's own filters: a repo, an outcome (null is pending), and a limit.
+        const { repo, outcome, limit } = Object.fromEntries(u.searchParams);
+        answer = answer.filter((p) => (!repo || p.repo === repo) && (!outcome || (p.outcome ?? 'pending') === outcome)).slice(0, Number(limit) || 100);
+      }
+      if (answer === undefined) return send(404, null, '');
+      return typeof answer === 'string' ? send(200, null, answer) : send(200, answer);
+    }
+    if (u.pathname.startsWith('/v8/management/')) {
+      if (!/^Bearer \S/.test(req.headers.authorization || '')) return send(401, { error: 'missing management key' });
+      if (u.pathname === '/v8/management/credentials') {
+        const data = shift(fx('proxy-credentials.json'), delta);
+        data.files.forEach((row) => { if (row.account_type === 'oauth') row.source = 'file'; });
+        return send(200, data);
+      }
+      if (managementFixture(u.pathname, res, send)) return;
+      if (u.pathname === '/v8/management/observability/usage/queue') { const out = queue; queue = []; return send(200, out); }
+      if (u.pathname === '/v8/management/credentials/quota/read' && req.method === 'POST') return send(200, { ok: true });
+    }
     send(404, { error: 'not found' });
-  }).listen(Number(process.argv[3]), '127.0.0.1', () => console.log('mock upstream listening on ' + process.argv[3]));
+  }).listen(Number(process.argv[3]), '127.0.0.1', function () { console.log('mock upstream listening on ' + this.address().port); });
 } else if (mode === 'seed') {
   const now = Date.now(), base = process.argv[3];
   const quota = shift(fx('quota.json'), now - FIXTURE_NOW);
-  const feeds = { quota, meter: synthetic(now), routes: { v: 1, at: iso(now), source: 'workstation', events: events(now).filter((e) => e.caller === 'delegate').map((e) => ({ id: e.id, t: e.t, caller: 'delegate', route: e.route, model: e.model, ok: e.ok, tool_calls: 10 + Math.floor(rnd() * 80) })) } };
+  const projects = fx('projects.json');
+  const feeds = { projects: shift(projects, now - Date.parse(projects.at)), quota, meter: synthetic(now), routes: { v: 1, at: iso(now), source: 'workstation', events: events(now).filter((e) => e.caller === 'delegate').map((e) => ({ id: e.id, t: e.t, caller: 'delegate', route: e.route, model: e.model, ok: e.ok, tool_calls: 10 + Math.floor(rnd() * 80) })) } };
   for (const [name, doc] of Object.entries(feeds)) {
     const r = await fetch(`${base}/api/feed/${name}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(doc) });
     console.log(name, r.status, r.status === 204 ? '' : await r.text());

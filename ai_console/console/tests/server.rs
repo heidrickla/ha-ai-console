@@ -85,6 +85,11 @@ fn the_page_carries_its_security_headers() {
             .unwrap()
             .contains("default-src 'none'")
     );
+    let csp = header(&a, "content-security-policy").unwrap();
+    assert!(
+        csp.contains("style-src 'self'") && csp.contains("script-src 'self'"),
+        "the theme files come from the same origin"
+    );
     assert_eq!(header(&a, "x-content-type-options"), Some("nosniff"));
     assert_eq!(header(&a, "cache-control"), Some("no-store"));
     assert_eq!(
@@ -339,4 +344,25 @@ fn two_hundred_stalled_connections_do_not_keep_the_page_from_answering() {
         started.elapsed()
     );
     drop(held);
+}
+
+#[test]
+fn lan_identity_headers_do_not_personalize_or_authorize_access() {
+    let w = start("wire-identity", &[]);
+    let raw = b"GET /api/proxy/access HTTP/1.1\r\nHost: x\r\nX-Ingress-Path: /api/hassio_ingress/example\r\nX-Forwarded-For: 192.0.2.20\r\nX-Remote-User-Display-Name: Alex Chen\r\n\r\n";
+    let reply = one_shot(&w, raw);
+    assert_eq!(reply.status, 200);
+    let access: serde_json::Value = serde_json::from_slice(&reply.body).unwrap();
+    assert_eq!(access["writable"], false);
+    assert_eq!(access["display_name"], serde_json::Value::Null);
+    let reply = one_shot(&w, b"GET /api/proxy/access HTTP/1.1\r\nHost: x\r\n\r\n");
+    let access: serde_json::Value = serde_json::from_slice(&reply.body).unwrap();
+    assert_eq!(access["display_name"], serde_json::Value::Null);
+}
+
+#[test]
+fn a_lan_proxy_refresh_is_refused_on_the_wire_before_the_body() {
+    let w = start("wire-refresh", &["127.0.0.1"]);
+    let raw = b"POST /api/proxy/refresh HTTP/1.1\r\nHost: x\r\nContent-Length: 100\r\n\r\n";
+    assert_eq!(one_shot(&w, raw).status, 403);
 }

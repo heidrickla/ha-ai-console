@@ -1,25 +1,78 @@
 (function () {
 'use strict';
 const NS = 'http://www.w3.org/2000/svg';
-const FEEDS = ['quota', 'meter', 'routes', 'router', 'cloud', 'health', 'harness'];
-const FEED_LABEL = { quota: 'quota', meter: 'meter', routes: 'routes', router: 'router', cloud: 'cloud', health: 'hosts', harness: 'harness' };
+const FEED_LABEL = { projects: 'projects', quota: 'quota', meter: 'meter', routes: 'routes', router: 'router', cloud: 'cloud', health: 'hosts', harness: 'harness', drift: 'drift', proxy: 'proxy', proxy_usage: 'proxy usage', reviews: 'reviews' };
 const CALLERS = ['voice', 'background', 'delegate'];
 const WINDOWS = { '5m': 300, '1h': 3600, '24h': 86400 };
 const POLL_MS = 15000;
 const FETCH_MS = 10000;
 const DAY = 86400000;
 const S = {
-  feeds: {}, raw: '', skew: 0, fetchedAt: 0, tab: 'usage', win: '1h', trend: 'day',
+  feeds: {}, raw: '', skew: 0, fetchedAt: 0, tab: 'projects-overview', win: '1h', trend: 'day',
   filters: { model: '', label: '', status: '' }, offline: null, loaded: false, rendered: false,
+  cliproxy: { configured: false }, reviews: { configured: false }, showEmails: false, proxyTab: 'all', proxyWin: 'hour', closed: new Set(), openModels: new Set(), notes: new Map(),
+};
+const MANAGE_TABS = ['accounts', 'client-keys', 'config', 'api-keys', 'logs', 'request-tester'];
+const ORACLE_TABS = ['projects', 'questions'];
+const REVIEW_TABS = ['reviews', 'review-learnings', 'review-rules', 'review-security', 'review-scanners'];
+
+/* Each feed's cadence, one line per feed, checked against the Cadence table of docs/feeds.md:
+   its names, where it comes from, how often its producer sends or the add-on pulls it (every, in
+   seconds), when it reads late (late), when a reading carried inside it reads stale (reading: a plan
+   window's read_at, a proxy login's pace observed from its own traffic, the nightly drift check's
+   checked_at; null when the feed carries none), and what
+   an error on it means (source: the source failed; save: the add-on could not save a push, the
+   reading itself is fine). Every staleness judgement on the page reads it: the strip, the notice,
+   cards and tones. Which tabs show a feed is not here: it comes from the pages that read it. */
+const SOURCES = {
+  projects: { name: 'Project cards and questions', short: 'Cards', from: 'the oracle CLI', every: 600, late: 1200, reading: null, error: 'source' },
+  quota: { name: 'Plan usage (Claude and Codex)', short: 'Plan usage', from: 'the workstation', every: 600, late: 1200, reading: 1200, error: 'save' },
+  meter: { name: 'API spend', short: 'Spend', from: 'the cost meter', every: 600, late: 1200, reading: null, error: 'save' },
+  routes: { name: 'Subagent and Codex calls', short: 'Agent calls', from: 'the workstation', every: 600, late: 1200, reading: null, error: 'save' },
+  router: { name: 'Router calls', short: 'Router', from: 'the router', every: 60, late: 120, reading: null, error: 'source' },
+  cloud: { name: 'Cloud limits and backoff', short: 'Limits', from: 'the router', every: 60, late: 120, reading: null, error: 'source' },
+  health: { name: 'Model hosts', short: 'Hosts', from: 'the router', every: 60, late: 120, reading: null, error: 'source' },
+  proxy: { name: 'Proxy logins and quotas', short: 'Logins', from: 'the model proxy', every: 60, late: 120, reading: 1800, error: 'source' },
+  proxy_usage: { name: 'Proxy requests', short: 'Proxy', from: 'the model proxy', every: 15, late: 30, reading: null, error: 'source' },
+  reviews: { name: 'Code review and security watch', short: 'Reviews', from: 'forge-review', every: 60, late: 120, reading: null, error: 'source' },
+  harness: { name: 'Agent harness pass rates', short: 'Harness', from: 'Home Assistant', every: 300, late: 600, reading: null, error: 'source' },
+  drift: { name: 'Training-data drift check', short: 'Drift', from: 'tracegen', every: 600, late: 3600, reading: 93600, error: 'source' },
 };
 
+/* The six tabs and their pages, read from the page's own navigation: one main tab, then its
+   pages with Overview first. A page's view is its data-tab, the URL hash is main/slug, and
+   data-feeds lists the feeds the page reads. A tab's strip is the feeds its pages read, in the
+   order of SOURCES; its Overview reads what its pages do. */
+const NAV = new Map([...document.querySelectorAll('[data-subnav]')].map((nav) => [nav.dataset.subnav, {
+  id: nav.dataset.subnav,
+  label: document.querySelector('[data-main="' + nav.dataset.subnav + '"]').textContent,
+  blurb: nav.dataset.blurb,
+  sources: Object.keys(SOURCES).filter((n) => [...nav.querySelectorAll('[data-feeds]')].some((b) => b.dataset.feeds.split(' ').includes(n))),
+  nav,
+  pages: [...nav.querySelectorAll('[data-tab]')].map((b) => ({ tab: b.dataset.tab, slug: b.dataset.slug, label: b.textContent, what: b.dataset.what || '',
+    feeds: (b.dataset.feeds || '').split(' ').filter(Boolean) })),
+}]));
+const MAIN_OF = new Map([...NAV.values()].flatMap((m) => m.pages.map((p) => [p.tab, m])));
+const TABS = [...MAIN_OF.keys()];
+const overviewOf = (main) => main + '-overview';
+
+
 /* ---------- small helpers ---------- */
+// Enumerated attributes take tokens, so a boolean there renders as its word: "true"/"false" for
+// ARIA states, spellcheck, draggable and contenteditable, "yes"/"no" for translate. Anywhere else a
+// boolean is an HTML boolean attribute, present when true and absent when false.
+const TRUE_FALSE = new Set(['spellcheck', 'draggable', 'contenteditable']);
+function token(k, v) {
+  if (typeof v !== 'boolean') return v;
+  if (k === 'translate') return v ? 'yes' : 'no';
+  return k.startsWith('aria-') || TRUE_FALSE.has(k) ? String(v) : v;
+}
 function fill(e, attrs, kids) {
   for (const k in attrs || {}) {
-    const v = attrs[k];
+    const v = token(k, attrs[k]);
     if (v == null || v === false) continue;
     if (k === 'class') e.setAttribute('class', v);
-    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k.startsWith('on')) listen(e, k.slice(2), v);
     else e.setAttribute(k, v === true ? '' : String(v));
   }
   for (const kid of kids.flat(Infinity)) {
@@ -27,6 +80,14 @@ function fill(e, attrs, kids) {
     e.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
   }
   return e;
+}
+// An element's handlers sit behind one listener per event type, so a reconciled node can take the
+// handlers of the render that replaced it.
+const HANDLERS = Symbol('handlers');
+function listen(e, type, handler) {
+  const handlers = e[HANDLERS] ??= {};
+  if (!(type in handlers)) e.addEventListener(type, (event) => e[HANDLERS][type]?.(event));
+  handlers[type] = handler;
 }
 const h = (tag, attrs, ...kids) => fill(document.createElement(tag), attrs, kids);
 const s = (tag, attrs, ...kids) => fill(document.createElementNS(NS, tag), attrs, kids);
@@ -36,6 +97,29 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const isNum = (x) => typeof x === 'number' && isFinite(x);
 const nowMs = () => Date.now() + S.skew;
 const p2 = (n) => String(n).padStart(2, '0');
+
+/* One reader for the console's replies: the body as JSON, or as text for a text route. A failure
+   throws an Error with the HTTP status and, when the body is the console's JSON, its reason and
+   whether forge-review does not offer the route yet; an ingress or proxy error page says its status. */
+async function readReply(path, { body, method = 'POST', text = false } = {}) {
+  const signal = AbortSignal.timeout(32000);
+  const init = body === undefined ? { signal } : {
+    method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal,
+  };
+  const reply = await fetch(path, { ...init, cache: 'no-store' });
+  const raw = await reply.text();
+  if (!reply.ok) {
+    let said = {};
+    try { said = JSON.parse(raw) || {}; } catch { said = {}; }
+    throw Object.assign(new Error(typeof said.error === 'string' ? said.error : 'HTTP ' + reply.status),
+      { status: reply.status, unavailable: said.unavailable === true });
+  }
+  return text ? raw : JSON.parse(raw);
+}
+
+function requestJson(path, body, method = 'POST') {
+  return readReply(path, { body, method });
+}
 
 function trim1(x) { return (x < 100 ? x.toFixed(1) : String(Math.round(x))).replace(/\.0$/, ''); }
 function fmtN(n) {
@@ -78,7 +162,7 @@ function store(key, val) {
 /* A list collapsed to its newest rows; the choice is kept per list. */
 const SHORT = 10;
 const expander = (key, redraw) => {
-  const btn = h('button', { type: 'button', class: 'btn', 'data-expand': key, onclick: () => { store('open.' + key, store('open.' + key) === '1' ? '0' : '1'); redraw(); } });
+  const btn = h('button', { type: 'button', class: 'ghost', 'data-expand': key, onclick: () => { store('open.' + key, store('open.' + key) === '1' ? '0' : '1'); redraw(); } });
   return {
     btn,
     rows: (all) => {
@@ -91,10 +175,11 @@ const expander = (key, redraw) => {
   };
 };
 
-/* Color follows the entity: the first seven names seen in a namespace keep slots 1 to 7, later ones fold into Other.
-   A Map keeps a feed string such as "constructor" or "__proto__" from meaning anything but a name. */
+/* A Map preserves each name's slot across views without special property names. */
+const ROUTE_TONES = ['cyan', 'amber', 'teal', 'violet', 'pink', 'lime', 'blue'];
+const MODEL_TONES = ['violet', 'pink', 'teal', 'lime', 'cyan', 'amber', 'blue'];
 const slotMaps = new Map();
-function slot(ns, name) {
+function slotIndex(ns, name) {
   let m = slotMaps.get(ns);
   if (!m) {
     m = new Map();
@@ -108,29 +193,44 @@ function slot(ns, name) {
     m.set(name, m.size);
     store('slots.' + ns, JSON.stringify([...m.keys()]));
   }
-  const i = m.get(name);
-  return i < 7 ? 'var(--s' + (i + 1) + ')' : 'var(--other)';
+  return m.get(name);
 }
+const seriesColor = (tone) => 'var(--' + tone + ')';
+const routeColor = (name) => seriesColor(ROUTE_TONES[slotIndex('route', name)] || 'dim');
+const modelTone = (name) => MODEL_TONES[Math.min(slotIndex('model', name), MODEL_TONES.length - 1)];
 const own = (o, k) => (o && typeof o === 'object' && Object.hasOwn(o, k) ? o[k] : undefined);
 const dict = () => Object.create(null);
 
 /* One card or section that throws shows its own error and leaves the rest of the view drawn. */
 function errorCard(label, e) {
-  return h('div', { class: 'card note bad', 'data-error': label }, '✕ ' + label + ' could not be drawn: ' + String((e && e.message) || e));
+  return h('div', { class: 'banner error', 'data-error': label }, '✕ ' + label + ' could not be drawn: ' + String((e && e.message) || e));
 }
 function guard(label, fn) {
   try { return fn(); } catch (e) { return errorCard(label, e); }
 }
 
-function feedData(name) { const f = S.feeds[name]; return f && f.present ? f.data : null; }
-function feedAge(name) { const f = S.feeds[name]; return f && f.present ? f.age_s + (nowMs() - S.fetchedAt) / 1000 : null; }
+/* A card's title row in the theme's form: a dot, the title, and the extras pushed right. */
+const head = (title, ...extras) => h('h2', null, h('i'), title, extras.some(Boolean) ? h('span', { class: 'r' }, extras) : null);
+
+/* The horizontal padding and border of a card, which a chart's width leaves out. */
+const CARD_PAD = 38;
+const span = (cls, el) => { el.classList.add(cls); return el; };
+
+/* Every feed a page reads goes through feedOf. A page's feeds are declared on its button
+   (data-feeds), and the tab's freshness strip and the notice's tabs are made from that; the page
+   check holds every read made through here to the declaration of the page open. */
+function feedOf(name) { return S.feeds[name]; }
+const ageOf = (f) => f && f.present ? f.age_s + (nowMs() - S.fetchedAt) / 1000 : null;
+function feedData(name) { const f = feedOf(name); return f && f.present ? f.data : null; }
+function feedAge(name) { return ageOf(feedOf(name)); }
 
 /* ---------- tooltip: one element; hover and keyboard focus show the same rows ---------- */
 function tipShow(evt, title, rows) {
   const t = $('tip');
   t.replaceChildren(
     title ? h('div', { class: 't' }, title) : null,
-    rows.map((r) => h('div', { class: 'r' }, h('span', null, r.color ? h('i', { class: 'k', style: 'background:' + r.color }) : null, r.label), h('b', null, r.value))));
+    ...rows.map((r) => r.text != null ? h('div', { class: 's' }, r.text)
+      : h('div', { class: 'r' }, h('span', null, r.color ? h('i', { class: 'k', style: 'background:' + r.color }) : null, r.label), h('b', null, r.value))));
   t.hidden = false;
   let x, y;
   if (evt.clientX != null && evt.type !== 'focus') { x = evt.clientX; y = evt.clientY; }
@@ -152,56 +252,143 @@ function bindTip(el, fn) {
 
 /* ---------- shared pieces ---------- */
 function noData(feed, what) {
-  const f = S.feeds[feed];
+  const f = feedOf(feed);
   const age = feedAge(feed);
-  return h('div', { class: 'nodata', 'data-nodata': feed },
+  return h('div', { class: 'empty block', 'data-nodata': feed },
     h('b', null, 'No data yet. '), what || '',
     ' The ', FEED_LABEL[feed] || feed, ' feed ', age == null ? 'has not been received.' : 'was last read ' + fmtDur(age) + ' ago.',
     f && f.error ? h('div', { class: 'sub' }, 'Last error: ' + f.error) : null);
 }
 function feedNote(feed, text) {
-  const f = S.feeds[feed];
+  const f = feedOf(feed);
   const age = feedAge(feed);
   return h('p', { class: 'note', 'data-nodata': feed }, 'No data yet: ', text, ' (', FEED_LABEL[feed] || feed, ' feed ', age == null ? 'never received' : fmtDur(age) + ' old', f && f.error ? '; last error: ' + f.error : '', ').');
 }
 function winSelect() {
-  return h('div', { class: 'filters', role: 'group', 'aria-label': 'Window' },
-    Object.keys(WINDOWS).map((k) => h('button', { type: 'button', class: 'btn', 'data-win': k, 'aria-pressed': S.win === k, onclick: () => { S.win = k; render(); } },
+  return h('div', { class: 'chips', role: 'group', 'aria-label': 'Window' },
+    Object.keys(WINDOWS).map((k) => h('button', { type: 'button', 'data-win': k, 'aria-pressed': S.win === k, onclick: () => { S.win = k; render(); } },
       k === '5m' ? '5 min' : k === '1h' ? '1 h' : '24 h')));
 }
-function legendItem(color, text) { return h('span', null, h('i', { style: 'background:' + color }), text); }
+function legendItem(color, text) { return h('span', null, h('i', { class: 'dot', style: 'background:' + color }), text); }
 
-function meterBar(pct, severity, tick) {
-  return h('div', { class: 'meter', role: 'meter', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(pct) },
-    h('div', { class: 'fill' + (severity ? ' ' + severity : ''), style: 'width:' + clamp(pct, 0, 100) + '%' }),
-    tick != null ? h('div', { class: 'tick', style: 'left:' + clamp(tick, 0, 100) + '%', title: 'Share of the window elapsed' }) : null);
+function barFill(pct, tone) {
+  const width = isNum(pct) ? clamp(pct, 0, 100) : 100;
+  return h('b', { class: 'f-' + (isNum(pct) ? tone : 'unk'), style: 'width:' + width + '%', hidden: width === 0 });
+}
+const paceTick = (pct) => pct == null ? null : h('i', { class: 'tick', style: 'left:' + clamp(pct, 0, 100) + '%', title: 'Pace point: where usage should be by now' });
+const segment = (pct, tone, attrs, tick) => h('span', { ...attrs, class: tick != null ? 'bar' : null }, barFill(pct, tone), paceTick(tick));
+const weightedSegment = (weight, tone, pct = 100) => weight > 0 ? segment(pct, tone, { style: 'flex:' + weight }) : null;
+const limitTone = (pct, attention = false) => attention || pct >= 75 ? 'warn' : 'ok';
+
+function meterBar(pct, tone, label, tick) {
+  const value = isNum(pct) ? Math.round(clamp(pct, 0, 100)) : null;
+  const reading = value == null ? { role: 'img', 'aria-label': label + ': unknown' }
+    : { role: 'meter', 'aria-label': label, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': value };
+  return h('div', { class: 'bar', ...reading }, barFill(pct, tone), paceTick(tick));
 }
 
-/* ---------- header ---------- */
+/* ---------- freshness and the header notice ---------- */
+const everyText = (s) => s < 60 ? s + ' s' : s < 3600 ? Math.round(s / 60) + ' min' : Math.round(s / 3600) + ' h';
+const sourceShown = (n) => n === 'proxy' || n === 'proxy_usage' ? !!S.cliproxy.configured : n === 'reviews' ? !!S.reviews.configured : true;
+/* One feed's freshness: ok while it arrives on time, warn once older than its late threshold, bad
+   when the source failed (an error, calls stopped, or a clock dated ahead), none before anything
+   arrived, and unset when the add-on serves it unconfigured: an option left empty keeps its source
+   from being called, which is a setting not made, not a failure. The bar is the age over the late
+   threshold, full when late or failed. */
+function freshness(n) {
+  const { name, short, from, every, late: lateAfter, error } = SOURCES[n];
+  const saveOnly = error === 'save';
+  const f = S.feeds[n];
+  const age = ageOf(f);
+  const skew = f && f.skew_s ? f.skew_s : 0;
+  const unset = f && f.unconfigured ? f.unconfigured : null;
+  const stopped = n === 'proxy' || n === 'proxy_usage' ? S.cliproxy.stopped : n === 'reviews' ? S.reviews.stopped : null;
+  const failed = unset ? null : stopped || (f && f.error && !saveOnly ? f.error : null) || (skew ? 'clock skew, dated ' + fmtDur(skew) + ' ahead' : null);
+  const late = !failed && age != null && age > lateAfter;
+  const state = unset ? 'unset' : failed ? 'bad' : age == null ? 'none' : late ? 'warn' : 'ok';
+  const pct = state === 'none' || state === 'unset' ? 0 : failed || late ? 100 : clamp(Math.round(100 * age / lateAfter), 4, 100);
+  const unsaved = f && f.error && saveOnly ? f.error : null;
+  return { n, name, short, from, every, lateAfter, age, state, pct, failed, late, unsaved, unset };
+}
+function freshRows(x) {
+  return [{ label: 'From', value: x.from }, { label: 'Last arrived', value: x.age == null ? 'never' : fmtDur(x.age) + ' ago' },
+    { label: 'Due every', value: everyText(x.every) },
+    x.unset ? { text: 'Not called: ' + x.unset + ' is not set in the add-on options.' } : x.failed ? { text: 'Failed: ' + x.failed } : x.late ? { text: 'Late: more than ' + everyText(x.lateAfter) + ' since it last arrived.' } : null,
+    x.unsaved ? { text: 'The add-on could not save it: ' + x.unsaved } : null].filter(Boolean);
+}
+const freshText = (x) => x.name + ', from ' + x.from + ': ' + (x.age == null ? 'nothing received yet' : 'last arrived ' + fmtDur(x.age) + ' ago') +
+  ', due every ' + everyText(x.every) + (x.unset ? '; not called, ' + x.unset + ' is not set' : x.failed ? '; failed: ' + x.failed : x.late ? '; late' : '');
+
+let freshKey = '';
+function renderFresh(main) {
+  const list = main.sources.filter(sourceShown);
+  const box = $('fresh');
+  const key = main.id + ':' + list.join(',');
+  if (key !== freshKey) {
+    freshKey = key;
+    box.replaceChildren(...list.map((n) => bindTip(h('div', { class: 'src', role: 'listitem', tabindex: 0, 'data-fresh': n },
+      h('span', { class: 'dot' }), h('span', { class: 'nm' }, SOURCES[n].short), h('span', { class: 'age' }, h('b'))),
+    () => { const x = freshness(n); return [x.name, freshRows(x)]; })));
+  }
+  box.hidden = !list.length;
+  for (const el of box.children) {
+    const x = freshness(el.dataset.fresh);
+    el.dataset.state = x.state;
+    el.setAttribute('aria-label', freshText(x));
+    const neutral = x.state === 'none' || x.state === 'unset';
+    el.querySelector('.dot').setAttribute('class', 'dot' + (neutral ? '' : ' ' + x.state));
+    const bar = el.querySelector('.age b');
+    bar.setAttribute('class', 'f-' + (neutral ? 'unk' : x.state));
+    bar.style.width = x.pct + '%';
+  }
+}
+
+/* The one place the page says a source is late or failing: it names the tab, since late data can
+   make any tab wrong while another is open. */
+function renderNotice() {
+  const all = Object.keys(SOURCES).filter(sourceShown).map(freshness);
+  const wrong = all.filter((x) => x.state === 'bad' || x.state === 'warn');
+  const tabsOf = (...ns) => [...NAV.values()].filter((m) => ns.some((n) => m.sources.includes(n))).map((m) => m.label).join(' and ');
+  const lines = wrong.map((x) => h('span', { class: 'line t-' + x.state, 'data-notice': x.n }, x.name + (x.failed
+    ? ' failed: ' + x.failed + (x.age == null ? '; nothing read yet' : '; showing the last reading, ' + fmtDur(x.age) + ' old')
+    : ' last arrived ' + fmtDur(x.age) + ' ago, due every ' + everyText(x.every)) + '. On ' + tabsOf(x.n) + '.'));
+  const offline = S.offline ? h('span', { class: 'line t-bad', 'data-offline': '' }, 'The add-on did not answer (' + S.offline + '). Showing the last reading.') : null;
+  // One line per option left empty, for all the feeds it keeps from being called.
+  const unsetFeeds = new Map();
+  for (const x of all.filter((y) => y.unset)) unsetFeeds.set(x.unset, [...(unsetFeeds.get(x.unset) || []), x]);
+  const unset = [...unsetFeeds].map(([opt, xs]) => h('span', { class: 'line', 'data-setting': opt },
+    opt + ' is not set in the add-on options, so ' + xs[0].from + ' is not called. On ' + tabsOf(...xs.map((x) => x.n)) + '.'));
+  const box = $('notice');
+  box.hidden = !lines.length && !offline && !unset.length;
+  box.replaceChildren(...[lines.length ? h('span', { class: 'badge ' + (wrong.some((x) => x.state === 'bad') ? 'bad' : 'warn'), 'data-notice-count': wrong.length },
+    wrong.length + ' of ' + all.length + ' sources ' + (wrong.every((x) => x.state === 'warn') ? 'late' : 'late or failing')) : null, offline, ...unset, ...lines].filter(Boolean));
+}
+
 function renderHeader() {
-  $('ages').replaceChildren(...FEEDS.map((n) => {
-    const f = S.feeds[n];
-    const age = feedAge(n);
-    const skew = f && f.skew_s ? f.skew_s : 0;
-    const bad = (f && f.error && n !== 'quota' && n !== 'meter' && n !== 'routes') || skew;
-    return h('span', { class: bad ? 'bad' : '', 'data-feed': n }, FEED_LABEL[n] + ' ',
-      h('b', { 'data-age': n }, age == null ? 'no data' : fmtDur(age)), skew ? ' (clock skew: dated ' + fmtDur(skew) + ' ahead)' : bad ? ' (error)' : '');
-  }));
-  const b = $('budget');
+  renderNotice();
+  const main = MAIN_OF.get(S.tab);
+  if (main) renderFresh(main);
+}
+
+/* The billing cycle on Usage: spent, held for running jobs, left and the budget, every number labelled. */
+function budgetCard() {
   const m = feedData('meter');
-  if (!m) { b.replaceChildren(h('div', { class: 'line' }, 'Cycle budget: no data yet')); return; }
+  const card = (...kids) => h('section', { class: 'card', 'data-card': 'budget' },
+    head('API spend this billing cycle', h('span', { class: 'sub' }, 'from the cost meter')), h('div', { id: 'budget', class: 'budget' }, kids));
+  if (!m) return card(h('div', { class: 'line' }, 'Cycle budget: no data yet'));
   const c = m.cycle, total = c.budget_usd || 0;
   const spent = clamp(c.spent_usd, 0, total || c.spent_usd), reserved = clamp(c.reserved_usd, 0, Math.max(0, total - spent));
+  const balance = total - spent, spentTone = limitTone((spent + reserved) / total * 100);
   const d = (iso) => new Date(tms(iso)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-  b.replaceChildren(
+  return card(
     h('div', { class: 'line' },
       h('span', null, 'Cycle ' + d(c.start) + ' to ' + d(c.end)),
-      h('span', null, h('i', { class: 'sw', style: 'background:var(--s1)' }), 'spent ' + fmtUsd(c.spent_usd)),
-      h('span', null, h('i', { class: 'sw', style: 'background:var(--s4)' }), 'reserved ' + fmtUsd(c.reserved_usd)),
+      legendItem(seriesColor(spentTone), 'spent ' + fmtUsd(c.spent_usd)),
+      legendItem(seriesColor('violet'), 'reserved ' + fmtUsd(c.reserved_usd) + ' for running jobs'),
+      total ? h('span', null, 'left ' + fmtUsd(total - spent - reserved)) : null,
       h('span', null, 'budget ' + fmtUsd(c.budget_usd))),
     total ? h('div', { class: 'seg', role: 'img', 'aria-label': 'Budget: ' + fmtUsd(c.spent_usd) + ' spent, ' + fmtUsd(c.reserved_usd) + ' reserved of ' + fmtUsd(total) },
-      h('span', { style: 'width:' + (spent / total * 100) + '%;background:var(--s1)' }),
-      h('span', { style: 'width:' + (reserved / total * 100) + '%;background:var(--s4)' })) : null);
+      weightedSegment(spent, spentTone), weightedSegment(balance, 'violet', balance ? reserved / balance * 100 : 0)) : null);
 }
 
 /* ---------- usage ---------- */
@@ -212,8 +399,8 @@ function sparkline(values) {
   const y = (v) => H - pad - (max ? v / max * (H - 2 * pad) : 0);
   const pts = values.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ');
   return s('svg', { class: 'spark', width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Last ' + n + ' hours, peak ' + fmtN(max) },
-    s('polyline', { points: pts, fill: 'none', stroke: 'var(--muted)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }),
-    n ? s('circle', { cx: x(n - 1), cy: y(values[n - 1]), r: 4, fill: 'var(--accent)', stroke: 'var(--surface)', 'stroke-width': 2 }) : null);
+    s('polyline', { points: pts, fill: 'none', stroke: 'var(--dim)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }),
+    n ? s('circle', { cx: x(n - 1), cy: y(values[n - 1]), r: 4, fill: 'var(--accent)', stroke: 'var(--bg)', 'stroke-width': 2 }) : null);
 }
 function delta(now, prev, goodWhen) {
   if (!isNum(now) || !isNum(prev)) return h('span', { class: 'delta' }, 'no previous window');
@@ -223,12 +410,12 @@ function delta(now, prev, goodWhen) {
   return h('span', { class: 'delta ' + cls, 'data-delta': '' }, (pct >= 0 ? '▲ ' : '▼ ') + Math.abs(Math.round(pct)) + '% vs previous window');
 }
 function tile(label, value, deltaEl, extra, spark) {
-  return h('div', { class: 'card tile', 'data-tile': label },
-    h('div', { class: 'label' }, label),
-    h('div', { class: 'row' }, h('div', null, h('div', { class: 'value' }, value), deltaEl), spark || null),
+  return h('div', { class: 'card stat', 'data-tile': label },
+    h('h2', null, h('i'), label),
+    h('div', { class: 'row' }, h('div', null, h('div', { class: 'v' }, value), deltaEl), spark || null),
     extra || null);
 }
-const TOK = [['input_tokens', 'input', 'var(--s1)'], ['output_tokens', 'output', 'var(--s2)'], ['cache_read', 'cache read', 'var(--s3)'], ['cache_write', 'cache write', 'var(--s4)']];
+const TOK = [['input_tokens', 'input', 'blue'], ['output_tokens', 'output', 'pink'], ['cache_read', 'cache read', 'teal'], ['cache_write', 'cache write', 'violet']];
 const tokens = (o) => TOK.reduce((a, t) => a + (o[t[0]] || 0), 0);
 
 function tilesRow(m) {
@@ -237,14 +424,14 @@ function tilesRow(m) {
   const rate = now.requests ? now.ok / now.requests * 100 : null;
   const tot = tokens(now);
   const sk = (key) => sparkline(spark.map((p) => p[key] || 0));
-  return h('div', { class: 'grid tiles' },
+  return h('div', { class: 'tiles' },
     tile('Requests, last ' + win, fmtN(now.requests), delta(now.requests, prev.requests),
-      h('div', { class: 'kv' }, h('span', null, 'success ' + fmtPct(rate)), h('span', null, now.failed + ' failed'), now.refused ? h('span', null, now.refused + ' refused') : null),
+      h('div', { class: 'legend inline' }, h('span', null, 'success ' + fmtPct(rate)), h('span', null, now.failed + ' failed'), now.refused ? h('span', null, now.refused + ' refused') : null),
       sk('requests')),
     tile('Tokens, last ' + win, fmtN(tot), delta(tot, tokens(prev)),
       h('div', null,
-        h('div', { class: 'seg', role: 'img', 'aria-label': 'Token split' }, TOK.map((t) => tot && now[t[0]] ? h('span', { style: 'width:' + (now[t[0]] / tot * 100) + '%;background:' + t[2] }) : null)),
-        h('div', { class: 'kv' }, TOK.map((t) => h('span', null, h('i', { class: 'sw', style: 'background:' + t[2] }), t[1] + ' ' + fmtN(now[t[0]]))))),
+        tot ? h('div', { class: 'seg', role: 'img', 'aria-label': 'Token split' }, TOK.map(([key, , tone]) => weightedSegment(now[key], tone))) : null,
+        h('div', { class: 'legend inline' }, TOK.map(([key, label, tone]) => legendItem(seriesColor(tone), label + ' ' + fmtN(now[key]))))),
       sk('tokens')),
     tile('Cost, last ' + win, fmtUsd(now.cost_usd), delta(now.cost_usd, prev.cost_usd), null, sk('cost_usd')),
     tile('Median latency, last ' + win, fmtMs(now.p50_latency_ms), delta(now.p50_latency_ms, prev.p50_latency_ms, 'down'),
@@ -255,10 +442,6 @@ function niceMax(v) {
   if (v <= 0) return 1;
   const p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p;
   return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
-}
-function topRounded(x, y, w, hgt, r) {
-  r = Math.min(r, w / 2, hgt);
-  return 'M' + x + ',' + (y + hgt) + 'V' + (y + r) + 'Q' + x + ',' + y + ' ' + (x + r) + ',' + y + 'H' + (x + w - r) + 'Q' + (x + w) + ',' + y + ' ' + (x + w) + ',' + (y + r) + 'V' + (y + hgt) + 'Z';
 }
 const rowTokens = (r) => (r.input_tokens || 0) + (r.output_tokens || 0) + (r.cache_read || 0) + (r.cache_write || 0);
 
@@ -290,8 +473,7 @@ function modelOrder(m) {
 
 function trendChart(m, width) {
   const buckets = trendBuckets(m, S.trend), models = modelOrder(m);
-  const colorOf = (n) => slot('model', n);
-  models.forEach(colorOf);
+  models.forEach(modelTone);
   const L = 44, B = 24, T = 8, R = 6, H = 220, W = Math.max(300, width);
   const total = (b) => Object.values(b.by).reduce((a, v) => a + v, 0);
   const max = niceMax(Math.max(...buckets.map(total), 0));
@@ -302,21 +484,20 @@ function trendChart(m, width) {
   const svg = s('svg', { class: 'chart', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Tokens by model, ' + (dense ? 'hourly' : 'daily') + ', last 7 days' });
   for (let i = 0; i <= 4; i++) {
     const v = max * i / 4, yy = y(v);
-    svg.append(s('line', { x1: L, x2: W - R, y1: yy, y2: yy, stroke: i ? 'var(--grid)' : 'var(--axis)', 'stroke-width': 1 }), s('text', { x: L - 6, y: yy + 4, 'text-anchor': 'end' }, fmtN(v)));
+    svg.append(s('line', { x1: L, x2: W - R, y1: yy, y2: yy, stroke: i ? 'var(--line)' : 'var(--line2)', 'stroke-width': 1 }), s('text', { x: L - 6, y: yy + 4, 'text-anchor': 'end' }, fmtN(v)));
   }
   buckets.forEach((b, i) => {
     const x0 = L + i * slotW, bx = x0 + (slotW - bw) / 2;
-    let acc = 0;
     const parts = models.filter((n) => b.by[n]);
-    parts.forEach((n, k) => {
-      const v = b.by[n], y1 = y(acc + v), y0 = y(acc), top = k === parts.length - 1;
-      const gap = dense ? 0 : (k ? 2 : 0), hh = Math.max(0.5, y0 - y1 - gap);
-      svg.append(top && !dense && hh > 4 ? s('path', { d: topRounded(bx, y1, bw, hh, 4), fill: colorOf(n) }) : s('rect', { x: bx, y: y1, width: bw, height: hh, fill: colorOf(n) }));
-      acc += v;
-    });
+    if (parts.length) {
+      const top = y(total(b)), height = y(0) - top;
+      const gap = Math.min(dense ? 0.5 : 3, height / parts.length / 3);
+      svg.append(s('foreignObject', { x: bx, y: top, width: bw, height, 'aria-hidden': 'true' },
+        h('div', { class: 'seg trend-column', style: 'gap:' + gap + 'px' }, parts.map((n) => weightedSegment(b.by[n], modelTone(n))))));
+    }
     if (b.axis) svg.append(s('text', { x: dense ? x0 : x0 + slotW / 2, y: H - 6, 'text-anchor': dense ? 'start' : 'middle' }, dense ? b.short : b.label));
     const hit = s('rect', { class: 'hit', x: x0, y: T, width: slotW, height: H - T - B, tabindex: dense ? null : 0, 'data-bucket': b.label, 'aria-label': b.label + ', ' + fmtN(total(b)) + ' tokens' });
-    bindTip(hit, () => [b.label, models.filter((n) => b.by[n]).sort((a, c) => b.by[c] - b.by[a]).map((n) => ({ color: colorOf(n), label: n, value: fmtN(b.by[n]) })).concat([{ label: 'Total', value: fmtN(total(b)) }])]);
+    bindTip(hit, () => [b.label, parts.sort((a, c) => b.by[c] - b.by[a]).map((n) => ({ color: seriesColor(modelTone(n)), label: n, value: fmtN(b.by[n]) })).concat([{ label: 'Total', value: fmtN(total(b)) }])]);
     svg.append(hit);
   });
   return svg;
@@ -326,34 +507,34 @@ function trendTable(m) {
   const buckets = trendBuckets(m, 'day');
   const models = modelOrder(m).filter((n) => buckets.some((b) => b.by[n]));
   return h('details', null, h('summary', null, 'Table view'),
-    h('div', { class: 'table-wrap' }, h('table', { 'data-table': 'trend' },
-      h('thead', null, h('tr', null, h('th', null, 'Day'), models.map((n) => h('th', { class: 'num' }, n)))),
-      h('tbody', null, buckets.map((b) => h('tr', null, h('td', null, b.label), models.map((n) => h('td', { class: 'num' }, fmtN(b.by[n] || 0)))))))));
+    h('div', { class: 'tw' }, h('table', { 'data-table': 'trend' },
+      h('thead', null, h('tr', null, h('th', null, 'Day'), models.map((n) => h('th', { class: 'n' }, n)))),
+      h('tbody', null, buckets.map((b) => h('tr', null, h('td', null, b.label), models.map((n) => h('td', { class: 'n' }, fmtN(b.by[n] || 0)))))))));
 }
 
 function trendCard(m, width) {
   return h('div', { class: 'card', 'data-card': 'trend' },
-    h('header', null, h('h2', null, 'Tokens by model, last 7 days'),
-      h('div', { class: 'filters', role: 'group', 'aria-label': 'Resolution', style: 'margin:0' },
-        ['day', 'hour'].map((k) => h('button', { type: 'button', class: 'btn', 'data-trend': k, 'aria-pressed': S.trend === k, onclick: () => { S.trend = k; render(); } }, k === 'day' ? 'Day' : 'Hour')))),
+    head('Tokens by model, last 7 days',
+      h('div', { class: 'chips', role: 'group', 'aria-label': 'Resolution' },
+        ['day', 'hour'].map((k) => h('button', { type: 'button', 'data-trend': k, 'aria-pressed': S.trend === k, onclick: () => { S.trend = k; render(); } }, k === 'day' ? 'Day' : 'Hour')))),
     trendChart(m, width),
-    h('div', { class: 'legend' }, modelOrder(m).map((n) => legendItem(slot('model', n), n))),
+    h('div', { class: 'legend inline' }, modelOrder(m).map((n) => legendItem(seriesColor(modelTone(n)), n))),
     trendTable(m));
 }
 
 function costCard(m) {
   const rows = m.by_model.slice().sort((a, b) => b.cost_usd - a.cost_usd);
   return h('div', { class: 'card', 'data-card': 'cost' },
-    h('header', null, h('h2', null, 'Cost by model'), h('span', { class: 'sub' }, 'this cycle')),
+    head('Cost by model', h('span', { class: 'sub' }, 'this cycle')),
     rows.length ? h('div', { class: 'mlist' }, rows.map((r) => h('div', { class: 'mrow' },
-      h('div', { class: 'top2' }, h('span', { class: 'name' }, h('i', { class: 'sw', style: 'background:' + slot('model', r.model) }), r.model), h('b', null, fmtUsd(r.cost_usd))),
+      h('div', { class: 'top2' }, h('span', { class: 'name' }, legendItem(seriesColor(modelTone(r.model)), r.model)), h('b', null, fmtUsd(r.cost_usd))),
       h('div', { class: 'sub' }, fmtN(r.tokens) + ' tokens, ' + fmtN(r.requests) + ' requests, ' + Math.round(r.share * 100) + '% of cost'),
-      h('div', { class: 'bar' }, h('span', { style: 'width:' + clamp(r.share * 100, 0, 100) + '%;background:' + slot('model', r.model) }))))) : h('div', { class: 'sub' }, 'No requests this cycle.'));
+      meterBar(r.share * 100, modelTone(r.model), r.model + ' share of cycle cost')))) : h('div', { class: 'sub' }, 'No requests this cycle.'));
 }
 
 function statusInfo(st) {
-  if (st === 'settled' || st === 'batch-call') return { cls: 'good', icon: '✓' };
-  if (st === 'reserved') return { cls: '', icon: '…' };
+  if (st === 'settled' || st === 'batch-call') return { cls: 'ok', icon: '✓' };
+  if (st === 'reserved') return { cls: 'unk', icon: '…' };
   if (st === 'refused') return { cls: 'warn', icon: '!' };
   return { cls: 'bad', icon: '✕' };
 }
@@ -362,29 +543,29 @@ function recordsCard(m) {
   const uniq = (k) => [...new Set(recs.map((r) => r[k]).filter(Boolean))].sort();
   const f = S.filters;
   const body = h('tbody');
-  const note = h('div', { class: 'sub' });
+  const note = h('span', { class: 'sub' });
   const more = expander('records', () => draw());
   const draw = () => {
     const rows = recs.filter((r) => (!f.model || r.model === f.model) && (!f.status || r.status === f.status) && (!f.label || (r.label || '').toLowerCase().includes(f.label.toLowerCase())));
     body.replaceChildren(...more.rows(rows).map((r) => {
       const si = statusInfo(r.status);
       const dur = r.t_end ? (tms(r.t_end) - tms(r.t)) / 1000 : null;
-      return h('tr', null, h('td', null, localStamp(tms(r.t))), h('td', null, r.model), h('td', { class: 'wrap' }, r.label || ''),
-        h('td', null, h('span', { class: 'chip ' + si.cls }, si.icon + ' ' + r.status + (r.http_status ? ' ' + r.http_status : ''))),
-        h('td', { class: 'num' }, fmtN(r.input_tokens)), h('td', { class: 'num' }, fmtN(r.output_tokens)),
-        h('td', { class: 'num' }, fmtN((r.cache_read || 0) + (r.cache_write || 0))), h('td', { class: 'num' }, fmtUsd(r.cost_usd)),
-        h('td', { class: 'num' }, dur == null ? '–' : dur.toFixed(1) + ' s'));
+      return h('tr', null, h('td', null, localStamp(tms(r.t))), h('td', null, r.model), h('td', { class: 'free' }, r.label || ''),
+        h('td', null, h('span', { class: 'badge ' + si.cls }, si.icon + ' ' + r.status + (r.http_status ? ' ' + r.http_status : ''))),
+        h('td', { class: 'n' }, fmtN(r.input_tokens)), h('td', { class: 'n' }, fmtN(r.output_tokens)),
+        h('td', { class: 'n' }, fmtN((r.cache_read || 0) + (r.cache_write || 0))), h('td', { class: 'n' }, fmtUsd(r.cost_usd)),
+        h('td', { class: 'n' }, dur == null ? '–' : dur.toFixed(1) + ' s'));
     }));
     note.textContent = body.children.length + ' of ' + recs.length + ' records';
   };
   const select = (key, label) => h('select', { 'aria-label': label, 'data-filter': key, onchange: (e) => { f[key] = e.target.value; draw(); } },
     h('option', { value: '' }, 'All ' + label.toLowerCase() + 's'), uniq(key).map((v) => h('option', { value: v, selected: f[key] === v }, v)));
   const card = h('div', { class: 'card', 'data-card': 'records' },
-    h('header', null, h('h2', null, 'Request records'), note, more.btn),
+    head('Request records', note, more.btn),
     h('div', { class: 'filters' }, select('model', 'Model'), select('status', 'Status'),
       h('input', { type: 'text', placeholder: 'Label contains', 'aria-label': 'Label', 'data-filter': 'label', value: f.label, oninput: (e) => { f.label = e.target.value; draw(); } })),
-    h('div', { class: 'table-wrap' }, h('table', { 'data-table': 'records' },
-      h('thead', null, h('tr', null, ['Time', 'Model', 'Label', 'Status'].map((c) => h('th', null, c)), ['Input', 'Output', 'Cache', 'Cost', 'Duration'].map((c) => h('th', { class: 'num' }, c)))), body)));
+    h('div', { class: 'tw' }, h('table', { 'data-table': 'records' },
+      h('thead', null, h('tr', null, ['Time', 'Model', 'Label', 'Status'].map((c) => h('th', null, c)), ['Input', 'Output', 'Cache', 'Cost', 'Duration'].map((c) => h('th', { class: 'n' }, c)))), body)));
   draw();
   return card;
 }
@@ -413,7 +594,7 @@ function heatmapCard(m) {
     }
   }
   return h('div', { class: 'card', 'data-card': 'heatmap' },
-    h('header', null, h('h2', null, 'Daily tokens, last year'), h('span', { class: 'sub' }, m.daily.length + ' active days')),
+    head('Daily tokens, last year', h('span', { class: 'sub' }, m.daily.length + ' active days')),
     h('div', { class: 'heat-scroll' }, svg),
     h('div', { class: 'hm' }, 'Less', [0, 1, 2, 3, 4].map((l) => h('i', { style: 'background:var(--h' + l + ')' })), 'More'));
 }
@@ -422,27 +603,61 @@ function usageView(view) {
   const m = feedData('meter');
   if (!m) { put(view, noData('meter', 'Usage needs the meter feed.')); return; }
   const w = view.clientWidth || 960;
-  const wide = w >= 900;
+  const wide = innerWidth > 1100;
   put(view, guard('Usage tiles', () => tilesRow(m)),
-    h('div', { class: 'grid two' }, guard('Token trend', () => trendCard(m, wide ? Math.round((w - 16) * 0.6 - 34) : w - 34)), guard('Cost by model', () => costCard(m))),
+    h('div', { class: 'grid' }, span('s7', guard('Token trend', () => trendCard(m, wide ? Math.round((w - 16) * 7 / 12 - CARD_PAD) : w - CARD_PAD))), span('s5', guard('Cost by model', () => costCard(m)))),
     guard('Request records', () => recordsCard(m)), guard('Heatmap', () => heatmapCard(m)));
 }
 
 /* ---------- plans ---------- */
-const STALE_S = 1800;
 function harnessCard() {
-  const hd = feedData('harness'), f = S.feeds.harness;
+  const hd = feedData('harness'), f = feedOf('harness');
   const body = !hd
-    ? h('div', { 'data-harness': 'unavailable' }, h('span', { class: 'chip warn' }, '! Unavailable'), ' ', h('span', { class: 'sub' }, f && f.error ? f.error : 'the harness feed has not been read yet'))
+    ? h('div', { 'data-harness': 'unavailable' }, h('span', { class: 'badge warn' }, '! Unavailable'), ' ', h('span', { class: 'sub' }, f && f.error ? f.error : 'the harness feed has not been read yet'))
     : hd.agents.length ? h('div', { class: 'strip' }, hd.agents.map((a) => {
       const name = a.agent.replace(/_on_.*$/, '').split('_').map((x) => x.charAt(0).toUpperCase() + x.slice(1)).join(' ');
-      const reg = a.regressed === 'on' ? ['bad', '▲ Regressed'] : a.regressed === 'off' ? ['good', '✓ Not regressed'] : ['warn', '! Unavailable'];
+      const reg = a.regressed === 'on' ? ['bad', '▲ Regressed'] : a.regressed === 'off' ? ['ok', '✓ Not regressed'] : ['warn', '! Unavailable'];
       return h('div', { class: 'agent', 'data-agent': a.agent }, h('b', null, name),
-        h('span', { class: 'chip ' + reg[0] }, reg[1]),
+        h('span', { class: 'badge ' + reg[0] }, reg[1]),
         h('span', null, 'pass rate ' + (isNum(a.window_success_rate) ? fmtPct(a.window_success_rate) + ' (recent window)' : 'unavailable')),
         h('span', { class: 'sub' }, 'overall ' + (isNum(a.success_rate) ? fmtPct(a.success_rate) : 'unavailable')));
     })) : h('div', { class: 'sub' }, 'The tracker reports no agents.');
-  return h('div', { class: 'card', 'data-card': 'harness' }, h('header', null, h('h2', null, 'Agent harness'), h('span', { class: 'sub' }, 'from the performance tracker')), body);
+  return h('div', { class: 'card', 'data-card': 'harness' }, head('Agent harness', h('span', { class: 'sub' }, 'from the performance tracker')), body);
+}
+
+/* The training-data drift check (tracegen drift, nightly at 03:30 Central) as one state and its
+   reason: current, drift, failed, or the report missing; a check older than a day and a feed the
+   producer stopped sending are stale on top of that. */
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+function driftState(d) {
+  const r = d.report;
+  if (!r) return { state: 'missing', tone: 'bad', badge: '✕ Report missing', reason: (d.path ? d.path + ': ' : '') + d.error };
+  if (r.status === 2) return { state: 'failed', tone: 'bad', badge: '✕ Check failed', reason: r.error || 'the check could not capture the interfaces' };
+  if (r.status === 1) {
+    const counts = [[r.changes.length, 'interface change', 'interface changes'], [r.invalid_handwritten.length, 'invalid hand-written record', 'invalid hand-written records'],
+      [r.stale_recorded.length, 'stale recorded trace', 'stale recorded traces']].filter(([n]) => n).map(([n, one, many]) => plural(n, one, many));
+    return { state: 'drift', tone: 'warn', badge: '▲ Drift', reason: (counts.join(', ') || 'drift reported with nothing listed') + (r.applied ? '; applied' : '; review, then apply') };
+  }
+  return { state: 'current', tone: 'ok', badge: '✓ Current', reason: 'training data matches the live interfaces' + (r.duplex_version ? ' (Duplex ' + r.duplex_version + ')' : '') };
+}
+function driftCard() {
+  const d = feedData('drift');
+  const card = (...kids) => h('div', { class: 'card', 'data-card': 'drift' }, head('Training data drift', h('span', { class: 'sub' }, 'tracegen drift, nightly')), ...kids);
+  if (!d) return card(h('div', { 'data-drift': 'none' }, noData('drift', 'The drift check result arrives with the drift feed.')));
+  const st = driftState(d);
+  const checked = d.report ? (nowMs() / 1000 - d.report.checked_at_unix) : null;
+  const feedOld = feedAge('drift');
+  const stale = [checked != null && checked > SOURCES.drift.reading ? 'last check ' + fmtDur(checked) + ' ago, the nightly check has not run since' : null,
+    feedOld > SOURCES.drift.late ? 'the drift feed is ' + fmtDur(feedOld) + ' old, its producer has stopped sending' : null].filter(Boolean);
+  const items = d.report ? d.report.changes.concat(d.report.invalid_handwritten, d.report.stale_recorded) : [];
+  return card(
+    h('div', { 'data-drift': st.state },
+      h('span', { class: 'badge ' + st.tone }, st.badge), stale.length ? [' ', h('span', { class: 'badge warn', 'data-drift-stale': '' }, '! Stale')] : null,
+      ' ', h('span', { 'data-drift-reason': '' }, st.reason)),
+    stale.length ? h('div', { class: 'sub', 'data-drift-stale-why': '' }, stale.join('; ')) : null,
+    checked != null && !stale.length ? h('div', { class: 'sub' }, 'checked ' + fmtDur(checked) + ' ago') : null,
+    items.length ? h('ul', { class: 'sub', 'data-drift-items': '' }, items.slice(0, 5).map((x) => h('li', null, x)),
+      items.length > 5 ? h('li', null, plural(items.length - 5, 'more', 'more')) : null) : null);
 }
 
 function planCards(q) {
@@ -452,8 +667,8 @@ function planCards(q) {
     const rows = q.windows.filter((w) => w.plan === plan);
     const err = (q.errors || []).find((e) => e.plan === plan);
     return h('div', { class: 'card', 'data-plan': plan },
-      h('header', null, h('h2', null, plan.charAt(0).toUpperCase() + plan.slice(1))),
-      err ? h('p', { class: 'note bad' }, '✕ Could not be read: ' + err.error) : null,
+      head(plan.charAt(0).toUpperCase() + plan.slice(1)),
+      err ? h('div', { class: 'banner error' }, '✕ Could not be read: ' + err.error) : null,
       rows.map((w) => {
         const reset = tms(w.resets_at), len = w.length_s * 1000;
         const left = reset - nowT;
@@ -461,26 +676,25 @@ function planCards(q) {
         const weekly = w.window === 'week';
         const pace = weekly && elapsed != null && elapsed > 0.01 ? w.used_pct / 100 / elapsed : null;
         const readAt = tms(w.read_at || q.at);
-        const stale = (nowT - readAt) / 1000 > STALE_S || left < 0;
-        const sev = w.used_pct >= 90 ? 'crit' : w.used_pct >= 75 ? 'warn' : '';
+        const stale = (nowT - readAt) / 1000 > SOURCES.quota.reading || left < 0;
+        const tone = limitTone(w.used_pct, stale || pace > 1);
         const label = w.window === '5h' ? '5-hour' : w.window === 'week' ? 'Weekly' : w.window;
         return h('div', { class: 'win', 'data-window': plan + '/' + w.window + '/' + w.scope },
           h('div', { class: 'what' }, label, h('small', null, w.scope)),
-          h('div', { class: 'meter-cell' }, meterBar(w.used_pct, sev, weekly && elapsed != null ? elapsed * 100 : null)),
+          h('div', { class: 'meter-cell' }, meterBar(w.used_pct, tone, label + ' ' + w.scope + ' used', weekly && elapsed != null ? elapsed * 100 : null)),
           h('div', { class: 'when' }, h('div', null, h('b', null, fmtPct(w.used_pct) + ' used')),
             h('div', { 'data-until': left < 0 ? '' : reset }, left < 0 ? 'reset passed' : 'resets in ' + fmtDur(left / 1000)),
-            weekly ? (pace == null ? h('div', null, 'pace –') : h('div', { class: pace > 1 ? 'chip bad' : '', 'data-pace': pace.toFixed(2) }, (pace > 1 ? '▲ over pace ' : 'pace ') + pace.toFixed(2))) : null,
-            stale ? h('div', { class: 'chip warn', 'data-stale': '' }, '! reading ' + fmtDur((nowT - readAt) / 1000) + ' old') : null));
+            weekly ? (pace == null ? h('div', null, 'pace –') : h('div', { class: pace > 1 ? 'badge bad' : '', 'data-pace': pace.toFixed(2) }, (pace > 1 ? '▲ over pace ' : 'pace ') + pace.toFixed(2))) : null,
+            stale ? h('div', { class: 'badge warn', 'data-stale': '' }, '! reading ' + fmtDur((nowT - readAt) / 1000) + ' old') : null));
       }),
       !rows.length && !err ? h('div', { class: 'sub' }, 'No windows reported.') : null);
   });
 }
 
 function plansView(view) {
-  put(view, guard('Agent harness', harnessCard));
   const q = feedData('quota');
   if (!q) { put(view, noData('quota', 'Plans need the quota feed.')); return; }
-  put(view, h('div', { class: 'grid cards-2' }, guard('Plan cards', () => planCards(q))));
+  put(view, h('div', { class: 'grid-auto cards-2' }, guard('Plan cards', () => planCards(q))));
 }
 
 /* ---------- routes ---------- */
@@ -509,6 +723,41 @@ function stats(evs) {
   return { n: evs.length, ok, failed, rate: ok + failed ? ok / (ok + failed) * 100 : null, p50: median(evs.map((e) => e.latency_ms).filter(isNum)) };
 }
 
+/* A flow's tooltip in plain words: who sent calls where, how they went, and each failure with what
+   was asked for, the route and model that failed, why, and whether a later call recovered. The
+   router does not link a retry to its failure, so recovery is the same caller's next successful
+   call for the same request within two minutes. */
+const RECOVER_MS = 120000;
+function failText(e, all) {
+  const at = tms(e.t);
+  const next = all.filter((x) => x !== e && x.ok === true && x.caller === e.caller && (x.requested || '') === (e.requested || '') && tms(x.t) >= at && tms(x.t) - at <= RECOVER_MS)
+    .sort((a, b) => tms(a.t) - tms(b.t))[0];
+  const why = failReason(e) + (isNum(e.status) ? ' (HTTP ' + e.status + ')' : '');
+  return localStamp(at) + ': a ' + e.caller + ' call asking for ' + (e.requested || 'no named model') + ' went to the ' + e.route + ' route' +
+    (e.model ? ', model ' + e.model : '') + ', and failed: ' + why + '. ' +
+    (next ? 'Recovered: the next ' + e.caller + ' call for it succeeded on the ' + next.route + ' route ' + fmtDur((tms(next.t) - at) / 1000) + ' later.'
+      : 'Not recovered: no ' + e.caller + ' call for it succeeded in the next 2 minutes.');
+}
+const STATUS_REASON = { 401: 'the provider refused the key', 403: 'the provider refused the key', 404: 'model not found', 408: 'timed out', 429: 'rate limited', 504: 'timed out' };
+/* Why a call failed, in words: the router's own error, else the usual meaning of its status. */
+function failReason(e) {
+  if (e.error) return e.error;
+  if (STATUS_REASON[e.status]) return STATUS_REASON[e.status];
+  if (isNum(e.status) && e.status >= 500) return 'the provider had a server error';
+  return isNum(e.status) ? 'refused' : 'no answer';
+}
+function flowTip(c, n, list, all) {
+  const st = stats(list);
+  const failed = list.filter((e) => e.ok === false).sort((a, b) => tms(b.t) - tms(a.t));
+  const rows = [{ label: 'Calls', value: String(st.n) }, { label: 'Succeeded', value: String(st.ok) }, { label: 'Failed', value: String(st.failed) }, { label: 'Median time', value: fmtMs(st.p50) }];
+  const untold = st.n - st.ok - st.failed;
+  if (untold) rows.splice(3, 0, { label: 'Result not reported', value: String(untold) });
+  if (untold === st.n) rows.push({ text: 'The feed does not say whether these calls succeeded or failed.' });
+  failed.slice(0, 3).forEach((e) => rows.push({ text: failText(e, all) }));
+  if (failed.length > 3) rows.push({ text: (failed.length - 3) + ' more failures are in Newest calls below.' });
+  return [c[0].toUpperCase() + c.slice(1) + ' calls sent to the ' + n + ' route', rows];
+}
+
 function flowChart(events, width) {
   const names = routeNames(events);
   const callers = CALLERS.concat([...new Set(events.map((e) => e.caller))].filter((c) => !CALLERS.includes(c)));
@@ -526,13 +775,13 @@ function flowChart(events, width) {
   const xl = LW, xr = W - RW - 2 * NODE;
   const svg = s('svg', { class: 'chart', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Calls from callers to routes, ' + events.length + ' in the window' });
   callers.forEach((c, i) => {
-    svg.append(s('rect', { x: xl - NODE, y: L[i].y, width: NODE, height: L[i].h, rx: 2, fill: 'var(--ink2)' }),
+    svg.append(s('rect', { x: xl - NODE, y: L[i].y, width: NODE, height: L[i].h, rx: 2, fill: 'var(--dim)' }),
       s('text', { class: 'ink', x: xl - NODE - 6, y: L[i].y + L[i].h / 2 - 2, 'text-anchor': 'end' }, c),
       s('text', { x: xl - NODE - 6, y: L[i].y + L[i].h / 2 + 11, 'text-anchor': 'end' }, fmtN(lTot[i]) + (lTot[i] === 1 ? ' call' : ' calls')));
   });
   names.forEach((n, j) => {
     const fails = events.filter((e) => e.route === n && e.ok === false).length;
-    svg.append(s('rect', { x: xr + NODE, y: R[j].y, width: NODE, height: R[j].h, rx: 2, fill: slot('route', n) }),
+    svg.append(s('rect', { x: xr + NODE, y: R[j].y, width: NODE, height: R[j].h, rx: 2, fill: routeColor(n) }),
       s('text', { class: 'ink', x: xr + 2 * NODE + 6, y: R[j].y + R[j].h / 2 - 2 }, n),
       s('text', { x: xr + 2 * NODE + 6, y: R[j].y + R[j].h / 2 + 11 }, fmtN(rTot[j]) + (rTot[j] === 1 ? ' call' : ' calls') + (fails ? ', ' + fails + ' failed' : '')));
   });
@@ -545,12 +794,12 @@ function flowChart(events, width) {
     const y1 = L[i].y + lUsed[i] + w / 2, y2 = R[j].y + rUsed[j] + w / 2;
     lUsed[i] += w; rUsed[j] += w;
     const xe = xr + NODE, xm = (xl + xe) / 2, st = stats(list);
-    const path = s('path', { d: 'M' + xl + ',' + y1 + 'C' + xm + ',' + y1 + ' ' + xm + ',' + y2 + ' ' + xe + ',' + y2, fill: 'none', stroke: slot('route', n), 'stroke-width': w, opacity: 0.5, 'data-flow': c + '>' + n, tabindex: 0 });
-    bindTip(path, () => [c + ' to ' + n, [{ label: 'Calls', value: String(st.n) }, { label: 'Failed', value: String(st.failed) }, { label: 'Median latency', value: fmtMs(st.p50) }]]);
+    const path = s('path', { d: 'M' + xl + ',' + y1 + 'C' + xm + ',' + y1 + ' ' + xm + ',' + y2 + ' ' + xe + ',' + y2, fill: 'none', stroke: routeColor(n), 'stroke-width': w, opacity: 0.5, 'data-flow': c + '>' + n, tabindex: 0 });
+    bindTip(path, () => flowTip(c, n, list, events));
     flows.append(path);
     if (st.failed) {
       const py = (y1 + y2) / 2;
-      pills.append(s('g', { 'data-fail': c + '>' + n }, s('rect', { x: xm - 20, y: py - 9, width: 40, height: 18, rx: 9, fill: 'var(--crit)' }), s('text', { x: xm, y: py + 4, 'text-anchor': 'middle', style: 'fill:var(--on-fill);font-weight:600' }, '✕ ' + st.failed)));
+      pills.append(bindTip(s('g', { 'data-fail': c + '>' + n, tabindex: 0, 'aria-label': st.failed + ' failed ' + c + ' calls to ' + n }, s('rect', { x: xm - 20, y: py - 9, width: 40, height: 18, rx: 9, fill: 'var(--bad)' }), s('text', { x: xm, y: py + 4, 'text-anchor': 'middle', style: 'fill:var(--on-accent);font-weight:600' }, '✕ ' + st.failed)), () => flowTip(c, n, list, events)));
     }
   }));
   svg.insertBefore(flows, svg.firstChild);
@@ -562,50 +811,42 @@ function eventsTable(events) {
   const more = expander('events', () => card.replaceWith(eventsTable(events)));
   const rows = more.rows(events);
   const card = h('div', { class: 'card', 'data-card': 'events' },
-    h('header', null, h('h2', null, 'Newest calls'), h('span', { class: 'sub' }, rows.length + ' of ' + events.length + ' in the window'), more.btn),
-    rows.length ? h('div', { class: 'table-wrap' }, h('table', { 'data-table': 'events' },
-      h('thead', null, h('tr', null, ['Time', 'Caller', 'Requested', 'Route', 'Model', 'Result'].map((c) => h('th', null, c)), h('th', { class: 'num' }, 'Latency'), h('th', null, 'Detail'))),
+    head('Newest calls', h('span', { class: 'sub' }, rows.length + ' of ' + events.length + ' in the window'), more.btn),
+    rows.length ? h('div', { class: 'tw' }, h('table', { 'data-table': 'events' },
+      h('thead', null, h('tr', null, ['Time', 'Caller', 'Requested', 'Route', 'Model', 'Result'].map((c) => h('th', null, c)), h('th', { class: 'n' }, 'Latency'), h('th', null, 'Detail'))),
       h('tbody', null, rows.map((e) => {
-        const si = e.ok === true ? { cls: 'good', icon: '✓', t: 'ok' } : e.ok === false ? { cls: 'bad', icon: '✕', t: 'failed' } : { cls: '', icon: '?', t: 'unknown' };
-        return h('tr', null, h('td', null, localStamp(tms(e.t))), h('td', null, e.caller), h('td', { class: 'wrap' }, e.requested || ''), h('td', null, e.route), h('td', { class: 'wrap' }, e.model || ''),
-          h('td', null, h('span', { class: 'chip ' + si.cls }, si.icon + ' ' + si.t + (e.status ? ' ' + e.status : ''))),
-          h('td', { class: 'num' }, fmtMs(e.latency_ms)), h('td', { class: 'wrap' }, e.error || (isNum(e.tool_calls) ? e.tool_calls + ' tool calls' : '')));
+        const si = e.ok === true ? { cls: 'ok', icon: '✓', t: 'ok' } : e.ok === false ? { cls: 'bad', icon: '✕', t: 'failed' } : { cls: 'unk', icon: '?', t: 'unknown' };
+        return h('tr', null, h('td', null, localStamp(tms(e.t))), h('td', null, e.caller), h('td', { class: 'free' }, e.requested || ''), h('td', null, e.route), h('td', { class: 'free' }, e.model || ''),
+          h('td', null, h('span', { class: 'badge ' + si.cls }, si.icon + ' ' + si.t + (e.status ? ' ' + e.status : ''))),
+          h('td', { class: 'n' }, fmtMs(e.latency_ms)), h('td', { class: 'free' }, e.error || (isNum(e.tool_calls) ? e.tool_calls + ' tool calls' : '')));
       })))) : h('div', { class: 'sub' }, 'No calls in this window.'));
   return card;
-}
-
-function routerBanner() {
-  const f = S.feeds.router;
-  if (f && f.error) return h('p', { class: 'note bad', 'data-router': 'unreachable' }, '✕ Router unreachable: ' + f.error + (f.present ? '. Showing the last reading, ' + fmtDur(feedAge('router')) + ' old.' : '. It has not been reached yet.'));
-  return null;
 }
 
 function routesView(view) {
   const noRoutes = !feedData('routes'), noRouter = !feedData('router');
   put(view, winSelect());
   if (noRoutes && noRouter) {
-    put(view, routerBanner(), noData('routes', 'Routes need the pushed routes feed or the router.'), noData('router', ''));
+    put(view, noData('routes', 'Routes need the pushed routes feed or the router.'), noData('router', ''));
     return;
   }
   const events = allEvents();
-  const w = (view.clientWidth || 960) - 34;
-  put(view, routerBanner(), noRoutes ? feedNote('routes', 'the delegate and Codex calls are missing') : null, noRouter ? feedNote('router', 'the voice and background calls are missing') : null,
-    guard('Callers to routes', () => h('div', { class: 'card', 'data-card': 'flows' }, h('header', null, h('h2', null, 'Callers to routes'), h('span', { class: 'sub' }, 'width is calls; red is failed calls')),
+  const w = (view.clientWidth || 960) - CARD_PAD;
+  put(view, noRoutes ? feedNote('routes', 'the delegate and Codex calls are missing') : null, noRouter ? feedNote('router', 'the voice and background calls are missing') : null,
+    guard('Callers to routes', () => h('div', { class: 'card', 'data-card': 'flows' }, head('Callers to routes', h('span', { class: 'sub' }, 'width is calls; red is failed calls')),
       events.length ? flowChart(events, w) : h('div', { class: 'sub' }, 'No calls in this window.'),
-      events.length ? h('div', { class: 'legend' }, routeNames(events).filter((n) => events.some((e) => e.route === n)).map((n) => legendItem(slot('route', n), n))) : null)),
+      events.length ? h('div', { class: 'legend inline' }, routeNames(events).filter((n) => events.some((e) => e.route === n)).map((n) => legendItem(routeColor(n), n))) : null)),
     guard('Newest calls', () => eventsTable(events)));
 }
 
 /* ---------- providers ---------- */
 function strip30(evs) {
   const last = evs.slice(0, 30).reverse();
-  const C = 6, G = 2, W = 30 * (C + G) - G;
-  const svg = s('svg', { width: W, height: 14, viewBox: '0 0 ' + W + ' 14', role: 'img', 'aria-label': 'Last ' + last.length + ' calls: ' + last.filter((e) => e.ok === true).length + ' ok, ' + last.filter((e) => e.ok === false).length + ' failed' });
-  for (let i = 0; i < 30; i++) {
-    const e = last[i - (30 - last.length)];
-    svg.append(s('rect', { x: i * (C + G), y: e && e.ok === false ? 0 : 4, width: C, height: e && e.ok === false ? 14 : 10, rx: 2, fill: !e ? 'var(--grid)' : e.ok === true ? 'var(--good)' : e.ok === false ? 'var(--crit)' : 'var(--muted)', 'data-call': e ? (e.ok === true ? 'ok' : e.ok === false ? 'failed' : 'unknown') : 'none' }));
-  }
-  return svg;
+  const ok = last.filter((e) => e.ok === true).length, failed = last.filter((e) => e.ok === false).length;
+  return h('div', { class: 'seg call-strip', role: 'img', 'aria-label': 'Last ' + last.length + ' calls: ' + ok + ' ok, ' + failed + ' failed' },
+    Array.from({ length: 30 - last.length }, () => segment(0, 'ok', { 'data-call': 'none' })),
+    last.map((e) => e.ok === true ? segment(100, 'ok', { 'data-call': 'ok' }) : e.ok === false ? segment(100, 'bad', { 'data-call': 'failed' })
+      : segment(null, 'unk', { 'data-call': 'unknown' })));
 }
 function usageToday(p, host) {
   if (host) {
@@ -618,16 +859,18 @@ function usageToday(p, host) {
   const tpd = (p.quotas || []).map((q) => q.limits && q.limits.tpd).find(isNum);
   const cap = isNum(lim) ? lim : tpd || null;
   const used = isNum(lim) ? req : p.tokens_today;
-  return h('div', null,
+  const pct = cap && isNum(used) ? used / cap * 100 : null;
+  const backingOff = isNum(p.backoff_until) && p.backoff_until > nowMs() / 1000;
+  return h('div', { class: 'daily-usage' },
     h('div', null, fmtN(req) + (isNum(lim) ? ' of ' + fmtN(lim) + ' requests' : lim === 'per model' ? ' requests (limit per model)' : ' requests') + (isNum(p.tokens_today) ? ', ' + fmtN(p.tokens_today) + (tpd ? ' of ' + fmtN(tpd) : '') + ' tokens' : '')),
-    cap ? h('div', { class: 'bar', style: 'max-width:160px' }, h('span', { style: 'width:' + clamp(used / cap * 100, 0, 100) + '%;background:' + (used / cap >= 0.9 ? 'var(--crit)' : used / cap >= 0.75 ? 'var(--warn)' : 'var(--accent)') })) : null);
+    cap ? meterBar(pct, p.credential_refused ? 'bad' : limitTone(pct, backingOff), 'Daily ' + (isNum(lim) ? 'request' : 'token') + ' limit used') : null);
 }
 
 function providersView(view) {
   const hd = feedData('health'), cl = feedData('cloud'), noRouter = !feedData('router');
   put(view, winSelect());
-  if (!hd && !cl && noRouter) { put(view, routerBanner(), noData('router', 'Providers need the router feed, its cloud state and its health.'), noData('cloud', ''), noData('health', '')); return; }
-  put(view, routerBanner(), noRouter ? feedNote('router', 'request counts and the call strips are missing') : null, !cl ? feedNote('cloud', 'daily limits and backoff are missing') : null, !hd ? feedNote('health', 'host state is missing') : null);
+  if (!hd && !cl && noRouter) { put(view, noData('router', 'Providers need the router feed, its cloud state and its health.'), noData('cloud', ''), noData('health', '')); return; }
+  put(view, noRouter ? feedNote('router', 'request counts and the call strips are missing') : null, !cl ? feedNote('cloud', 'daily limits and backoff are missing') : null, !hd ? feedNote('health', 'host state is missing') : null);
   put(view, guard('Providers table', () => {
   const events = allEvents().filter((e) => e.caller === 'voice' || e.caller === 'background');
   const rows = [];
@@ -636,20 +879,20 @@ function providersView(view) {
   events.forEach((e) => { if (e.route !== 'claude' && e.route !== 'codex' && !rows.some((r) => r.name === e.route)) rows.push({ name: e.route, kind: 'other' }); });
   const nowS = nowMs() / 1000;
   const stateOf = (r) => {
-    if (r.host) return r.host.ceded ? ['warn', '! ceded to ' + r.host.ceded] : r.host.ready === true ? ['good', '✓ ready'] : r.host.ready === false || r.host.gate_up === false || r.host.swap_up === false ? ['bad', '✕ down'] : ['', 'unknown'];
-    if (r.prov) { if (r.prov.credential_refused) return ['bad', '✕ credential refused']; if (isNum(r.prov.backoff_until) && r.prov.backoff_until > nowS) return ['warn', '! backoff']; return ['good', '✓ ready']; }
-    return ['', 'not reported'];
+    if (r.host) return r.host.ceded ? ['warn', '! ceded to ' + r.host.ceded] : r.host.ready === true ? ['ok', '✓ ready'] : r.host.ready === false || r.host.gate_up === false || r.host.swap_up === false ? ['bad', '✕ down'] : ['unk', 'unknown'];
+    if (r.prov) { if (r.prov.credential_refused) return ['bad', '✕ credential refused']; if (isNum(r.prov.backoff_until) && r.prov.backoff_until > nowS) return ['warn', '! backoff']; return ['ok', '✓ ready']; }
+    return ['unk', 'not reported'];
   };
   return h('div', { class: 'card', 'data-card': 'providers' },
-    h('header', null, h('h2', null, 'Providers'), h('span', { class: 'sub' }, hd ? 'voice host ' + (hd.voice_host || 'none') + (hd.voice_live ? ' (live)' : ' (not live)') + (isNum(hd.waiting) ? ', ' + hd.waiting + ' waiting' : '') : 'voice host unknown')),
-    rows.length ? h('div', { class: 'table-wrap' }, h('table', { 'data-table': 'providers' },
-      h('thead', null, h('tr', null, ['Route', 'Kind', 'State'].map((c) => h('th', null, c)), ['Requests', 'Success', 'p50'].map((c) => h('th', { class: 'num' }, c)), h('th', null, 'Last 30 calls'), h('th', null, 'Today'))),
+    head('Providers', h('span', { class: 'sub' }, hd ? 'voice host ' + (hd.voice_host || 'none') + (hd.voice_live ? ' (live)' : ' (not live)') + (isNum(hd.waiting) ? ', ' + hd.waiting + ' waiting' : '') : 'voice host unknown')),
+    rows.length ? h('div', { class: 'tw' }, h('table', { 'data-table': 'providers' },
+      h('thead', null, h('tr', null, ['Route', 'Kind', 'State'].map((c) => h('th', null, c)), ['Requests', 'Success', 'p50'].map((c) => h('th', { class: 'n' }, c)), h('th', null, 'Last 30 calls'), h('th', null, 'Today'))),
       h('tbody', null, rows.map((r) => {
         const evs = events.filter((e) => e.route === r.name), st = stats(evs), sx = stateOf(r);
-        return h('tr', { 'data-route': r.name }, h('td', null, h('i', { class: 'sw', style: 'background:' + slot('route', r.name) }), r.name), h('td', null, r.kind),
-          h('td', null, h('span', { class: 'chip ' + sx[0] }, sx[1])),
-          h('td', { class: 'num' }, fmtN(st.n)), h('td', { class: 'num' }, fmtPct(st.rate)), h('td', { class: 'num' }, fmtMs(st.p50)),
-          h('td', null, strip30(evs)), h('td', { class: 'wrap' }, usageToday(r.prov, r.host)));
+        return h('tr', { 'data-route': r.name }, h('td', null, legendItem(routeColor(r.name), r.name)), h('td', null, r.kind),
+          h('td', null, h('span', { class: 'badge ' + sx[0] }, sx[1])),
+          h('td', { class: 'n' }, fmtN(st.n)), h('td', { class: 'n' }, fmtPct(st.rate)), h('td', { class: 'n' }, fmtMs(st.p50)),
+          h('td', null, strip30(evs)), h('td', { class: 'free' }, usageToday(r.prov, r.host)));
       })))) : h('div', { class: 'sub' }, 'No providers reported.'));
   }));
   if (cl) put(view, guard('Models in backoff', () => {
@@ -657,56 +900,477 @@ function providersView(view) {
     const back = [];
     for (const [name, m] of Object.entries(cl.models || {})) if (isNum(m.backoff_until) && m.backoff_until > nowS) back.push({ name, until: m.backoff_until, why: m.backoff_why || m.reason || '' });
     for (const [name, p] of Object.entries(cl.providers || {})) if (isNum(p.backoff_until) && p.backoff_until > nowS) back.push({ name: name + ' (whole provider)', until: p.backoff_until, why: p.backoff_reason || '' });
-    return h('div', { class: 'card', 'data-card': 'backoff' }, h('header', null, h('h2', null, 'Models in backoff')),
-      back.length ? h('div', { class: 'table-wrap' }, h('table', { 'data-table': 'backoff' }, h('thead', null, h('tr', null, h('th', null, 'Model'), h('th', null, 'Reason'), h('th', { class: 'num' }, 'Time left'))),
-        h('tbody', null, back.sort((a, b) => a.until - b.until).map((b) => h('tr', null, h('td', { class: 'wrap' }, b.name), h('td', { class: 'wrap' }, b.why), h('td', { class: 'num', 'data-until': b.until * 1000 }, fmtDur(b.until - nowS))))))) :
+    return h('div', { class: 'card', 'data-card': 'backoff' }, head('Models in backoff'),
+      back.length ? h('div', { class: 'tw' }, h('table', { 'data-table': 'backoff' }, h('thead', null, h('tr', null, h('th', null, 'Model'), h('th', null, 'Reason'), h('th', { class: 'n' }, 'Time left'))),
+        h('tbody', null, back.sort((a, b) => a.until - b.until).map((b) => h('tr', null, h('td', { class: 'free' }, b.name), h('td', { class: 'free' }, b.why), h('td', { class: 'n', 'data-until': b.until * 1000 }, fmtDur(b.until - nowS))))))) :
         h('div', { class: 'sub' }, 'No model is in backoff.'));
   }));
 }
 
+/* ---------- model proxy: quota and usage ---------- */
+const STATE_BADGE = { ok: ['ok', '✓ ready'], warn: ['warn', '! over pace'], bad: ['bad', '✕ at limit'], unk: ['unk', '? unknown'], off: ['unk', 'disabled'] };
+const proxyCreds = () => { const d = feedData('proxy'); return d ? d.credentials : []; };
+/* Emails are masked until the toggle shows them: m•••@e•••.com. */
+function mask(v) {
+  if (typeof v !== 'string' || S.showEmails) return v;
+  const at = v.lastIndexOf('@');
+  if (at < 0) return v;
+  const user = v.slice(0, at), dom = v.slice(at + 1), dot = dom.indexOf('.');
+  return user.charAt(0) + '•••@' + dom.charAt(0) + '•••' + (dot >= 0 ? dom.slice(dot) : '');
+}
+const credName = (c) => mask(c.email || c.label || c.id);
+const paceWins = (c) => (c.pace && Array.isArray(c.pace.windows) ? c.pace.windows : []);
+const knownWins = (c) => paceWins(c).filter((w) => isNum(w.used_percent));
+const paced = (c) => c.kind !== 'api_key' && !(c.pace && c.pace.state === 'not_paced');
+const coolingDown = (c) => c.cooldowns?.length || c.next_retry_after || c.retry_at;
+const credentialFailure = (c) => c.status === 'error' || c.unavailable;
+const windowLimited = (w) => isNum(w.used_percent) && (w.used_percent >= 100 || w.verdict === 'limited');
+function winTone(w, c) {
+  if (c.disabled) return 'unk';
+  if (coolingDown(c) || c.requires_sign_in) return 'warn';
+  if (credentialFailure(c)) return 'bad';
+  const age = c.pace?.age_seconds;
+  const attention = c.pace?.demoted || (isNum(age) && age + (feedAge('proxy') || 0) > SOURCES.proxy.reading)
+    || windowLimited(w) || w.verdict === 'over_pace' || w.verdict === 'hold';
+  return limitTone(w.used_percent, attention);
+}
+/* A credential's state; an unread one is unknown, never counted as headroom. */
+function credState(c) {
+  const st = c.pace && c.pace.state;
+  if (c.disabled) return 'off';
+  if (st === 'limited' || paceWins(c).some(windowLimited)) return 'bad';
+  if (st === 'over_pace' || st === 'hold') return 'warn';
+  if (!paced(c)) return 'ok';
+  return !c.pace || st === 'unknown' || !knownWins(c).length ? 'unk' : 'ok';
+}
+/* The binding window: the one nearest its limit. */
+const binding = (c) => knownWins(c).slice().sort((a, b) => b.used_percent - a.used_percent)[0] || null;
+const pacePoint = (w) => isNum(w?.elapsed_fraction) ? w.elapsed_fraction * 100 : null;
+function resetText(iso) {
+  const t = iso ? tms(iso) : NaN;
+  if (!isNum(t)) return 'No reset pending';
+  const left = (t - nowMs()) / 1000;
+  return (left > 0 ? 'resets in ' + fmtDur(left) : 'reset passed') + ' · ' + localStamp(t);
+}
+/* Where new traffic of a provider goes now: a subscription not demoted, else an available API key. */
+function routeSource(creds) {
+  if (creds.some((c) => c.kind === 'subscription' && !c.disabled && !(c.pace && c.pace.demoted))) return ['ok', 'source: subscription'];
+  if (creds.some((c) => c.kind === 'api_key' && !c.disabled && !c.unavailable)) return ['violet', 'source: API credits'];
+  return ['ok', 'source: subscription'];
+}
+const providers = (creds) => [...new Set(creds.map((c) => c.provider || 'unknown'))];
+const ofProvider = (creds, p) => creds.filter((c) => (c.provider || 'unknown') === p);
+function proxyTotals(win) { const f = feedOf('proxy_usage'); return f && f.totals ? f.totals[win] : null; }
+const byKey = (rows, key) => (rows || []).find((r) => r.key === key) || null;
+const fmtRate = (x) => isNum(x) ? Math.round(x * 100) + '%' : '–';
+
+/* Off or no key: what the proxy pages say before anything else. A stopped or failing proxy is said
+   once, in the header notice, and the pages show the last reading. Returns [stop, block]. */
+function proxyGate() {
+  const cp = S.cliproxy || {};
+  if (!cp.configured) return [true, h('div', { class: 'empty block', 'data-proxy': 'off' }, h('b', null, 'The model proxy pages are off. '), 'Set cliproxy_url and cliproxy_management_key in the add-on options to read the proxy.')];
+  if (!cp.key_set) return [true, h('div', { class: 'empty block', 'data-proxy': 'nokey' }, h('b', null, 'The model proxy is not called. '), 'The notice above says why.')];
+  return [false, null];
+}
+
+function providerCard(p, creds) {
+  const pool = creds.filter(paced);
+  if (!pool.length) {
+    const src = routeSource(creds);
+    return h('div', { class: 'card stat', 'data-summary': p }, head(p, h('span', { class: 'r' }, creds.length + (creds.length === 1 ? ' credential' : ' credentials'))),
+      h('div', { class: 'l' }, 'API key, not paced'), h('div', { class: 'row' }, h('span', { class: 'pill ' + src[0] }, src[1])));
+  }
+  const binds = pool.map(binding), known = binds.filter(Boolean);
+  const used = known.reduce((a, w) => a + clamp(w.used_percent, 0, 100), 0);
+  const timed = known.filter((w) => isNum(w.elapsed_fraction) && w.elapsed_fraction > 0);
+  const pace = timed.length ? (timed.reduce((a, w) => a + w.used_percent, 0) / timed.length / 100) / (timed.reduce((a, w) => a + w.elapsed_fraction, 0) / timed.length) : null;
+  const next = known.map((w) => tms(w.resets_at)).filter((t) => isNum(t) && t > nowMs()).sort((a, b) => a - b)[0];
+  const usable = creds.filter((c) => !c.disabled && !c.unavailable && credState(c) !== 'bad').length;
+  const src = routeSource(creds);
+  return h('div', { class: 'card stat', 'data-summary': p },
+    head(p, h('span', { class: 'r' }, creds.length + (creds.length === 1 ? ' credential' : ' credentials'))),
+    h('div', { class: 'l' }, 'Binding limit, pooled'),
+    h('div', { class: 'v-row' },
+      h('div', { class: 'v', 'data-pooled': known.length ? Math.round(used) : '' }, known.length ? Math.round(used) + '%' : 'unknown', h('small', null, 'of ' + pool.length * 100 + '%')),
+      pace == null ? h('span', { class: 'sub' }, 'pace –') : h('span', { class: pace > 1 ? 'badge warn' : 'badge ok', 'data-pace': pace.toFixed(2) }, 'pace ' + pace.toFixed(2))),
+    h('div', { class: 'seg', role: 'img', 'aria-label': 'One segment per credential' }, pool.map((c, i) => {
+      const w = binds[i];
+      return segment(w?.used_percent, w && winTone(w, c), { title: credName(c) }, pacePoint(w));
+    })),
+    h('div', { class: 'row' }, h('span', { class: 'pill ' + src[0], 'data-source': src[1].slice(8) }, src[1])),
+    h('div', { class: 'meta' }, next ? h('span', null, 'next reset ', h('b', null, resetText(new Date(next).toISOString()).replace(/^resets /, ''))) : 'No reset pending', h('br'), usable + ' of ' + creds.length + ' usable'));
+}
+
+/* The API budget from the meter feed, beside the subscriptions; nothing when the meter is absent. */
+function apiCreditsCard() {
+  const m = feedData('meter');
+  if (!m || !m.cycle || !isNum(m.cycle.budget_usd) || m.cycle.budget_usd <= 0) return null;
+  const c = m.cycle, pct = clamp(c.spent_usd / c.budget_usd * 100, 0, 100);
+  return h('div', { class: 'card stat', 'data-summary': 'api-credits' }, head('API credits', h('span', { class: 'r' }, 'from the meter feed')),
+    h('div', { class: 'l' }, 'Cycle budget'),
+    h('div', { class: 'v' }, fmtUsd(c.budget_usd - c.spent_usd - (c.reserved_usd || 0)), h('small', null, 'left of ' + fmtUsd(c.budget_usd))),
+    meterBar(pct, limitTone(pct), 'Cycle budget spent'),
+    h('div', { class: 'meta' }, 'spent ' + fmtUsd(c.spent_usd) + ', reserved ' + fmtUsd(c.reserved_usd), h('br'), resetText(c.end).replace(/^resets/, 'cycle ends')));
+}
+
+function winCell(w, c) {
+  const known = isNum(w.used_percent);
+  return h('div', { class: 'pwin', 'data-pwin': w.id || w.label || '' },
+    h('div', { class: 'bar-head' }, h('span', null, w.label || w.id || 'window'), h('b', null, known ? fmtPct(w.used_percent) : 'unknown')),
+    meterBar(w.used_percent, winTone(w, c), (w.label || w.id || 'Window') + ' usage', pacePoint(w)),
+    h('div', { class: 'bar-foot' }, resetText(w.resets_at), isNum(w.pace) ? h('span', { class: w.pace > 1 ? 't-warn' : '' }, ' · pace ' + w.pace.toFixed(2)) : null));
+}
+
+/* The proxy's model routing for a credential (Copilot only): each model it routes, and each one it
+   leaves out with the reason, behind toggles that survive the next refresh. Until the proxy sends
+   its catalog state, routing nothing and excluding nothing means it has not read the catalog. */
+function modelsCell(c) {
+  const m = c.models;
+  if (!m) return null;
+  const routed = Array.isArray(m.routed) ? m.routed : [];
+  const out = m.excluded || [];
+  const unread = m.catalog == null && !routed.length && !out.length;
+  const list = (key, summary, items) => {
+    const id = c.id + ' ' + key;
+    return h('details', { 'data-list': key, open: S.openModels.has(id), ontoggle: (e) => { if (e.target.open) S.openModels.add(id); else S.openModels.delete(id); } },
+      h('summary', null, summary), items);
+  };
+  return h('div', { class: 'models', 'data-models': c.id },
+    unread ? h('div', { class: 'dim', 'data-catalog': 'unread' }, 'models: catalog not read') :
+      h('div', null, 'models routed ', h('b', { 'data-routed': '' }, String(routed.length)), ', excluded ', h('b', { class: out.length ? 't-warn' : '', 'data-excluded': '' }, String(out.length)),
+        m.catalog == null ? null : h('span', { class: 'sub', 'data-catalog': m.catalog }, ' · catalog ' + m.catalog)),
+    routed.length ? list('routed', 'Routed models',
+      h('ul', { 'data-routed-list': '' }, routed.map((id) => h('li', { 'data-model': id }, h('code', null, id))))) : null,
+    out.length ? list('excluded', 'Excluded models and why',
+      h('ul', { 'data-excluded-list': '' }, out.map((x) => h('li', { 'data-model': x.id },
+        h('code', null, x.id), ' ', x.reason || 'no reason given',
+        h('span', { class: 'sub' }, x.since ? ' · since ' + localStamp(tms(x.since)) : ''))))) : null);
+}
+
+/* GitHub's Copilot quota, read by the proxy: one cell per snapshot. A snapshot or number the answer
+   lacks is unreadable, a zero entitlement is none on this plan, and a failed read shows its reason. */
+const COPILOT_SNAPSHOTS = [['chat', 'Chat'], ['completions', 'Completions'], ['premium_interactions', 'Premium requests']];
+function copilotCells(q) {
+  const reset = q.reset_at ? resetText(q.reset_at) : 'reset date unreadable';
+  if (q.error) return [h('div', { class: 'pwin', 'data-copilot': 'error' }, h('div', { class: 'bar-head' }, h('span', null, 'Copilot quota'), h('b', { class: 't-bad' }, 'read failed')),
+    h('div', { class: 'bar-foot' }, q.error))];
+  return COPILOT_SNAPSHOTS.map(([key, label]) => {
+    const snap = q.snapshots && q.snapshots[key];
+    let reading, pct = null, foot = reset;
+    if (!snap || (snap.unlimited !== true && !(isNum(snap.entitlement) && isNum(snap.remaining)))) { reading = 'unreadable'; foot = 'GitHub did not say'; }
+    else if (snap.unlimited) { reading = 'unlimited'; foot = null; }
+    else if (snap.entitlement === 0) { reading = 'none on this plan'; foot = null; }
+    else {
+      const used = snap.entitlement - snap.remaining;
+      pct = used / snap.entitlement * 100;
+      reading = fmtN(used) + ' of ' + fmtN(snap.entitlement);
+    }
+    return h('div', { class: 'pwin', 'data-copilot': key, 'data-reading': pct == null ? reading : 'used' },
+      h('div', { class: 'bar-head' }, h('span', null, label), h('b', { class: reading === 'unreadable' ? 't-unk' : '' }, reading)),
+      pct == null && reading !== 'unreadable' ? null : meterBar(pct, pct == null ? 'unk' : limitTone(pct), label + ' used'),
+      foot ? h('div', { class: 'bar-foot' }, foot) : null);
+  });
+}
+
+function credRow(c, day) {
+  const st = credState(c), badge = STATE_BADGE[st], p = c.pace;
+  // The proxy's age of the reading when the console read it, plus the time since.
+  const age = p && isNum(p.age_seconds) ? p.age_seconds + (feedAge('proxy') || 0) : null;
+  const use = byKey(day && day.by_credential, c.auth_index);
+  const aff = c.affinity;
+  const note = S.notes.get(c.id);
+  const btn = h('button', { type: 'button', class: 'ghost', 'data-refresh': c.id, disabled: note === READING || !ingressAccess?.writable }, 'Refresh');
+  btn.addEventListener('click', () => refreshCred(c.id));
+  const wins = paceWins(c);
+  return h('div', { class: 'cred ' + st, 'data-cred': c.id, 'data-state': st },
+    h('div', { class: 'who' }, h('b', { 'data-name': '' }, credName(c)),
+      h('div', { class: 'plan' }, c.plan ? h('span', { class: 'badge' }, c.plan) : null, c.kind === 'api_key' ? h('span', { class: 'badge violet' }, 'API key') : null,
+        h('span', { class: 'badge ' + badge[0] }, badge[1]), c.requires_sign_in ? h('span', { class: 'badge bad' }, 'sign-in needed') : null),
+      h('div', { class: 'age', 'data-age-of': c.id }, age == null ? 'never read' : 'read ' + fmtDur(age) + ' ago' + (p.source && p.source !== 'none' ? ' from a ' + p.source : '')),
+      c.status_message ? h('div', { class: 'age' }, c.status_message) : null),
+    wins.length ? wins.map((w) => winCell(w, c)) : c.copilot_quota ? copilotCells(c.copilot_quota) : paced(c) ? winCell({ label: 'Usage' }, c) : h('div', { class: 'sub' }, 'Not paced: an API key has no plan windows.'),
+    h('div', { class: 'aff' },
+      h('span', null, 'pinned sessions ', h('b', { 'data-sessions': '' }, aff && isNum(aff.sessions) ? String(aff.sessions) : '–')),
+      h('span', null, 'sockets ', h('b', null, aff && isNum(aff.sockets) ? String(aff.sockets) : '–')),
+      h('span', null, 'cache read ', h('b', { 'data-cache-read': '' }, use ? fmtN(use.cache_read) : '–'), ', write ', h('b', null, use ? fmtN(use.cache_write) : '–')),
+      h('span', null, 'hit rate ', h('b', null, use ? fmtRate(use.hit_rate) : '–'), h('span', { class: 'sub' }, ' (24 h)'))),
+    (c.cooldowns || []).length ? h('div', { class: 'cool', 'data-cooldowns': '' }, c.cooldowns.map((k) => h('div', null,
+      h('span', { class: 'badge warn' }, '! cooling down'), ' ', k.model_key || 'whole credential', k.reason ? ', ' + k.reason : '', isNum(k.http_status) ? ' (HTTP ' + k.http_status + ')' : '',
+      h('div', { class: 'bar-foot' }, k.retry_at ? 'until ' + localStamp(tms(k.retry_at)) + ' (' + resetText(k.retry_at).split(' · ')[0].replace('resets ', '') + ')' : 'until unknown')))) : null,
+    modelsCell(c),
+    h('div', { class: 'act' }, btn, note ? h('div', { class: 'sub', 'data-note': '' }, note) : null));
+}
+
+/* The console asks the proxy to read one credential's usage now; the key stays on the add-on. */
+const READING = 'reading now';
+async function refreshCred(id) {
+  S.notes.set(id, READING);
+  render();
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 25000);
+  try {
+    const r = await fetch('api/proxy/refresh', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }), cache: 'no-store', signal: abort.signal });
+    let said = null;
+    try { said = JSON.parse(await r.text()); } catch (e) { /* the reason is the status then */ }
+    S.notes.set(id, r.ok ? 'read at ' + localStamp(nowMs()) : 'refresh failed: ' + (said && said.error ? said.error : 'HTTP ' + r.status));
+  } catch (e) {
+    S.notes.set(id, 'refresh failed: ' + String((e && e.message) || e));
+  } finally {
+    clearTimeout(timer);
+    S.raw = '';
+    render();
+    load();
+  }
+}
+
+function quotaView(view) {
+  const [stop, banner] = proxyGate();
+  put(view, banner);
+  if (stop) return;
+  if (!ingressAccess) readIngressAccess();
+  else if (!ingressAccess.writable) put(view, message(ingressAccess.reason || READ_ONLY));
+  const d = feedData('proxy');
+  if (!d) { put(view, noData('proxy', 'Quota needs the proxy credentials.')); return; }
+  const creds = d.credentials, provs = providers(creds);
+  if (S.proxyTab !== 'all' && !provs.includes(S.proxyTab)) S.proxyTab = 'all';
+  const shown = S.proxyTab === 'all' ? provs : [S.proxyTab];
+  const loaded = creds.filter((c) => !c.disabled && !c.unavailable).length;
+  const over = creds.filter((c) => credState(c) === 'warn').length;
+  const day = proxyTotals('day');
+  put(view, h('div', { class: 'card', 'data-card': 'proxy-head' },
+    h('div', { class: 'qhead' },
+      h('span', { class: 'pill ' + (loaded === creds.length ? 'ok' : 'warn'), 'data-loaded': loaded + '/' + creds.length }, creds.length + (creds.length === 1 ? ' credential, ' : ' credentials, ') + loaded + ' loaded'),
+      over ? h('span', { class: 'pill warn' }, over + ' over pace') : null,
+      h('span', { class: 'sub' }, 'read ' + fmtDur(feedAge('proxy')) + ' ago'),
+      h('span', { class: 'spacer' }),
+      h('button', { type: 'button', class: 'ghost', 'data-emails': '', 'aria-pressed': S.showEmails, onclick: () => { S.showEmails = !S.showEmails; render(); } }, S.showEmails ? 'Hide emails' : 'Show emails'),
+      h('button', { type: 'button', class: 'ghost', 'data-reload': '', onclick: () => { S.raw = ''; load(); } }, 'Reload')),
+    h('div', { class: 'chips', role: 'tablist', 'aria-label': 'Providers' },
+      [['all', 'All', creds.length]].concat(provs.map((p) => [p, p, ofProvider(creds, p).length])).map(([k, label, n]) =>
+        h('button', { type: 'button', role: 'tab', 'data-ptab': k, 'aria-selected': S.proxyTab === k, onclick: () => { S.proxyTab = k; render(); } }, label, h('span', { class: 'n' }, String(n)))))));
+  put(view, guard('Provider summaries', () => h('div', { class: 'grid-auto' }, shown.map((p) => providerCard(p, ofProvider(creds, p))), S.proxyTab === 'all' ? apiCreditsCard() : null)));
+  put(view, h('div', { class: 'legend inline' },
+    h('span', null, h('i', { class: 'key f-ok' }), 'used, on pace'), h('span', null, h('i', { class: 'key f-warn' }), 'needs attention'),
+    h('span', null, h('i', { class: 'key f-bad' }), 'credential failure'), h('span', null, h('i', { class: 'key f-unk' }), 'reading unknown'),
+    h('span', null, h('i', { class: 'tk' }), 'pace point: where usage should be by now')));
+  shown.forEach((p) => put(view, guard('Credentials of ' + p, () => {
+    const list = ofProvider(creds, p), closed = S.closed.has(p);
+    return h('section', { class: 'group', 'data-group': p },
+      h('button', { type: 'button', class: 'ghead', 'aria-expanded': !closed, onclick: () => { if (closed) S.closed.delete(p); else S.closed.add(p); render(); } },
+        h('span', { class: 'chev' }, closed ? '▸' : '▾'), p, h('span', { class: 'sub' }, String(list.length))),
+      closed ? null : h('div', { class: 'rows' }, list.map((c) => guard('Credential', () => credRow(c, day)))));
+  })));
+}
+
+function usageTable(title, key, rows, name) {
+  return h('div', { class: 'card', 'data-card': 'pu-' + key }, head(title),
+    rows.length ? h('div', { class: 'tw' }, h('table', { 'data-table': 'pu-' + key },
+      h('thead', null, h('tr', null, h('th', null, title.replace(/^By /, '')), ['Requests', 'Failed', 'Input', 'Output', 'Cache read', 'Cache write', 'Hit rate', 'p50'].map((c) => h('th', { class: 'n' }, c)))),
+      h('tbody', null, rows.map((r) => h('tr', { 'data-key': r.key }, h('td', { class: 'free' }, name(r.key)),
+        h('td', { class: 'n' }, fmtN(r.requests)), h('td', { class: 'n' }, fmtN(r.failures)), h('td', { class: 'n' }, fmtN(r.input)), h('td', { class: 'n' }, fmtN(r.output)),
+        h('td', { class: 'n' }, fmtN(r.cache_read)), h('td', { class: 'n' }, fmtN(r.cache_write)), h('td', { class: 'n' }, fmtRate(r.hit_rate)), h('td', { class: 'n' }, fmtMs(r.p50_latency_ms))))))) :
+      h('div', { class: 'sub' }, 'No requests in this window.'));
+}
+
+function proxyRecords(events, credLabel) {
+  const more = expander('proxy-records', () => card.replaceWith(proxyRecords(events, credLabel)));
+  const rows = more.rows(events);
+  const card = h('div', { class: 'card', 'data-card': 'proxy-records' },
+    head('Requests', h('span', { class: 'sub' }, rows.length + ' of ' + events.length + ' in the window'), more.btn),
+    rows.length ? h('div', { class: 'tw' }, h('table', { 'data-table': 'proxy-records' },
+      h('thead', null, h('tr', null, ['Time', 'Credential', 'Model', 'Harness', 'Client', 'Result'].map((c) => h('th', null, c)), ['Input', 'Output', 'Cache read', 'Cache write', 'Latency', 'TTFT'].map((c) => h('th', { class: 'n' }, c)))),
+      h('tbody', null, rows.map((e) => h('tr', null, h('td', null, localStamp(tms(e.t))), h('td', { class: 'free' }, credLabel(e.auth_index)), h('td', { class: 'free' }, e.model || ''), h('td', null, e.harness || ''), h('td', { class: 'mono' }, e.client || '–'),
+        h('td', { class: 'free' }, e.failed ? h('span', { class: 'badge bad' }, '✕ ' + (isNum(e.status) ? e.status : 'failed')) : h('span', { class: 'badge ok' }, '✓ ok'), e.failed && e.error ? ' ' + e.error : ''),
+        h('td', { class: 'n' }, fmtN(e.input)), h('td', { class: 'n' }, fmtN(e.output)), h('td', { class: 'n' }, fmtN(e.cache_read)), h('td', { class: 'n' }, fmtN(e.cache_write)),
+        h('td', { class: 'n' }, fmtMs(e.latency_ms)), h('td', { class: 'n' }, fmtMs(e.ttft_ms))))))) : h('div', { class: 'sub' }, 'No requests in this window.'));
+  return card;
+}
+
+function proxyUsageView(view) {
+  const [stop, banner] = proxyGate();
+  put(view, banner);
+  if (stop) return;
+  const d = feedData('proxy_usage');
+  if (!d) { put(view, noData('proxy_usage', 'Proxy usage needs the drained usage queue.')); return; }
+  put(view, h('div', { class: 'chips', role: 'group', 'aria-label': 'Window' },
+    [['hour', 'Last hour'], ['day', 'Last 24 h']].map(([k, label]) => h('button', { type: 'button', 'data-pwindow': k, 'aria-pressed': S.proxyWin === k, onclick: () => { S.proxyWin = k; render(); } }, label))));
+  const t = proxyTotals(S.proxyWin);
+  const creds = new Map(proxyCreds().map((c) => [c.auth_index, c]));
+  const credLabel = (k) => { const c = creds.get(k); return c ? credName(c) + ' (' + (c.provider || 'unknown') + ')' : k || 'unknown'; };
+  if (t) {
+    const a = t.all;
+    put(view, h('div', { class: 'tiles' },
+      tile('Requests', fmtN(a.requests), h('span', { class: 'delta' }, fmtN(a.failures) + ' failed'),
+        a.requests ? h('div', { class: 'seg', role: 'img', 'aria-label': fmtN(a.requests - a.failures) + ' successful, ' + fmtN(a.failures) + ' failed' },
+          weightedSegment(a.requests - a.failures, 'ok'), weightedSegment(a.failures, 'bad')) : null),
+      tile('Tokens', fmtN(a.input + a.output), null,
+        h('div', null,
+          a.input || a.output ? h('div', { class: 'seg', role: 'img', 'aria-label': 'Input and output token split' }, weightedSegment(a.input, 'blue'), weightedSegment(a.output, 'pink')) : null,
+          h('div', { class: 'legend inline' }, legendItem(seriesColor('blue'), 'input ' + fmtN(a.input)), legendItem(seriesColor('pink'), 'output ' + fmtN(a.output))))),
+      tile('Cache', fmtRate(a.hit_rate), h('span', { class: 'delta' }, 'read ' + fmtN(a.cache_read) + ', write ' + fmtN(a.cache_write)), h('div', { class: 'sub' }, 'Hit rate: cache read over all prompt tokens.')),
+      tile('Median latency', fmtMs(a.p50_latency_ms), null, null)));
+    put(view, guard('By credential', () => usageTable('By credential', 'credential', t.by_credential, credLabel)),
+      guard('By model', () => usageTable('By model', 'model', t.by_model, (k) => k)),
+      guard('By client harness', () => usageTable('By client harness', 'harness', t.by_harness, (k) => k)));
+  }
+  const cutoff = nowMs() - (S.proxyWin === 'hour' ? 3600e3 : 86400e3);
+  const events = d.events.filter((e) => tms(e.t) >= cutoff).sort((x, y) => tms(y.t) - tms(x.t));
+  put(view, guard('Requests', () => proxyRecords(events, credLabel)));
+}
+
+/*MANAGEMENT*/
+/*REVIEWS*/
+/*ORACLE*/
+
+/* ---------- overview: each tab's first page ---------- */
+/* One line of live figures per page, on its jump card; null when its feed has not arrived. */
+const WIN_LABEL = { '5m': '5 min', '1h': '1 h', '24h': '24 h' };
+const SUMMARY = {
+  projects: () => { const d = feedData('projects'); return d && plural(d.projects.length, 'open card', 'open cards') + ', ' + d.done.length + ' done'; },
+  questions: () => { const d = feedData('projects'); return d && plural(openQuestions(d).length, 'question', 'questions') + ' open or deferred'; },
+  usage: () => { const m = feedData('meter'); return m && fmtN(m.tiles.now.requests) + ' requests, ' + fmtUsd(m.tiles.now.cost_usd) + ' in the last ' + m.tiles.window_h + ' h'; },
+  plans: () => {
+    const q = feedData('quota');
+    if (!q) return null;
+    const top = q.windows.slice().sort((a, b) => b.used_pct - a.used_pct)[0];
+    return top ? 'Nearest its limit: ' + top.plan + ' ' + (top.window === 'week' ? 'weekly' : top.window) + ' ' + top.scope + ', ' + fmtPct(top.used_pct) + ' used' : 'No windows reported';
+  },
+  routes: () => {
+    if (!feedData('routes') && !feedData('router')) return null;
+    const st = stats(allEvents());
+    return plural(st.n, 'call', 'calls') + ' in the last ' + WIN_LABEL[S.win] + ', ' + st.failed + ' failed';
+  },
+  'proxy-usage': () => { const t = proxyTotals('hour'); return t && plural(t.all.requests, 'request', 'requests') + ' in the last hour, ' + t.all.failures + ' failed'; },
+  providers: () => {
+    const hd = feedData('health'), cl = feedData('cloud');
+    const nowS = nowMs() / 1000;
+    const parts = [hd ? hd.hosts.filter((x) => x.ready === true && !x.ceded).length + ' of ' + plural(hd.hosts.length, 'host', 'hosts') + ' ready' : null,
+      cl ? plural(Object.values(cl.providers || {}).filter((p) => p.credential_refused || (isNum(p.backoff_until) && p.backoff_until > nowS)).length, 'cloud provider', 'cloud providers') + ' in backoff or refused' : null];
+    return parts.some(Boolean) ? parts.filter(Boolean).join(', ') : null;
+  },
+  quota: () => {
+    const d = feedData('proxy');
+    if (!d) return null;
+    const c = d.credentials;
+    return plural(c.length, 'login', 'logins') + ', ' + c.filter((x) => !x.disabled && !x.unavailable).length + ' loaded, ' + c.filter((x) => credState(x) === 'warn').length + ' over pace';
+  },
+  reviews: () => { const t = feedData('reviews')?.totals; return t ? plural(t.blocking || 0, 'blocking finding', 'blocking findings') + ' open' : null; },
+  'review-security': () => { const w = feedData('reviews')?.advisories; return w ? plural(w.open || 0, 'advisory', 'advisories') + ' open, ' + (w.major || 0) + ' major' : null; },
+  'review-learnings': () => { const l = feedData('reviews')?.learnings; return l ? plural(l.candidates || 0, 'candidate', 'candidates') + ' to approve' : null; },
+  harness: () => { const hd = feedData('harness'); return hd && plural(hd.agents.filter((a) => a.regressed === 'on').length, 'agent', 'agents') + ' regressed of ' + hd.agents.length; },
+  drift: () => { const d = feedData('drift'); if (!d) return null; const st = driftState(d); return st.badge.replace(/^\W+\s*/, '') + ': ' + st.reason; },
+};
+
+function jumpCard(page) {
+  let line;
+  try { line = own(SUMMARY, page.tab)?.() ?? null; } catch (e) { line = 'Could not be summarized: ' + String((e && e.message) || e); }
+  return h('a', { class: 'card jump', href: '#' + hashOf(page.tab), 'data-jump': page.tab, onclick: (e) => { e.preventDefault(); navigate(page.tab); } },
+    h('h2', null, h('i'), page.label), h('p', null, page.what), line ? h('p', { class: 'sub', 'data-jump-summary': '' }, line) : null);
+}
+
+function overviewView(view, main) {
+  if (main.id === 'usage') put(view, guard('API spend this billing cycle', budgetCard));
+  // Off or without a token there is nothing to summarize; a stopped forge-review keeps its last reading.
+  if (main.id === 'security') put(view, !S.reviews.configured || !S.reviews.key_set ? reviewGate()[1] : guard('The review summary', reviewTiles));
+  put(view, h('div', { class: 'grid-auto jumps', 'data-overview': main.id }, main.pages.slice(1).map(jumpCard)));
+}
+
 /* ---------- shell ---------- */
+function renderNav() {
+  const main = MAIN_OF.get(S.tab);
+  document.querySelectorAll('[data-main]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.main === main.id)));
+  for (const m of NAV.values()) m.nav.hidden = m !== main;
+  main.nav.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === S.tab)));
+  $('tab-title').textContent = main.label;
+  $('tab-blurb').textContent = main.blurb;
+}
+
+const VIEWS = {
+  projects: projectsView, questions: questionsView, usage: usageView, plans: plansView, routes: routesView, providers: providersView,
+  quota: quotaView, 'proxy-usage': proxyUsageView,
+  harness: (view) => put(view, guard('Agent harness', harnessCard)), drift: (view) => put(view, guard('Training data drift', driftCard)),
+  ...Object.fromEntries([...NAV.values()].map((m) => [overviewOf(m.id), (view) => overviewView(view, m)])),
+};
+
 function render() {
   const view = $('view');
   const keep = document.scrollingElement ? document.scrollingElement.scrollTop : 0;
-  view.replaceChildren();
-  document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === S.tab)));
+  renderNav();
   guard('The header', renderHeader);
-  if (S.offline) put(view, h('p', { class: 'note bad', 'data-offline': '' }, 'The add-on did not answer (' + S.offline + '). Showing the last reading.'));
-  if (!S.loaded) { put(view, h('div', { class: 'nodata' }, 'Loading')); return; }
-  const draw = own({ usage: usageView, plans: plansView, routes: routesView, providers: providersView }, S.tab);
-  const box = h('div', { class: 'grid' });
-  view.append(box);
+  if (S.loaded && MANAGE_TABS.includes(S.tab)) {
+    if (view.dataset.current !== S.tab) openManagement(view, S.tab);
+    return;
+  }
+  if (S.loaded && REVIEW_TABS.includes(S.tab)) {
+    if (view.dataset.current !== S.tab) openReviews(view, S.tab);
+    return;
+  }
+  const oracle = S.loaded && ORACLE_TABS.includes(S.tab);
+  const reconcile = oracle && view.dataset.current === S.tab;
+  const content = reconcile ? document.createDocumentFragment() : view;
+  view.dataset.current = S.loaded ? S.tab : '';
+  if (!reconcile) view.replaceChildren();
+  if (!S.loaded) { put(view, h('div', { class: 'empty block' }, 'Loading')); return; }
+  const draw = own(VIEWS, S.tab);
+  const box = h('div', { class: 'grid', 'data-oracle-key': oracle ? 'grid' : null });
+  content.append(box);
   try { draw(box); } catch (e) { box.replaceChildren(errorCard('This view', e)); }
+  if (reconcile) reconcileOracle(view, content);
   if (document.scrollingElement) document.scrollingElement.scrollTop = keep;
 }
 
 function tick() {
-  document.querySelectorAll('[data-age]').forEach((el) => { const a = feedAge(el.dataset.age); el.textContent = a == null ? 'no data' : fmtDur(a); });
+  if (S.loaded) guard('The header', renderHeader);
   document.querySelectorAll('[data-until]').forEach((el) => {
     if (!el.dataset.until) return;
-    const left = (Number(el.dataset.until) - nowMs()) / 1000;
-    el.textContent = (el.classList.contains('num') ? '' : 'resets in ') + (left <= 0 ? 'now' : fmtDur(left));
+    el.textContent = countdownLabel(Number(el.dataset.until), el.classList.contains('n'));
   });
+}
+
+function countdownLabel(until, bare = false) {
+  const left = (until - nowMs()) / 1000;
+  if (left <= 0) return bare ? 'now' : 'resets now';
+  return (bare ? '' : 'resets in ') + fmtDur(left);
+}
+
+function resetCountdown(iso) {
+  const until = tms(iso);
+  return h('span', { 'data-until': until }, countdownLabel(until));
 }
 
 function apply(text) {
   let data;
   try { data = JSON.parse(text); } catch (e) { data = null; }
   if (!data || typeof data.feeds !== 'object' || data.feeds === null) { S.offline = 'the answer was not the feeds'; S.loaded = true; render(); return; }
+  const previousOracle = oracleSnapshot();
+  const wasOffline = S.offline;
   const now = tms(data.now);
   S.skew = isNum(now) ? now - Date.now() : 0;
   S.fetchedAt = nowMs();
   S.offline = null;
   S.feeds = data.feeds;
+  readOracleRecord(data.oracle);
+  S.cliproxy = data.cliproxy && typeof data.cliproxy === 'object' ? data.cliproxy : { configured: false };
+  S.reviews = data.reviews && typeof data.reviews === 'object' ? data.reviews : { configured: false };
   S.loaded = true;
+  if (ingressAccess?.retry && (S.tab === 'quota' || ORACLE_TABS.includes(S.tab))) readIngressAccess();
   const stable = text.replace(/"now":"[^"]*"/, '');
-  if (stable !== S.raw || !S.rendered) { render(); S.rendered = true; S.raw = stable; } else guard('The header', renderHeader);
+  const changed = ORACLE_TABS.includes(S.tab) ? previousOracle !== oracleSnapshot() : stable !== S.raw;
+  if (changed || !S.rendered || wasOffline) render();
+  else guard('The header', renderHeader);
+  S.rendered = true;
+  S.raw = stable;
 }
 
-/* One request at a time, each with a deadline; the next poll waits for this one to end. */
+/* One request at a time, each with a deadline; a load asked for while one runs follows it. */
 let inflight = false;
+let loadAgain = false;
 async function load() {
-  if (inflight || (document.hidden && S.loaded)) return;
+  if (inflight) {
+    loadAgain = true;
+    return;
+  }
+  if (document.hidden && S.loaded) return;
   inflight = true;
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), FETCH_MS);
@@ -721,27 +1385,63 @@ async function load() {
   } finally {
     clearTimeout(timer);
     inflight = false;
+    if (loadAgain) {
+      loadAgain = false;
+      load();
+    }
   }
 }
 
-function setTheme(t) {
-  document.documentElement.dataset.theme = t;
-  $('theme').textContent = t === 'dark' ? 'Light mode' : 'Dark mode';
-  store('theme', t);
+const filteredProject = () => new URLSearchParams(location.search).get('project');
+
+/* A page's place in the URL hash: its tab and its slug, so a reload opens the same tab and page. */
+function hashOf(tab) {
+  const main = MAIN_OF.get(tab);
+  return main.id + '/' + main.pages.find((p) => p.tab === tab).slug;
+}
+/* The page a hash names: tab/slug; a page's own name, as links before the tabs were grouped wrote
+   it (#quota, #questions); or a tab alone, which opens its Overview. */
+/* A malformed escape (#% or a cut UTF-8 sequence) names no tab, like an unknown hash. */
+function tabOfHash(hash) {
+  let text;
+  try { text = decodeURIComponent(hash); } catch { return null; }
+  const [first, slug] = text.split('/');
+  const main = NAV.get(first);
+  if (slug !== undefined) return main?.pages.find((p) => p.slug === slug)?.tab ?? null;
+  if (MAIN_OF.has(first)) return first;
+  return main ? overviewOf(main.id) : null;
+}
+
+function navigate(tab, project = '') {
+  const url = new URL(location.href);
+  if (project) url.searchParams.set('project', project);
+  else url.searchParams.delete('project');
+  url.hash = hashOf(tab);
+  if (url.href !== location.href) history.pushState(null, '', url);
+  readTab();
+}
+
+function readTab() {
+  S.tab = tabOfHash(location.hash.slice(1)) ?? (filteredProject() ? 'questions' : overviewOf('projects'));
+  // An old or bare hash is rewritten to tab/slug in place, so the history keeps one entry.
+  const canonical = '#' + hashOf(S.tab);
+  if (location.hash && location.hash !== canonical) history.replaceState(null, '', canonical);
+  render();
 }
 
 function boot() {
-  setTheme(store('theme') === 'light' ? 'light' : 'dark');
-  $('theme').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
-  const tabs = ['usage', 'plans', 'routes', 'providers'];
-  const fromHash = location.hash.slice(1);
-  S.tab = tabs.includes(fromHash) ? fromHash : tabs.includes(store('tab')) ? store('tab') : 'usage';
-  document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => { S.tab = b.dataset.tab; store('tab', S.tab); render(); }));
-  addEventListener('hashchange', () => { if (tabs.includes(location.hash.slice(1))) { S.tab = location.hash.slice(1); render(); } });
+  // A tab opens on its Overview; a page row button opens its page.
+  document.querySelectorAll('[data-main]').forEach((b) => b.addEventListener('click', () => navigate(overviewOf(b.dataset.main))));
+  document.querySelectorAll('[data-subnav] [data-tab]').forEach((b) => b.addEventListener('click', () => navigate(b.dataset.tab, b.dataset.tab === S.tab ? filteredProject() || '' : '')));
+  addEventListener('hashchange', readTab);
+  addEventListener('popstate', readTab);
   let t;
-  addEventListener('resize', () => { clearTimeout(t); t = setTimeout(render, 150); });
+  addEventListener('resize', () => {
+    clearTimeout(t);
+    t = setTimeout(() => { if (!ORACLE_TABS.includes(S.tab)) render(); }, 150);
+  });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
-  render();
+  readTab();
   load();
   setInterval(load, POLL_MS);
   setInterval(tick, 1000);

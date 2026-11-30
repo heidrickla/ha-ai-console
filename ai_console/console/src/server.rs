@@ -2,7 +2,7 @@
 //! a deadline, and the source and size refusals answered from the parsed head before the body is polled.
 
 use std::io;
-use std::net::{IpAddr, TcpListener};
+use std::net::{IpAddr, Ipv4Addr, TcpListener};
 use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
@@ -12,18 +12,22 @@ use std::time::Duration;
 use bytes::Bytes;
 use http_body_util::{BodyExt, Full, Limited};
 use hyper::body::Incoming;
-use hyper::header::{CONTENT_LENGTH, HeaderValue, TRANSFER_ENCODING};
+use hyper::header::{CONTENT_LENGTH, CONTENT_TYPE, HeaderValue, TRANSFER_ENCODING};
 use hyper::server::conn::http1;
 use hyper::service::service_fn;
-use hyper::{Request, Response};
+use hyper::{HeaderMap, Request, Response};
 use hyper_util::rt::{TokioIo, TokioTimer};
+use serde_json::json;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::TcpStream;
 use tokio::sync::Semaphore;
 
 use crate::app::{App, MAX_BODY, Reply};
+use crate::management;
+use crate::oracle::{self, Action as OracleAction};
+use crate::reviews;
 
-const CSP: &str = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'";
+const CSP: &str = "default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'";
 /// The request line and all headers together; hyper answers 431 beyond it.
 const MAX_HEAD: usize = 16 * 1024;
 const MAX_HEADERS: usize = 64;
@@ -174,6 +178,7 @@ fn reason(status: u16) -> &'static str {
         400 => "Bad Request",
         408 => "Request Timeout",
         413 => "Payload Too Large",
+        415 => "Unsupported Media Type",
         500 => "Internal Server Error",
         _ => "Error",
     }
@@ -203,16 +208,64 @@ fn plain(status: u16) -> Response<Full<Bytes>> {
 }
 
 /// The declared body length, None when absent, unparsable or sent chunked.
-fn declared_length(req: &Request<Incoming>) -> Option<usize> {
-    if req.headers().contains_key(TRANSFER_ENCODING) {
+fn declared_length(headers: &HeaderMap) -> Option<usize> {
+    if headers.contains_key(TRANSFER_ENCODING) {
         return None;
     }
-    req.headers()
-        .get(CONTENT_LENGTH)?
-        .to_str()
-        .ok()?
-        .parse()
+    headers.get(CONTENT_LENGTH)?.to_str().ok()?.parse().ok()
+}
+
+const INGRESS_GATEWAY: Ipv4Addr = Ipv4Addr::new(172, 30, 32, 2);
+const INGRESS_REQUIRED: &str = "Open AI Console through Home Assistant to make changes.";
+
+fn ingress(remote: IpAddr, headers: &HeaderMap) -> bool {
+    remote == INGRESS_GATEWAY
+        && headers
+            .get("x-ingress-path")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|p| p.strip_prefix("/api/hassio_ingress/"))
+            .is_some_and(|p| !p.trim_matches('/').is_empty())
+        && headers
+            .get("x-forwarded-for")
+            .is_some_and(|v| !v.is_empty())
+}
+
+// Identity is presentation only and uses the same trusted ingress boundary as writes.
+fn ingress_display_name(remote: IpAddr, headers: &HeaderMap) -> Option<String> {
+    ingress(remote, headers).then_some(())?;
+    std::str::from_utf8(headers.get("x-remote-user-display-name")?.as_bytes())
         .ok()
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned)
+}
+
+fn ingress_write_head(limit: usize, writable: bool, headers: &HeaderMap) -> Result<(), Reply> {
+    if !writable {
+        return Err(Reply::json(403, &json!({"error": INGRESS_REQUIRED})));
+    }
+    let json_type = headers
+        .get(CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.split(';').next())
+        .is_some_and(|v| v.trim().eq_ignore_ascii_case("application/json"));
+    if !json_type {
+        return Err(Reply::json(
+            415,
+            &json!({"error": "Content-Type must be application/json"}),
+        ));
+    }
+    match declared_length(headers) {
+        None => Err(Reply::json(
+            411,
+            &json!({"error": "Content-Length is required"}),
+        )),
+        Some(n) if n > limit => Err(Reply::json(
+            413,
+            &json!({"error": "Request body is too large"}),
+        )),
+        Some(_) => Ok(()),
+    }
 }
 
 async fn answer(
@@ -227,26 +280,42 @@ async fn answer(
         .path_and_query()
         .map_or("/", |p| p.as_str())
         .to_string();
-    let is_post = method == "POST";
-    // Decided from the parsed head alone: the body is not polled for a request that is refused.
-    let length = if is_post {
-        declared_length(&req)
+    let writable = ingress(remote, req.headers());
+    let display_name = ingress_display_name(remote, req.headers());
+    let route = management::route(&method, req.uri().path());
+    let oracle = OracleAction::route(&method, req.uri().path());
+    let review = reviews::route(&method, req.uri().path());
+    let route_limit = route
+        .map(|r| r.body_limit)
+        .or(oracle.map(|_| oracle::BODY_LIMIT))
+        .or(review.map(|r| r.body_limit));
+    if let Some(limit) = route_limit {
+        if limit > 0
+            && let Err(refusal) = ingress_write_head(limit, writable, req.headers())
+        {
+            return response(refusal);
+        }
     } else {
-        Some(0)
-    };
-    let checked = {
+        let length = if method == "POST" {
+            declared_length(req.headers())
+        } else {
+            Some(0)
+        };
         let (app, method, target) = (app.clone(), method.clone(), target.clone());
-        tokio::task::spawn_blocking(move || app.precheck(&method, &target, Some(remote), length))
-            .await
-            .ok()
-            .flatten()
-    };
-    if let Some(refusal) = checked {
-        return response(refusal);
+        match tokio::task::spawn_blocking(move || {
+            app.precheck(&method, &target, Some(remote), length)
+        })
+        .await
+        {
+            Ok(Some(refusal)) => return response(refusal),
+            Err(_) => return plain(500),
+            Ok(None) => {}
+        }
     }
     let mut body = Bytes::new();
-    if is_post {
-        let limited = Limited::new(req.into_body(), MAX_BODY);
+    let limit = route_limit.unwrap_or(if method == "POST" { MAX_BODY } else { 0 });
+    if limit > 0 {
+        let limited = Limited::new(req.into_body(), limit);
         match tokio::time::timeout(body_timeout, limited.collect()).await {
             Ok(Ok(all)) => body = all.to_bytes(),
             Ok(Err(e))
@@ -259,11 +328,178 @@ async fn answer(
             Err(_) => return plain(408),
         }
     }
-    let handled =
-        tokio::task::spawn_blocking(move || app.handle(&method, &target, Some(remote), &body))
-            .await;
+    let handled = tokio::task::spawn_blocking(move || {
+        if let Some(route) = route {
+            management::handle(
+                &app,
+                route,
+                &target,
+                &body,
+                writable,
+                INGRESS_REQUIRED,
+                display_name.as_deref(),
+            )
+        } else if let Some(action) = oracle {
+            app.oracle_write(action, &body)
+        } else if let Some(review) = review {
+            reviews::handle(&app, review, &target, &body)
+        } else {
+            app.handle(&method, &target, Some(remote), &body)
+        }
+    })
+    .await;
     match handled {
         Ok(reply) => response(reply),
         Err(_) => plain(500),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::net::TcpStream;
+
+    use crate::app::Config;
+
+    #[test]
+    fn display_names_follow_the_ingress_boundary_per_request() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            "x-ingress-path",
+            "/api/hassio_ingress/example".parse().unwrap(),
+        );
+        headers.insert("x-forwarded-for", "192.0.2.20".parse().unwrap());
+        let gateway = IpAddr::V4(INGRESS_GATEWAY);
+        let lan = IpAddr::V4(Ipv4Addr::LOCALHOST);
+        for name in ["Alex Chen", "Zoë Rivera"] {
+            headers.insert("x-remote-user-display-name", name.parse().unwrap());
+            assert_eq!(
+                ingress_display_name(gateway, &headers).as_deref(),
+                Some(name)
+            );
+            assert_eq!(ingress_display_name(lan, &headers), None);
+        }
+        headers.remove("x-remote-user-display-name");
+        headers.insert("x-remote-user-name", "username-only".parse().unwrap());
+        assert_eq!(ingress_display_name(gateway, &headers), None);
+        assert!(
+            ingress(gateway, &headers),
+            "identity grants no write authority"
+        );
+        headers.insert("x-remote-user-display-name", "  ".parse().unwrap());
+        assert_eq!(ingress_display_name(gateway, &headers), None);
+        headers.insert("x-remote-user-display-name", "Alex".parse().unwrap());
+        headers.remove("x-ingress-path");
+        assert_eq!(ingress_display_name(gateway, &headers), None);
+        headers.insert(
+            "x-ingress-path",
+            "/api/hassio_ingress/example".parse().unwrap(),
+        );
+        headers.remove("x-forwarded-for");
+        assert_eq!(ingress_display_name(gateway, &headers), None);
+    }
+
+    #[test]
+    fn ingress_write_authority_covers_every_write_route() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            "x-ingress-path",
+            "/api/hassio_ingress/example".parse().unwrap(),
+        );
+        headers.insert("x-forwarded-for", "192.0.2.20".parse().unwrap());
+        headers.insert(
+            CONTENT_TYPE,
+            "application/json; charset=utf-8".parse().unwrap(),
+        );
+        headers.insert(CONTENT_LENGTH, "2".parse().unwrap());
+        let lan = IpAddr::V4(Ipv4Addr::LOCALHOST);
+        let gateway = IpAddr::V4(INGRESS_GATEWAY);
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let data =
+            std::env::temp_dir().join(format!("ai-console-ingress-test-{}", std::process::id()));
+        let app = App::new(Config::new(data, vec![], String::new()), Arc::new(|| 0));
+        spawn(Arc::new(app), listener, ServerConfig::default());
+        let routes = management::ROUTES
+            .iter()
+            .filter(|r| r.is_write())
+            .map(|r| ("POST", r.path.to_string(), r.body_limit))
+            .chain(
+                ["/api/oracle/answer", "/api/oracle/control"]
+                    .map(|p| ("POST", p.to_string(), oracle::BODY_LIMIT)),
+            )
+            .chain(
+                reviews::ROUTES
+                    .iter()
+                    .filter(|r| r.body_limit > 0)
+                    .map(|r| {
+                        (
+                            r.method,
+                            format!("/api/reviews/{}", reviews::sample(r)),
+                            r.body_limit,
+                        )
+                    }),
+            );
+        for (method, path, limit) in routes {
+            assert_eq!(
+                ingress_write_head(limit, ingress(lan, &headers), &headers)
+                    .err()
+                    .unwrap()
+                    .status,
+                403,
+                "{}",
+                path
+            );
+            assert!(
+                ingress_write_head(limit, ingress(gateway, &headers), &headers).is_ok(),
+                "{}",
+                path
+            );
+            let mut wire = TcpStream::connect(address).unwrap();
+            wire.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+            write!(wire, "{method} {path} HTTP/1.1\r\nHost: example.invalid\r\nX-Ingress-Path: /api/hassio_ingress/example\r\nX-Forwarded-For: 192.0.2.20\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{{}}").unwrap();
+            let mut answer = String::new();
+            wire.read_to_string(&mut answer).unwrap();
+            assert!(answer.starts_with("HTTP/1.1 403 "), "{path}: {answer}");
+        }
+        headers.remove("x-forwarded-for");
+        assert!(!ingress(gateway, &headers));
+        headers.insert("x-forwarded-for", "192.0.2.20".parse().unwrap());
+        headers.remove("x-ingress-path");
+        assert!(!ingress(gateway, &headers));
+    }
+
+    #[test]
+    fn proxy_writes_refuse_other_media_and_oversized_bodies() {
+        let route = management::route("POST", "/api/proxy/refresh").unwrap();
+        let mut headers = HeaderMap::new();
+        headers.insert(CONTENT_TYPE, "application/jsonp".parse().unwrap());
+        assert_eq!(
+            ingress_write_head(route.body_limit, true, &headers)
+                .err()
+                .unwrap()
+                .status,
+            415
+        );
+        headers.insert(CONTENT_TYPE, "application/json".parse().unwrap());
+        assert_eq!(
+            ingress_write_head(route.body_limit, true, &headers)
+                .err()
+                .unwrap()
+                .status,
+            411
+        );
+        headers.insert(CONTENT_LENGTH, "4097".parse().unwrap());
+        assert_eq!(
+            ingress_write_head(route.body_limit, true, &headers)
+                .err()
+                .unwrap()
+                .status,
+            413
+        );
+    }
+}
+
+#[cfg(test)]
+mod oracle_tests;

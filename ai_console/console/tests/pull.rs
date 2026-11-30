@@ -1,83 +1,10 @@
 //! The pullers against a stand-in upstream on 127.0.0.1.
 mod common;
 use std::collections::HashMap;
-use std::io::{Read, Write};
-use std::net::TcpListener;
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use ai_console::pull::{agent, pull_harness, pull_router_side};
 use common::*;
 use serde_json::json;
-
-type Routes = HashMap<String, (u16, String)>;
-
-struct Upstream {
-    base: String,
-    seen: Arc<Mutex<Vec<String>>>,
-}
-
-fn upstream(routes: Routes) -> Upstream {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let base = format!("http://{}", listener.local_addr().unwrap());
-    let seen = Arc::new(Mutex::new(Vec::new()));
-    let log = seen.clone();
-    std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let Ok(mut s) = stream else { continue };
-            s.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
-            let mut buf = Vec::new();
-            let mut chunk = [0u8; 1024];
-            while !buf.windows(4).any(|w| w == b"\r\n\r\n") {
-                match s.read(&mut chunk) {
-                    Ok(0) | Err(_) => break,
-                    Ok(n) => buf.extend_from_slice(&chunk[..n]),
-                }
-            }
-            let head = String::from_utf8_lossy(&buf).into_owned();
-            // take a declared body too, so the client is not reset while still sending it
-            let wanted = head
-                .to_ascii_lowercase()
-                .lines()
-                .find_map(|l| {
-                    l.strip_prefix("content-length:")
-                        .and_then(|v| v.trim().parse::<usize>().ok())
-                })
-                .unwrap_or(0);
-            let have = buf.len()
-                - buf
-                    .windows(4)
-                    .position(|w| w == b"\r\n\r\n")
-                    .map_or(0, |p| p + 4);
-            let mut rest = wanted.saturating_sub(have);
-            while rest > 0 {
-                match s.read(&mut chunk) {
-                    Ok(0) | Err(_) => break,
-                    Ok(n) => rest = rest.saturating_sub(n),
-                }
-            }
-            let line = head.lines().next().unwrap_or("").to_string();
-            let target = line.split(' ').nth(1).unwrap_or("").to_string();
-            let authed = head
-                .to_ascii_lowercase()
-                .contains("authorization: bearer tok");
-            log.lock().unwrap().push(format!("{line} auth={authed}"));
-            let path = target.split('?').next().unwrap_or("");
-            let (status, body) = match routes.get(path) {
-                Some((401, body)) if authed => (200, body.clone()),
-                Some((401, _)) => (401, "{}".to_string()),
-                Some((code, body)) => (*code, body.clone()),
-                None => (404, "{}".to_string()),
-            };
-            let _ = write!(
-                s,
-                "HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-                body.len()
-            );
-        }
-    });
-    Upstream { base, seen }
-}
 
 fn router_routes() -> Routes {
     [
@@ -96,7 +23,7 @@ fn rig_for(tag: &str, base: &str) -> Rig {
 
 #[test]
 fn the_router_side_is_pulled_into_three_feeds_with_since_from_the_last_reading() {
-    let up = upstream(router_routes());
+    let up = upstream(router_routes(), "tok");
     let r = rig_for("pull-ok", &up.base);
     pull_router_side(&r.app, &agent());
     let f = json(&get(&r, "/api/feeds"));
@@ -146,7 +73,7 @@ fn a_router_reply_that_fails_validation_is_kept_as_an_error() {
         (200, r#"{"providers":{},"models":{"x":null}}"#.into()),
     );
     routes.insert("/health".into(), (500, "{}".into()));
-    let up = upstream(routes);
+    let up = upstream(routes, "tok");
     let r = rig_for("pull-bad", &up.base);
     pull_router_side(&r.app, &agent());
     let f = json(&get(&r, "/api/feeds"));
@@ -172,7 +99,7 @@ fn ha_routes() -> Routes {
 
 #[test]
 fn the_harness_is_read_through_the_supervisor_proxy_with_the_token() {
-    let up = upstream(ha_routes());
+    let up = upstream(ha_routes(), "tok");
     let r = rig("pull-ha");
     let base = format!("{}/ha", up.base);
     pull_harness(&r.app, &agent(), &base, Some("tok"));
@@ -233,4 +160,42 @@ fn the_supervisor_token_is_read_from_the_s6_environment() {
     std::fs::write(dir.join("SUPERVISOR_TOKEN"), "fixture-token\n").unwrap();
     assert_eq!(supervisor_token(d).as_deref(), Some("fixture-token"));
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_hung_router_does_not_hold_up_the_proxy_queue_drain() {
+    // A router whose listener is never read: the kernel connects, nothing answers, and each of its
+    // three reads waits out the timeout.
+    let hung = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let router = format!("http://{}", hung.local_addr().unwrap());
+    let queue = "/v8/management/observability/usage/queue";
+    let up = upstream(
+        HashMap::from([(queue.to_string(), (200, "[]".to_string()))]),
+        "tok",
+    );
+    let r = rig_with("pull-hung", |c| {
+        c.router_url = router.clone();
+        c.cliproxy_url = up.base.clone();
+        c.cliproxy_key = ai_console::options::Secret::new("tok");
+    });
+    let app = r.app.clone();
+    std::thread::spawn(move || ai_console::pull::run(app));
+    let started = std::time::Instant::now();
+    while started.elapsed() < std::time::Duration::from_secs(5) {
+        if up
+            .seen
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|l| l.contains("usage/queue"))
+        {
+            drop(hung);
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    panic!(
+        "the queue was not drained within 5 s of a hung router: {:?}",
+        up.seen.lock().unwrap()
+    );
 }

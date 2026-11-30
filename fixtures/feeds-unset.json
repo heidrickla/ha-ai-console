@@ -1,0 +1,9 @@
+{
+  "cliproxy": {"configured": true, "key_set": false, "stopped": null},
+  "reviews": {"configured": true, "key_set": false, "stopped": null},
+  "feeds": {
+    "proxy": {"present": false, "age_s": null, "skew_s": null, "error": null, "unconfigured": "cliproxy_management_key", "events_total": null, "data": null},
+    "proxy_usage": {"present": false, "age_s": null, "skew_s": null, "error": null, "unconfigured": "cliproxy_management_key", "events_total": null, "data": null},
+    "reviews": {"present": false, "age_s": null, "skew_s": null, "error": null, "unconfigured": "review_token", "events_total": null, "data": null}
+  }
+}

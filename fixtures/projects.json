@@ -1,0 +1,631 @@
+{
+  "v": 1,
+  "at": "2026-11-27T06:00:00Z",
+  "capabilities": [
+    "cancel"
+  ],
+  "plans": [
+    {
+      "plan": "claude",
+      "used_pct": 94.0,
+      "resets_at": "2026-11-30T05:59:00Z",
+      "burn_pct_per_day": 9.1,
+      "burn_window_h": 24,
+      "burn_basis": "measured",
+      "burn_span_h": 24.0
+    },
+    {
+      "plan": "codex",
+      "used_pct": 64.0,
+      "resets_at": "2026-11-29T20:24:41Z",
+      "burn_pct_per_day": 6.0,
+      "burn_window_h": 12,
+      "burn_basis": "estimate",
+      "burn_span_h": 12.0
+    }
+  ],
+  "need": {
+    "claude_pct": 13.0,
+    "codex_pct": 8.0
+  },
+  "projects": [
+    {
+      "id": "decision-oracle",
+      "title": "Decision oracle",
+      "state": "active",
+      "source": "registered",
+      "priority": 1,
+      "orchestrator": {
+        "agent": "claude",
+        "session": "bd15b3df-4c89-475f-a072-ecab3993e765",
+        "host": "workstation"
+      },
+      "steps": [
+        {
+          "title": "Profile v4 and blind scores",
+          "status": "done",
+          "kind": "review"
+        },
+        {
+          "title": "Round 4 questions",
+          "status": "waiting",
+          "kind": "fix",
+          "burn": {
+            "claude": {
+              "left_pct": [
+                1.0,
+                1.0
+              ],
+              "basis": "default",
+              "history": 0
+            },
+            "codex": {
+              "left_pct": [
+                1.0,
+                1.0
+              ],
+              "basis": "default",
+              "history": 0
+            },
+            "so_far": null
+          }
+        },
+        {
+          "title": "Oracle skill",
+          "status": "running",
+          "worker": {
+            "kind": "claude-agent",
+            "id": "claude-7"
+          },
+          "kind": "fix",
+          "burn": {
+            "claude": {
+              "left_pct": [
+                1.0,
+                1.0
+              ],
+              "basis": "default",
+              "history": 0
+            },
+            "codex": {
+              "left_pct": [
+                1.0,
+                1.0
+              ],
+              "basis": "default",
+              "history": 0
+            },
+            "so_far": {
+              "claude_pct": null,
+              "codex_pct": null
+            }
+          }
+        },
+        {
+          "title": "Console page",
+          "status": "pending",
+          "kind": "fix",
+          "burn": {
+            "claude": {
+              "left_pct": [
+                8.0,
+                8.0
+              ],
+              "basis": "estimate",
+              "history": 0
+            },
+            "codex": {
+              "left_pct": [
+                3.0,
+                3.0
+              ],
+              "basis": "estimate",
+              "history": 0
+            },
+            "so_far": null
+          }
+        }
+      ],
+      "models": [
+        {
+          "model": "opus 5.5",
+          "role": "orchestrator",
+          "state": "working"
+        },
+        {
+          "model": "gpt-6.2-sol",
+          "role": "implementation",
+          "state": "done"
+        },
+        {
+          "model": "fable 5.2",
+          "role": "oracle",
+          "state": "idle"
+        }
+      ],
+      "burn_to_finish": {
+        "claude_pct": [
+          10.0,
+          10.0
+        ],
+        "codex_pct": [
+          5.0,
+          5.0
+        ],
+        "basis": "default",
+        "open_steps": 3,
+        "default_steps": {
+          "claude": 2,
+          "codex": 2
+        }
+      },
+      "questions_open": 1,
+      "control": "running",
+      "updated_at": "2026-11-27T05:58:00Z",
+      "control_route": {
+        "deliverable": true,
+        "reason": null
+      },
+      "seen": {
+        "id": "decision-oracle",
+        "kind": "registered",
+        "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+        "plan_revision": "067e0c3e68bd129d"
+      },
+      "released": [],
+      "unrecognized": null
+    },
+    {
+      "id": "house-notes",
+      "title": "House notes",
+      "state": "waiting",
+      "source": "derived",
+      "priority": 2,
+      "orchestrator": {
+        "agent": "codex",
+        "session": "e2e-session",
+        "host": "workstation"
+      },
+      "steps": [
+        {
+          "title": "Finished work",
+          "status": "waiting",
+          "kind": "build",
+          "burn": {
+            "claude": {
+              "left_pct": [
+                1.0,
+                1.0
+              ],
+              "basis": "default",
+              "history": 0
+            },
+            "codex": {
+              "left_pct": [
+                1.0,
+                1.0
+              ],
+              "basis": "default",
+              "history": 0
+            },
+            "so_far": null
+          }
+        }
+      ],
+      "models": [],
+      "burn_to_finish": {
+        "claude_pct": [
+          1.0,
+          1.0
+        ],
+        "codex_pct": [
+          1.0,
+          1.0
+        ],
+        "basis": "default",
+        "open_steps": 1,
+        "default_steps": {
+          "claude": 1,
+          "codex": 1
+        }
+      },
+      "questions_open": 1,
+      "control": "paused",
+      "updated_at": "2026-11-27T05:57:00Z",
+      "control_route": {
+        "deliverable": true,
+        "reason": null
+      },
+      "seen": {
+        "id": "house-notes",
+        "kind": "derived",
+        "owner": "codex:e2e-session",
+        "plan_revision": "0252654febe81747"
+      },
+      "released": [
+        {
+          "step": null,
+          "step_index": null,
+          "cancel": {
+            "by": "lewis",
+            "at": "2026-11-27T05:40:00Z",
+            "reason": "Not needed now.",
+            "notice": null
+          },
+          "at": "2026-11-27T05:57:00Z",
+          "reason": "a plan call that took effect after the cancel changed the plan it was made against"
+        },
+        {
+          "step": "Write notes",
+          "step_index": 1,
+          "cancel": {
+            "by": "lewis",
+            "at": "2026-11-27T05:41:00Z",
+            "reason": "Use the later draft.",
+            "notice": null
+          },
+          "at": "2026-11-27T05:58:00Z",
+          "reason": "the plan changed"
+        }
+      ],
+      "unrecognized": {
+        "agent": "codex",
+        "version": "0.172.0",
+        "count": 1,
+        "at": "2026-11-27T05:56:00Z"
+      }
+    },
+    {
+      "id": "hold",
+      "title": "Hold",
+      "state": "active",
+      "source": "registered",
+      "priority": 3,
+      "orchestrator": null,
+      "steps": [],
+      "models": [],
+      "burn_to_finish": {
+        "claude_pct": [
+          0.0,
+          0.0
+        ],
+        "codex_pct": [
+          0.0,
+          0.0
+        ],
+        "basis": "measured",
+        "open_steps": 0,
+        "default_steps": {
+          "claude": 0,
+          "codex": 0
+        }
+      },
+      "questions_open": 0,
+      "control": "running",
+      "updated_at": "2026-11-27T05:55:00Z",
+      "control_route": {
+        "deliverable": false,
+        "reason": "No session is bound"
+      },
+      "seen": {
+        "id": "hold",
+        "kind": "registered",
+        "owner": null,
+        "plan_revision": "cbf29ce484222325"
+      },
+      "released": [],
+      "unrecognized": null
+    },
+    {
+      "id": "lab-switch",
+      "title": "Lab switch",
+      "state": "active",
+      "source": "registered",
+      "priority": 4,
+      "orchestrator": null,
+      "steps": [
+        {
+          "title": "Order the console cable",
+          "status": "done",
+          "kind": "build"
+        },
+        {
+          "title": "Write the switch config",
+          "label": "Set up the switch",
+          "status": "running",
+          "kind": "build",
+          "burn": {
+            "claude": {
+              "left_pct": [
+                1.0,
+                1.0
+              ],
+              "basis": "default",
+              "history": 0
+            },
+            "codex": {
+              "left_pct": [
+                1.0,
+                1.0
+              ],
+              "basis": "default",
+              "history": 0
+            },
+            "so_far": {
+              "claude_pct": null,
+              "codex_pct": null
+            }
+          }
+        },
+        {
+          "title": "Flash the switch",
+          "status": "blocked",
+          "kind": "build",
+          "note": "Needs the console cable, which has not arrived.",
+          "burn": {
+            "claude": {
+              "left_pct": [
+                1.0,
+                1.0
+              ],
+              "basis": "default",
+              "history": 0
+            },
+            "codex": {
+              "left_pct": [
+                1.0,
+                1.0
+              ],
+              "basis": "default",
+              "history": 0
+            },
+            "so_far": null
+          }
+        },
+        {
+          "title": "Buy a spare switch",
+          "status": "cancelled",
+          "kind": "build",
+          "cancel": {
+            "by": "lewis",
+            "at": "2026-11-27T05:50:00Z",
+            "reason": "The old switch still works.",
+            "notice": "the stop notice was not sent: no session owns the card"
+          }
+        }
+      ],
+      "models": [],
+      "burn_to_finish": {
+        "claude_pct": [
+          2.0,
+          2.0
+        ],
+        "codex_pct": [
+          2.0,
+          2.0
+        ],
+        "basis": "default",
+        "open_steps": 2,
+        "default_steps": {
+          "claude": 2,
+          "codex": 2
+        }
+      },
+      "questions_open": 0,
+      "control": "running",
+      "updated_at": "2026-11-27T05:54:00Z",
+      "control_route": {
+        "deliverable": false,
+        "reason": "No session is bound"
+      },
+      "seen": {
+        "id": "lab-switch",
+        "kind": "registered",
+        "owner": null,
+        "plan_revision": "1f01fc2dceb6b1a9"
+      },
+      "released": [],
+      "unrecognized": null
+    }
+  ],
+  "done": [
+    {
+      "id": "gnome-snip",
+      "title": "Snip",
+      "finished_at": "2026-11-26T20:00:00Z",
+      "summary": "Snip saves a region to ~/Pictures and copies it, from the shortcut and the panel. Verified on the workstation under GNOME 49 with both monitors. Not verified on Wayland fractional scaling. Left: nothing.",
+      "outcome": "done",
+      "cancel": null,
+      "released": [],
+      "unrecognized": null
+    },
+    {
+      "id": "old-scanner",
+      "title": "Old scanner",
+      "finished_at": "2026-11-26T10:00:00Z",
+      "summary": null,
+      "outcome": "cancelled",
+      "cancel": {
+        "by": "lewis",
+        "at": "2026-11-26T10:00:00Z",
+        "reason": "Replaced by the new scanner.",
+        "notice": "the stop notice was not sent: no session owns the card"
+      },
+      "released": [],
+      "unrecognized": null
+    },
+    {
+      "id": "tidy-records",
+      "title": "Tidy records",
+      "finished_at": "2026-11-25T18:00:00Z",
+      "summary": null,
+      "outcome": "done",
+      "cancel": null,
+      "released": [],
+      "unrecognized": null
+    }
+  ],
+  "questions": [
+    {
+      "qid": "q-7f3a",
+      "project": "decision-oracle",
+      "asked_at": "2026-11-27T05:10:00Z",
+      "header": "Store",
+      "question": "Where should the precedent store live?",
+      "options": [
+        {
+          "label": "agent-memory",
+          "description": "One store, already backed up."
+        },
+        {
+          "label": "AI Console data",
+          "description": "Beside the page."
+        }
+      ],
+      "multi": false,
+      "state": "oracle",
+      "oracle": {
+        "labels": [
+          "agent-memory"
+        ],
+        "own": null,
+        "confidence": 0.82,
+        "decision": "answered",
+        "reasons": "Precedent q-2b1c chose agent-memory for shared state."
+      },
+      "answer": null
+    },
+    {
+      "qid": "q-deferred",
+      "project": "house-notes",
+      "asked_at": "2026-11-27T05:09:00Z",
+      "header": "Store",
+      "question": "Where should the precedent store live?",
+      "options": [
+        {
+          "label": "agent-memory",
+          "description": "One store, already backed up."
+        },
+        {
+          "label": "AI Console data",
+          "description": "Beside the page."
+        }
+      ],
+      "multi": false,
+      "state": "deferred",
+      "oracle": {
+        "labels": [
+          "agent-memory"
+        ],
+        "own": null,
+        "confidence": 0.4,
+        "decision": "suggested",
+        "reasons": "Tentative fit."
+      },
+      "answer": null
+    },
+    {
+      "qid": "q-answered",
+      "project": "decision-oracle",
+      "asked_at": "2026-11-27T05:08:00Z",
+      "header": "Store",
+      "question": "Where should the precedent store live?",
+      "options": [
+        {
+          "label": "agent-memory",
+          "description": "One store, already backed up."
+        },
+        {
+          "label": "AI Console data",
+          "description": "Beside the page."
+        }
+      ],
+      "multi": false,
+      "state": "answered",
+      "oracle": {
+        "labels": [],
+        "own": null,
+        "confidence": 0.0,
+        "decision": "abstained",
+        "reasons": "Authorization required."
+      },
+      "answer": {
+        "labels": [
+          "agent-memory"
+        ],
+        "own": null,
+        "at": "2026-11-27T05:21:00Z",
+        "by": "lewis"
+      }
+    },
+    {
+      "qid": "q-open",
+      "project": "decision-oracle",
+      "asked_at": "2026-11-27T05:07:00Z",
+      "header": "Store",
+      "question": "Where should the precedent store live?",
+      "options": [
+        {
+          "label": "agent-memory",
+          "description": "One store, already backed up."
+        },
+        {
+          "label": "AI Console data",
+          "description": "Beside the page."
+        }
+      ],
+      "multi": false,
+      "state": "open",
+      "oracle": null,
+      "answer": null
+    },
+    {
+      "qid": "q-closed",
+      "project": "hold",
+      "asked_at": "2026-11-27T05:06:00Z",
+      "header": "Store",
+      "question": "Where should the precedent store live?",
+      "options": [
+        {
+          "label": "agent-memory",
+          "description": "One store, already backed up."
+        },
+        {
+          "label": "AI Console data",
+          "description": "Beside the page."
+        }
+      ],
+      "multi": false,
+      "state": "closed",
+      "oracle": {
+        "labels": [],
+        "own": null,
+        "confidence": 0.0,
+        "decision": "failed",
+        "reasons": "Model unavailable."
+      },
+      "answer": null
+    }
+  ],
+  "summary": {
+    "since": "2026-11-27T04:37:00Z",
+    "until": null,
+    "answered": 1,
+    "deferred": 3,
+    "items": [
+      {
+        "qid": "q-7f3a",
+        "project": "decision-oracle",
+        "answer": "agent-memory",
+        "confidence": 0.82
+      }
+    ]
+  },
+  "profile": {
+    "version": "v4",
+    "score_pct": 79.0,
+    "scored_on": "2026-11-19 to 2026-11-26",
+    "rebuilt_at": "2026-11-26T23:30:00Z"
+  },
+  "inbox_results": []
+}

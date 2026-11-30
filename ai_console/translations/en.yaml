@@ -8,5 +8,25 @@ configuration:
     name: Router URL
     description: >-
       Optional. The base URL of a model router that serves /routes, /cloud and /health, read for calls, cloud limits and host health. Leave empty to pull nothing.
+  cliproxy_url:
+    name: Model proxy URL
+    description: >-
+      Optional. The base URL of the CLIProxyAPI add-on, such as http://local-cliproxyapi:8317. The Quota and
+      Proxy usage pages read its management API. Leave empty to turn those pages off.
+  cliproxy_management_key:
+    name: Model proxy management key
+    description: >-
+      The proxy's management key. It is sent only to the proxy and never reaches the page or the log.
+      A refused key stops the proxy reads until the add-on restarts.
+  review_url:
+    name: forge-review URL
+    description: >-
+      Optional. The base URL of forge-review, the code review service, such as http://192.0.2.20:8789.
+      The Reviews pages read it from the add-on's server. Leave empty to turn those pages off.
+  review_token:
+    name: forge-review token
+    description: >-
+      The console's own forge-review bearer token. It is sent only to forge-review and never reaches the page,
+      the log or /data. A refused token stops the review reads until the add-on restarts.
 network:
   8096/tcp: The page and the push endpoints over plain HTTP on the LAN, without a Home Assistant login

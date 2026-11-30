@@ -1,0 +1,24 @@
+{
+ "v": 1,
+ "at": "2026-11-17T08:00:00Z",
+ "source": "workstation",
+ "path": "~/.local/state/tracegen/drift-last.json",
+ "error": null,
+ "report": {
+  "schema_version": 1,
+  "checked_at_unix": 1794900600,
+  "status": 1,
+  "changes": [
+   "snapshot extractor changed",
+   "assist tool HassListAddItem added"
+  ],
+  "invalid_handwritten": [],
+  "stale_recorded": [
+   "shadow row 10: recorded tool definitions changed: HassBroadcast, HassTurnOff, HassTurnOn"
+  ],
+  "duplex_binary_sha256": "d0352027effe75760dc0ea287480a10a8ca53d0477b111ad51018431bfbb4275",
+  "duplex_version": "0.13.1",
+  "applied": false,
+  "error": null
+ }
+}

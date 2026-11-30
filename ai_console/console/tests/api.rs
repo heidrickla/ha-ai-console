@@ -17,6 +17,37 @@ fn a_push_from_a_listed_source_is_stored() {
 }
 
 #[test]
+fn projects_uses_the_push_rules_and_survives_restart() {
+    let r = rig("projects");
+    let mut doc = fixture_json("projects.json");
+    let push = |source| post(&r, "projects", &doc.to_string(), source);
+    assert_eq!(push(None).status, 403);
+    assert_eq!(
+        push(workstation()).status,
+        400,
+        "fixture is ahead of the clock"
+    );
+    r.clock.store(
+        ai_console::clock::parse_rfc3339(doc["at"].as_str().unwrap()).unwrap() + 30,
+        std::sync::atomic::Ordering::SeqCst,
+    );
+    assert_eq!(push(workstation()).status, 204);
+    doc["inbox_results"] = json!("12");
+    assert_eq!(
+        post(&r, "projects", &doc.to_string(), workstation()).status,
+        400
+    );
+    let reply = json(&get(&r, "/api/feeds"));
+    assert_eq!(reply["feeds"]["projects"]["age_s"], 30);
+    assert_eq!(reply["oracle"]["items"], json!([]));
+    let again = build(r.dir.clone(), |_| {});
+    assert_eq!(
+        json(&get(&again, "/api/feeds"))["feeds"]["projects"]["data"],
+        fixture_json("projects.json")
+    );
+}
+
+#[test]
 fn a_push_from_another_address_is_403_and_writes_nothing() {
     let r = rig("refused");
     let stranger = Some("192.0.2.99".parse().unwrap());
@@ -535,4 +566,96 @@ fn a_pulled_feed_that_cannot_be_saved_still_shows_and_says_so() {
             .unwrap()
             .contains("cannot save")
     );
+}
+
+#[test]
+fn the_drift_check_result_is_pushed_stored_and_served() {
+    let r = rig("drift");
+    let reply = post(&r, "drift", &fixture("drift.json"), workstation());
+    assert_eq!(reply.status, 204, "{}", text(&reply));
+    assert!(feed_file(&r, "drift").is_file());
+    let feeds = json(&get(&r, "/api/feeds"));
+    assert_eq!(feeds["feeds"]["drift"]["data"], fixture_json("drift.json"));
+    assert_eq!(feeds["feeds"]["drift"]["age_s"], 30);
+    // A file the producer could not read is a state of its own, with the reason.
+    let missing = json!({"v":1,"at":"2026-11-17T08:00:00Z","source":"workstation",
+        "path":"~/.local/state/tracegen/drift-last.json","report":null,
+        "error":"No such file or directory (os error 2)"});
+    assert_eq!(
+        post(&r, "drift", &missing.to_string(), workstation()).status,
+        204
+    );
+    let again = build(r.dir.clone(), |_| {});
+    assert_eq!(
+        json(&get(&again, "/api/feeds"))["feeds"]["drift"]["data"],
+        missing
+    );
+}
+
+#[test]
+fn a_drift_push_without_a_report_or_its_reason_is_refused_by_field() {
+    let r = rig("drift-bad");
+    let refused = |doc: serde_json::Value| {
+        let reply = post(&r, "drift", &doc.to_string(), workstation());
+        assert_eq!(reply.status, 400, "{doc}");
+        json(&reply)["error"].as_str().unwrap().to_string()
+    };
+    let mut doc = fixture_json("drift.json");
+    doc["report"] = json!(null);
+    assert!(refused(doc.clone()).contains("`error`"));
+    let mut doc = fixture_json("drift.json");
+    doc["report"]["status"] = json!(3);
+    assert!(refused(doc).contains("`report.status`"));
+    let mut doc = fixture_json("drift.json");
+    doc["report"]["changes"] = json!([1]);
+    assert!(refused(doc).contains("`report.changes[0]`"));
+    let mut doc = fixture_json("drift.json");
+    doc["report"]
+        .as_object_mut()
+        .unwrap()
+        .remove("checked_at_unix");
+    assert!(refused(doc).contains("`report.checked_at_unix`"));
+    assert!(!feed_file(&r, "drift").exists());
+}
+
+/// The real pullers with the proxy key and the review token empty, as /api/feeds serves the result:
+/// each feed is unconfigured with its option's name, and none is an error. The page check draws
+/// fixtures/feeds-unset.json, so it must stay what the server serves.
+#[test]
+fn an_unset_key_or_token_is_served_as_unconfigured_and_matches_the_page_fixture() {
+    let up = upstream(Routes::new(), "tok");
+    let r = rig_with("feeds-unset", |c| {
+        c.cliproxy_url = up.base.clone();
+        c.cliproxy_key = ai_console::options::Secret::new("");
+        c.review_url = up.base.clone();
+        c.review_token = ai_console::options::Secret::new("");
+    });
+    let agent = ai_console::pull::agent();
+    ai_console::cliproxy::pull_credentials(&r.app, &agent);
+    ai_console::cliproxy::drain_usage(&r.app, &agent);
+    ai_console::reviews::pull(&r.app);
+    assert!(up.seen.lock().unwrap().is_empty(), "nothing is called");
+    let f = json(&get(&r, "/api/feeds"));
+    let served = json!({
+        "cliproxy": f["cliproxy"],
+        "reviews": f["reviews"],
+        "feeds": {
+            "proxy": f["feeds"]["proxy"],
+            "proxy_usage": f["feeds"]["proxy_usage"],
+            "reviews": f["feeds"]["reviews"],
+        },
+    });
+    for (name, option) in [
+        ("proxy", "cliproxy_management_key"),
+        ("proxy_usage", "cliproxy_management_key"),
+        ("reviews", "review_token"),
+    ] {
+        assert_eq!(served["feeds"][name]["error"], json!(null), "{name}");
+        assert_eq!(
+            served["feeds"][name]["unconfigured"],
+            json!(option),
+            "{name}"
+        );
+    }
+    assert_eq!(served, fixture_json("feeds-unset.json"), "{served:#}");
 }

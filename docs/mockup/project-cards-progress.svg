@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="580" viewBox="0 0 1040 580">
+ <defs><filter id="glow"><feGaussianBlur stdDeviation="3"/></filter></defs>
+ <rect width="1040" height="580" rx="12" fill="#05080d"/>
+ <g font-family="Inter,Segoe UI,sans-serif" fill="#d7e6f3">
+  <text x="32" y="39" font-size="18">Project Cards</text>
+  <text x="32" y="64" font-size="12" fill="#7f93a8">Running work appears first. Only the detailed step list collapses.</text>
+  <g transform="translate(28 90)">
+   <rect width="480" height="438" rx="12" fill="#0b131d" stroke="#257b64"/>
+   <text x="20" y="34" font-size="16">Security Watch fixes</text>
+   <rect x="341" y="16" width="120" height="28" rx="14" fill="#102c27" stroke="#257b64"/>
+   <rect x="341" y="16" width="120" height="28" rx="14" fill="none" stroke="#2ef0c0" stroke-width="3" stroke-dasharray="65 250" filter="url(#glow)"/>
+   <rect x="341" y="16" width="120" height="28" rx="14" fill="none" stroke="#2ef0c0" stroke-width="1.5" stroke-dasharray="65 250"/>
+   <text x="401" y="35" font-size="12" text-anchor="middle" fill="#2ef0c0">In Progress</text>
+   <text x="20" y="76" font-size="13" fill="#2ef0c0">Updating the remaining dependency groups</text>
+   <text x="20" y="103" font-size="12" fill="#ff4d6a">Blocked: waiting for a compatible dialog release</text>
+   <text x="20" y="142" font-size="13">Steps</text><text x="460" y="142" text-anchor="end" font-size="12" fill="#7f93a8">6 of 10 done · 4 remaining</text>
+   <rect x="20" y="155" width="440" height="6" rx="3" fill="#20303d"/><rect x="20" y="155" width="264" height="6" rx="3" fill="#2ef0c0"/><rect x="286" y="155" width="42" height="6" fill="#5b8cff"/><rect x="330" y="155" width="42" height="6" fill="#ff4d6a"/>
+   <rect x="200" y="177" width="80" height="27" rx="13.5" fill="#12212d" stroke="#294355"/><text x="240" y="195" font-size="12" text-anchor="middle">Expand</text>
+   <text x="20" y="242" font-size="13">Workers</text><text x="20" y="264" font-size="12" fill="#7f93a8">Codex task</text>
+   <text x="20" y="304" font-size="13">Burn to finish</text><text x="20" y="328" font-size="12" fill="#7f93a8">Claude 2–4%     Codex 3–5%</text>
+   <rect x="20" y="341" width="440" height="5" rx="2" fill="#20303d"/><rect x="20" y="341" width="160" height="5" rx="2" fill="#9a7bff"/><rect x="183" y="341" width="220" height="5" fill="#2ef0c0"/>
+   <text x="20" y="387" font-size="12" fill="#3fd8ff">0 open questions</text><text x="20" y="414" font-size="12" fill="#7f93a8">Card controls remain visible</text>
+  </g>
+  <g transform="translate(532 90)">
+   <rect width="480" height="438" rx="12" fill="#0b131d" stroke="#244050"/>
+   <text x="20" y="34" font-size="16">Same card, expanded</text><text x="20" y="76" font-size="13" fill="#2ef0c0">Updating the remaining dependency groups</text>
+   <text x="20" y="103" font-size="12" fill="#ff4d6a">Blocked: waiting for a compatible dialog release</text>
+   <text x="20" y="142" font-size="13">Steps</text><text x="460" y="142" text-anchor="end" font-size="12" fill="#7f93a8">6 of 10 done · 4 remaining</text>
+   <rect x="20" y="155" width="440" height="6" rx="3" fill="#20303d"/><rect x="20" y="155" width="264" height="6" rx="3" fill="#2ef0c0"/>
+   <rect x="194" y="177" width="92" height="27" rx="13.5" fill="#12212d" stroke="#294355"/><text x="240" y="195" font-size="12" text-anchor="middle">Collapse</text>
+   <text x="20" y="230" font-size="12" fill="#7f93a8">Full step list, statuses and step controls</text>
+   <text x="20" y="257" font-size="12" fill="#2ef0c0">Done   Resolver and smart-card fixes</text>
+   <text x="20" y="282" font-size="12" fill="#5b8cff">Running   Remaining dependency groups</text>
+   <text x="20" y="307" font-size="12" fill="#ff4d6a">Blocked   Compatible dialog release</text>
+   <text x="20" y="350" font-size="13">Burn to finish</text><text x="20" y="374" font-size="12" fill="#7f93a8">Claude 2–4%     Codex 3–5%</text>
+   <text x="20" y="413" font-size="12" fill="#3fd8ff">0 open questions</text>
+  </g>
+ </g>
+</svg>

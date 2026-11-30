@@ -1,0 +1,737 @@
+{
+  "_about": "GET answers of the live forge-review: pushes, push details, raw output and scanners from 3b13273 at 20:47Z on 2026-11-27, and repos (with each repo's newest_push and its counts) from 65d02ca at 21:2xZ, cut to the pushed repos plus ha-ai-console; the LAN triage host renamed gpu-host. The live service held no learnings, path instructions or custom rules, so those three are the answers of a local forge-review 3b13273 after writes through its own API. It serves no advisories yet.",
+  "/api/pushes": [
+    {
+      "base": "37617560409f25a7827308db0731faff45d4309e",
+      "counts": {
+        "critical": 0,
+        "dropped": 0,
+        "info": 0,
+        "major": 0,
+        "minor": 0
+      },
+      "created_at": "2026-11-27T20:45:57Z",
+      "files": 1,
+      "finished_at": "2026-11-27T20:46:16Z",
+      "git_ref": "refs/heads/main",
+      "head": "9829e36361b904c6c5fa238eb398a7ec089b7843",
+      "id": 9,
+      "outcome": "passed",
+      "reason": "",
+      "repo": "ha-management",
+      "source": "poll",
+      "subject": "docs(records): record the gap review answers G2 to G22",
+      "triage": "triaged",
+      "triage_endpoint": "",
+      "triage_model": ""
+    },
+    {
+      "base": "37617560409f25a7827308db0731faff45d4309e",
+      "counts": {
+        "critical": 0,
+        "dropped": 0,
+        "info": 0,
+        "major": 0,
+        "minor": 0
+      },
+      "created_at": "2026-11-27T20:45:31Z",
+      "files": 1,
+      "finished_at": "2026-11-27T20:45:53Z",
+      "git_ref": "refs/heads/main",
+      "head": "9829e36361b904c6c5fa238eb398a7ec089b7843",
+      "id": 8,
+      "outcome": "passed",
+      "reason": "",
+      "repo": "ha-management",
+      "source": "frev",
+      "subject": "docs(records): record the gap review answers G2 to G22",
+      "triage": "triaged",
+      "triage_endpoint": "",
+      "triage_model": ""
+    },
+    {
+      "base": "382a01cc873bb15fe2b60b5f50d62d97a09939e4",
+      "counts": {
+        "critical": 0,
+        "dropped": 0,
+        "info": 0,
+        "major": 0,
+        "minor": 0
+      },
+      "created_at": "2026-11-27T20:44:17Z",
+      "files": 2,
+      "finished_at": "2026-11-27T20:44:53Z",
+      "git_ref": "refs/heads/main",
+      "head": "0531d3f9526c120e3982014e76d32455f7280cd2",
+      "id": 7,
+      "outcome": "passed",
+      "reason": "",
+      "repo": "forge-queue",
+      "source": "poll",
+      "subject": "feat(push): gate pushes on the forge-review service",
+      "triage": "triaged",
+      "triage_endpoint": "",
+      "triage_model": ""
+    },
+    {
+      "base": "382a01cc873bb15fe2b60b5f50d62d97a09939e4",
+      "counts": {
+        "critical": 0,
+        "dropped": 0,
+        "info": 0,
+        "major": 0,
+        "minor": 0
+      },
+      "created_at": "2026-11-27T20:43:48Z",
+      "files": 2,
+      "finished_at": "2026-11-27T20:44:06Z",
+      "git_ref": "refs/heads/review-gate",
+      "head": "0531d3f9526c120e3982014e76d32455f7280cd2",
+      "id": 6,
+      "outcome": "passed",
+      "reason": "",
+      "repo": "forge-queue",
+      "source": "frev",
+      "subject": "feat(push): gate pushes on the forge-review service",
+      "triage": "triaged",
+      "triage_endpoint": "",
+      "triage_model": ""
+    },
+    {
+      "base": "0814c1411edde61dfe9e7c69a4aefde5297c7d9d",
+      "counts": {
+        "critical": 0,
+        "dropped": 0,
+        "info": 0,
+        "major": 0,
+        "minor": 0
+      },
+      "created_at": "2026-11-27T20:43:07Z",
+      "files": 4,
+      "finished_at": "2026-11-27T20:43:24Z",
+      "git_ref": "refs/heads/main",
+      "head": "3b132733a6cfb1d6df394af4fdf1cfe437c97edb",
+      "id": 5,
+      "outcome": "passed",
+      "reason": "",
+      "repo": "forge-review",
+      "source": "poll",
+      "subject": "fix(deploy): let the service reach its data and read the forge repos",
+      "triage": "triaged",
+      "triage_endpoint": "",
+      "triage_model": ""
+    },
+    {
+      "base": "0814c1411edde61dfe9e7c69a4aefde5297c7d9d",
+      "counts": {
+        "critical": 0,
+        "dropped": 0,
+        "info": 0,
+        "major": 0,
+        "minor": 0
+      },
+      "created_at": "2026-11-27T20:42:40Z",
+      "files": 4,
+      "finished_at": "2026-11-27T20:42:57Z",
+      "git_ref": "refs/heads/main",
+      "head": "3b132733a6cfb1d6df394af4fdf1cfe437c97edb",
+      "id": 4,
+      "outcome": "passed",
+      "reason": "",
+      "repo": "forge-review",
+      "source": "frev",
+      "subject": "fix(deploy): let the service reach its data and read the forge repos",
+      "triage": "triaged",
+      "triage_endpoint": "",
+      "triage_model": ""
+    },
+    {
+      "base": "0814c1411edde61dfe9e7c69a4aefde5297c7d9d",
+      "counts": {
+        "critical": 0,
+        "dropped": 0,
+        "info": 0,
+        "major": 1,
+        "minor": 0
+      },
+      "created_at": "2026-11-27T20:42:12Z",
+      "files": 1,
+      "finished_at": "2026-11-27T20:42:29Z",
+      "git_ref": "refs/heads/frev-gate-test",
+      "head": "e315e797996909e5c716a892b685bf27d987234c",
+      "id": 3,
+      "outcome": "blocked",
+      "reason": "1 at or above major",
+      "repo": "forge-review",
+      "source": "frev",
+      "subject": "test: seed a major",
+      "triage": "triaged",
+      "triage_endpoint": "http://gpu-host:8080",
+      "triage_model": "bonsai"
+    },
+    {
+      "base": "0814c1411edde61dfe9e7c69a4aefde5297c7d9d",
+      "counts": {
+        "critical": 0,
+        "dropped": 0,
+        "info": 0,
+        "major": 0,
+        "minor": 0
+      },
+      "created_at": "2026-11-27T20:40:56Z",
+      "files": 1,
+      "finished_at": "2026-11-27T20:41:13Z",
+      "git_ref": "refs/heads/main",
+      "head": "162ce1f1c5f40b3d2822d353fd79001c42d4a023",
+      "id": 2,
+      "outcome": "passed",
+      "reason": "",
+      "repo": "forge-review",
+      "source": "frev",
+      "subject": "test: clean script",
+      "triage": "triaged",
+      "triage_endpoint": "",
+      "triage_model": ""
+    },
+    {
+      "base": "0814c1411edde61dfe9e7c69a4aefde5297c7d9d",
+      "counts": {
+        "critical": 0,
+        "dropped": 0,
+        "info": 0,
+        "major": 1,
+        "minor": 0
+      },
+      "created_at": "2026-11-27T20:40:30Z",
+      "files": 1,
+      "finished_at": "2026-11-27T20:40:47Z",
+      "git_ref": "refs/heads/main",
+      "head": "f0e6b91164c277fadd3500018119238d7df5689c",
+      "id": 1,
+      "outcome": "blocked",
+      "reason": "1 at or above major",
+      "repo": "forge-review",
+      "source": "frev",
+      "subject": "test: seed a major",
+      "triage": "triaged",
+      "triage_endpoint": "http://gpu-host:8080",
+      "triage_model": "bonsai"
+    }
+  ],
+  "/api/pushes/9": {
+    "blocking": [],
+    "findings": [],
+    "push": {
+      "base": "37617560409f25a7827308db0731faff45d4309e",
+      "created_at": "2026-11-27T20:45:57Z",
+      "files": 1,
+      "finished_at": "2026-11-27T20:46:16Z",
+      "git_ref": "refs/heads/main",
+      "head": "9829e36361b904c6c5fa238eb398a7ec089b7843",
+      "id": 9,
+      "outcome": "passed",
+      "reason": "",
+      "repo": "ha-management",
+      "source": "poll",
+      "subject": "docs(records): record the gap review answers G2 to G22",
+      "triage": "triaged",
+      "triage_endpoint": "",
+      "triage_model": ""
+    },
+    "threshold": "major",
+    "tools": [
+      {
+        "disabled": false,
+        "error": null,
+        "tool": "gitleaks"
+      },
+      {
+        "disabled": false,
+        "error": null,
+        "tool": "semgrep"
+      }
+    ],
+    "waivers": []
+  },
+  "/api/pushes/3": {
+    "blocking": [
+      {
+        "fingerprint": "5d9108210c3f5a28b803fa57d85ae622",
+        "id": 2,
+        "learning": null,
+        "line": 4,
+        "message": "Use \"${var:?}\" to ensure this never expands to /* .",
+        "note": "",
+        "path": "tools/clean.sh",
+        "push_id": 3,
+        "rule_id": "SC2115",
+        "scope": "change",
+        "severity": "major",
+        "snippet": "rm -rf \"$STATE_DIR/$name\"/*",
+        "state": "open",
+        "state_reason": "",
+        "tool": "shellcheck",
+        "tool_severity": "minor",
+        "triage": {
+          "endpoint": "http://gpu-host:8080",
+          "model": "bonsai",
+          "note": "If $name is empty, rm -rf $STATE_DIR/* deletes the whole directory tree.",
+          "rank": 1,
+          "verdict": "raise"
+        }
+      }
+    ],
+    "findings": [
+      {
+        "fingerprint": "5d9108210c3f5a28b803fa57d85ae622",
+        "id": 2,
+        "learning": null,
+        "line": 4,
+        "message": "Use \"${var:?}\" to ensure this never expands to /* .",
+        "note": "",
+        "path": "tools/clean.sh",
+        "push_id": 3,
+        "rule_id": "SC2115",
+        "scope": "change",
+        "severity": "major",
+        "snippet": "rm -rf \"$STATE_DIR/$name\"/*",
+        "state": "open",
+        "state_reason": "",
+        "tool": "shellcheck",
+        "tool_severity": "minor",
+        "triage": {
+          "endpoint": "http://gpu-host:8080",
+          "model": "bonsai",
+          "note": "If $name is empty, rm -rf $STATE_DIR/* deletes the whole directory tree.",
+          "rank": 1,
+          "verdict": "raise"
+        }
+      }
+    ],
+    "push": {
+      "base": "0814c1411edde61dfe9e7c69a4aefde5297c7d9d",
+      "created_at": "2026-11-27T20:42:12Z",
+      "files": 1,
+      "finished_at": "2026-11-27T20:42:29Z",
+      "git_ref": "refs/heads/frev-gate-test",
+      "head": "e315e797996909e5c716a892b685bf27d987234c",
+      "id": 3,
+      "outcome": "blocked",
+      "reason": "1 at or above major",
+      "repo": "forge-review",
+      "source": "frev",
+      "subject": "test: seed a major",
+      "triage": "triaged",
+      "triage_endpoint": "http://gpu-host:8080",
+      "triage_model": "bonsai"
+    },
+    "threshold": "major",
+    "tools": [
+      {
+        "disabled": false,
+        "error": null,
+        "tool": "gitleaks"
+      },
+      {
+        "disabled": false,
+        "error": null,
+        "tool": "semgrep"
+      },
+      {
+        "disabled": false,
+        "error": null,
+        "tool": "shellcheck"
+      }
+    ],
+    "waivers": []
+  },
+  "/api/pushes/1": {
+    "blocking": [
+      {
+        "fingerprint": "5d9108210c3f5a28b803fa57d85ae622",
+        "id": 1,
+        "learning": null,
+        "line": 4,
+        "message": "Use \"${var:?}\" to ensure this never expands to /* .",
+        "note": "",
+        "path": "tools/clean.sh",
+        "push_id": 1,
+        "rule_id": "SC2115",
+        "scope": "change",
+        "severity": "major",
+        "snippet": "rm -rf \"$STATE_DIR/$name\"/*",
+        "state": "open",
+        "state_reason": "",
+        "tool": "shellcheck",
+        "tool_severity": "minor",
+        "triage": {
+          "endpoint": "http://gpu-host:8080",
+          "model": "bonsai",
+          "note": "If $name is empty, the pattern becomes $STATE_DIR/*, which is not the intended target.",
+          "rank": 1,
+          "verdict": "raise"
+        }
+      }
+    ],
+    "findings": [
+      {
+        "fingerprint": "5d9108210c3f5a28b803fa57d85ae622",
+        "id": 1,
+        "learning": null,
+        "line": 4,
+        "message": "Use \"${var:?}\" to ensure this never expands to /* .",
+        "note": "",
+        "path": "tools/clean.sh",
+        "push_id": 1,
+        "rule_id": "SC2115",
+        "scope": "change",
+        "severity": "major",
+        "snippet": "rm -rf \"$STATE_DIR/$name\"/*",
+        "state": "open",
+        "state_reason": "",
+        "tool": "shellcheck",
+        "tool_severity": "minor",
+        "triage": {
+          "endpoint": "http://gpu-host:8080",
+          "model": "bonsai",
+          "note": "If $name is empty, the pattern becomes $STATE_DIR/*, which is not the intended target.",
+          "rank": 1,
+          "verdict": "raise"
+        }
+      }
+    ],
+    "push": {
+      "base": "0814c1411edde61dfe9e7c69a4aefde5297c7d9d",
+      "created_at": "2026-11-27T20:40:30Z",
+      "files": 1,
+      "finished_at": "2026-11-27T20:40:47Z",
+      "git_ref": "refs/heads/main",
+      "head": "f0e6b91164c277fadd3500018119238d7df5689c",
+      "id": 1,
+      "outcome": "blocked",
+      "reason": "1 at or above major",
+      "repo": "forge-review",
+      "source": "frev",
+      "subject": "test: seed a major",
+      "triage": "triaged",
+      "triage_endpoint": "http://gpu-host:8080",
+      "triage_model": "bonsai"
+    },
+    "threshold": "major",
+    "tools": [
+      {
+        "disabled": false,
+        "error": null,
+        "tool": "gitleaks"
+      },
+      {
+        "disabled": false,
+        "error": null,
+        "tool": "semgrep"
+      },
+      {
+        "disabled": false,
+        "error": null,
+        "tool": "shellcheck"
+      }
+    ],
+    "waivers": []
+  },
+  "/api/pushes/3/raw/shellcheck": "{\"comments\":[{\"file\":\"tools/clean.sh\",\"line\":4,\"endLine\":4,\"column\":8,\"endColumn\":28,\"level\":\"warning\",\"code\":2115,\"message\":\"Use \\\"${var:?}\\\" to ensure this never expands to /* .\",\"fix\":null}]}\n",
+  "/api/repos": [
+    {
+      "covered": true,
+      "main_tip": "ab8302deffa11e9b29d677029ead6357c94efdc0",
+      "name": "artifactsmmo",
+      "newest_push": {
+        "counts": {
+          "critical": 0,
+          "dropped": 2,
+          "info": 0,
+          "major": 1,
+          "minor": 1
+        },
+        "created_at": "2026-11-27T20:54:07Z",
+        "git_ref": "refs/heads/main",
+        "head": "ab8302deffa11e9b29d677029ead6357c94efdc0",
+        "id": 11,
+        "outcome": "passed"
+      },
+      "opt_out": false,
+      "threshold": "major",
+      "updated_at": "2026-11-27T20:39:24Z"
+    },
+    {
+      "covered": true,
+      "main_tip": "0531d3f9526c120e3982014e76d32455f7280cd2",
+      "name": "forge-queue",
+      "newest_push": {
+        "counts": {
+          "critical": 0,
+          "dropped": 0,
+          "info": 0,
+          "major": 0,
+          "minor": 0
+        },
+        "created_at": "2026-11-27T20:44:17Z",
+        "git_ref": "refs/heads/main",
+        "head": "0531d3f9526c120e3982014e76d32455f7280cd2",
+        "id": 7,
+        "outcome": "passed"
+      },
+      "opt_out": false,
+      "threshold": "major",
+      "updated_at": "2026-11-27T20:39:24Z"
+    },
+    {
+      "covered": true,
+      "main_tip": "65d02ca7237c591052d8b4f1496ad78aafe78da8",
+      "name": "forge-review",
+      "newest_push": {
+        "counts": {
+          "critical": 0,
+          "dropped": 0,
+          "info": 0,
+          "major": 0,
+          "minor": 0
+        },
+        "created_at": "2026-11-27T21:19:44Z",
+        "git_ref": "refs/heads/main",
+        "head": "65d02ca7237c591052d8b4f1496ad78aafe78da8",
+        "id": 34,
+        "outcome": "passed"
+      },
+      "opt_out": false,
+      "threshold": "major",
+      "updated_at": "2026-11-27T20:39:24Z"
+    },
+    {
+      "covered": true,
+      "main_tip": "69201dbd839e4884c4c370902473eb0b3bf0ff34",
+      "name": "ha-ai-console",
+      "newest_push": null,
+      "opt_out": false,
+      "threshold": "major",
+      "updated_at": "2026-11-27T20:39:24Z"
+    },
+    {
+      "covered": true,
+      "main_tip": "4ebccc30d30223987a03e1b88a5c4e13d2b10728",
+      "name": "ha-management",
+      "newest_push": {
+        "counts": {
+          "critical": 0,
+          "dropped": 5,
+          "info": 0,
+          "major": 0,
+          "minor": 0
+        },
+        "created_at": "2026-11-27T21:17:54Z",
+        "git_ref": "refs/heads/g2-exposure",
+        "head": "7cab3ca300b077adb37a12aea6d6106b9c4799db",
+        "id": 32,
+        "outcome": "passed"
+      },
+      "opt_out": false,
+      "threshold": "major",
+      "updated_at": "2026-11-27T20:39:24Z"
+    }
+  ],
+  "/api/scanners": [
+    {
+      "enabled": true,
+      "image": "forge-review-scanners:2",
+      "median_seconds": 16.827232824,
+      "tool": "semgrep"
+    },
+    {
+      "enabled": true,
+      "image": "forge-review-scanners:2",
+      "median_seconds": 0.185898271,
+      "tool": "gitleaks"
+    },
+    {
+      "enabled": true,
+      "image": "forge-review-scanners:2",
+      "median_seconds": 0.148430342,
+      "tool": "shellcheck"
+    },
+    {
+      "enabled": true,
+      "image": "forge-review-scanners:2",
+      "median_seconds": null,
+      "tool": "hadolint"
+    },
+    {
+      "enabled": true,
+      "image": "forge-review-scanners:2",
+      "median_seconds": null,
+      "tool": "actionlint"
+    },
+    {
+      "enabled": true,
+      "image": "forge-review-scanners:2",
+      "median_seconds": null,
+      "tool": "yamllint"
+    },
+    {
+      "enabled": true,
+      "image": "forge-review-scanners:2",
+      "median_seconds": null,
+      "tool": "ruff"
+    },
+    {
+      "enabled": true,
+      "image": "forge-review-scanners:2",
+      "median_seconds": null,
+      "tool": "biome"
+    },
+    {
+      "enabled": true,
+      "image": "forge-review-scanners:2",
+      "median_seconds": null,
+      "tool": "eslint"
+    }
+  ],
+  "/api/learnings": [
+    {
+      "approved_by": null,
+      "created_at": "2026-11-27T20:51:13Z",
+      "created_by": {
+        "client": "cli",
+        "token_id": "f54689418742"
+      },
+      "effect": "suppress",
+      "hits": 0,
+      "id": 1,
+      "last_hit": null,
+      "match": {
+        "kind": "rule",
+        "rule_id": "SC2115",
+        "tool": "shellcheck"
+      },
+      "scope": {
+        "kind": "path",
+        "value": "forge-review/tools/*.sh"
+      },
+      "source_finding": null,
+      "source_push": null,
+      "state": "candidate",
+      "text": "The test scripts guard STATE_DIR before the loop.",
+      "description": "Ignore warnings for guarded cleanup in tests",
+      "updated_at": "2026-11-27T20:51:13Z"
+    },
+    {
+      "approved_by": {
+        "client": "cli",
+        "token_id": "f54689418742"
+      },
+      "created_at": "2026-11-27T20:51:13Z",
+      "created_by": {
+        "client": "cli",
+        "token_id": "f54689418742"
+      },
+      "effect": "raise",
+      "hits": 0,
+      "id": 2,
+      "last_hit": null,
+      "match": {
+        "kind": "rule",
+        "rule_id": "SC2115",
+        "tool": "shellcheck"
+      },
+      "scope": {
+        "kind": "language",
+        "value": "shell"
+      },
+      "source_finding": null,
+      "source_push": null,
+      "state": "active",
+      "text": "An unguarded rm -rf on a variable path is a major in every shell script.",
+      "description": "Flag unsafe cleanup in shell scripts",
+      "updated_at": "2026-11-27T20:51:13Z"
+    },
+    {
+      "approved_by": {
+        "client": "cli",
+        "token_id": "f54689418742"
+      },
+      "created_at": "2026-11-27T20:51:13Z",
+      "created_by": {
+        "client": "cli",
+        "token_id": "f54689418742"
+      },
+      "effect": "note",
+      "hits": 0,
+      "id": 3,
+      "last_hit": null,
+      "match": {
+        "kind": "none"
+      },
+      "scope": {
+        "kind": "global",
+        "value": ""
+      },
+      "source_finding": null,
+      "source_push": null,
+      "state": "active",
+      "text": "Secrets are read through vault-broker operations; a token in a file is a finding.",
+      "updated_at": "2026-11-27T20:51:13Z"
+    },
+    {
+      "approved_by": null,
+      "created_at": "2026-11-27T20:51:13Z",
+      "created_by": {
+        "client": "cli",
+        "token_id": "f54689418742"
+      },
+      "effect": "lower",
+      "hits": 0,
+      "id": 4,
+      "last_hit": null,
+      "match": {
+        "fingerprint": "5d9108210c3f5a28b803fa57d85ae622",
+        "kind": "fingerprint"
+      },
+      "scope": {
+        "kind": "repo",
+        "value": "ha-*"
+      },
+      "source_finding": null,
+      "source_push": null,
+      "state": "rejected",
+      "text": "Seeded test finding.",
+      "updated_at": "2026-11-27T20:51:13Z"
+    }
+  ],
+  "/api/paths": [
+    {
+      "created_at": "2026-11-27T20:51:13Z",
+      "glob": "custom_components/**/*.py",
+      "id": 1,
+      "repos": [
+        "ha-*"
+      ],
+      "text": "Platinum quality scale: async only, runtime_data, strict typing, translations for every entity.",
+      "updated_at": "2026-11-27T20:51:13Z"
+    },
+    {
+      "created_at": "2026-11-27T20:51:13Z",
+      "glob": "**/deploy/*.service",
+      "id": 2,
+      "repos": [],
+      "text": "Hardened units: ProtectSystem=strict and every ReadWritePaths named.",
+      "updated_at": "2026-11-27T20:51:13Z"
+    }
+  ],
+  "/api/scanners/rules": [
+    {
+      "created_at": "2026-11-27T20:51:13Z",
+      "enabled": true,
+      "id": 1,
+      "name": "no-unwrap-on-broker",
+      "updated_at": "2026-11-27T20:51:13Z",
+      "yaml": "rules:\n- id: no-unwrap-on-broker\n  pattern: $X.vault_read(...).unwrap()\n  languages: [rust]\n  severity: ERROR\n  message: Handle the broker error\n"
+    }
+  ]
+}

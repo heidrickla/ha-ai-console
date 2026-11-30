@@ -1,6 +1,6 @@
 [package]
 name = "ai-console"
-version = "0.2.0"
+version = "0.14.0"
 edition = "2024"
 license = "MIT"
 description = "AI usage, plans, routes and providers in one page, served from a Home Assistant add-on"
@@ -11,7 +11,9 @@ bytes = "1.12.1"
 http-body-util = "0.1.5"
 hyper = { version = "1", default-features = false, features = ["http1", "server"] }
 hyper-util = { version = "0.1.21", features = ["tokio"] }
+regex = "1.12.4"
 serde_json = "1.0.151"
+sha2 = { version = "0.10.9", default-features = false }
 time = { version = "0.3.47", features = ["parsing", "formatting"] }
 tokio = { version = "1.54.1", default-features = false, features = ["rt-multi-thread", "net", "time", "sync"] }
 ureq = { version = "3.4.2", default-features = false }

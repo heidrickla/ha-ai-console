@@ -1,0 +1,2064 @@
+{
+  "_about": "forge-review's blast-radius answers. /api/pushes/52/blast and its prompt are the live service's answers for ha-ai-console push 52, and /api/pushes/9999999/blast its HTTP 404 answer for a push it does not have, read with frev on 2026-11-27. The live service had no pending or failed pack, so push 8 (pending, not built), 7 (pending, retried after a failure that may clear) and 6 (failed) are in the shapes forge-review's src/api.rs push_blast and push_blast_prompt give at 608e9cb, with failure texts from its src/blast/mod.rs.",
+  "/api/pushes/52/blast": {
+    "at": "2026-11-27T23:45:13Z",
+    "pack": {
+      "base": "69201dbd839e4884c4c370902473eb0b3bf0ff34",
+      "budget": 6000,
+      "entries": [
+        {
+          "end": 13,
+          "kind": "contract",
+          "path": "README.md",
+          "start": 7,
+          "symbols": [
+            "cliproxy_url"
+          ],
+          "text": "- Projects opens the console with weekly Claude and Codex usage, daily burn and the work needed before reset. Cards show project priority, steps, models, burn to finish and open question counts; a blocked step shows its note, and a finished project its completion summary. Use Home Assistant ingress to change priority, pause, resume, halt or send a note.\n- Questions shows the morning summary, questions by project, the oracle's decisions and reasons, and the latest blind profile score. Follow a project's question count or open `?project=<id>#questions` to filter. Use ingress to answer or correct a question.\n- Usage: tiles for requests (success rate, failed count), tokens (input, output, cache read, cache write), cost and median latency, each against the previous window with a sparkline; tokens by model over 7 days (day or hour); cost by model; request records with model, label and status filters, collapsed to the newest 10 until you expand the list; a year heatmap of daily tokens; the cycle budget (spent, reserved) in the header.\n- Plans: one card per plan with a bar per window, percent used, time to reset and, for weekly windows, the pace (percent used over percent of the window elapsed, a warning above 1.0). Stale readings carry their age. A strip shows Claude Code and Codex pass rate and regressed state from the Agent Harness Performance Tracker.\n- Routes: callers (voice, background, delegate) to routes (each local host, each cloud provider, Claude, Codex) as flows with width by call count and a red failure count, over 5 minutes, 1 hour or 24 hours, and the newest calls, collapsed to 10 until you expand the list.\n- Providers: one row per local host and cloud provider with requests, success rate, median latency, the last 30 calls, today's usage against the daily limits and the host state (ready, down, ceded), and the models in backoff with time left.\n- Quota and Proxy usage: the CLIProxyAPI model proxy read through its management API (options `cliproxy_url` and `cliproxy_management_key`): per provider the pooled binding limit, pace, next reset and where new traffic goes; per credential each window with a pace tick, the reading's age, pinned sessions, cache use, cooldowns and a Refresh button; and the usage history by credential, model and client harness. Off until the URL is set.",
+          "tokens": 596,
+          "why": "names `cliproxy_url` under \"Views\""
+        },
+        {
+          "end": 23,
+          "kind": "contract",
+          "path": "README.md",
+          "start": 23,
+          "symbols": [
+            "answer"
+          ],
+          "text": "The oracle CLI pushes `projects` and polls `GET /api/oracle/inbox?after=<id>` from a listed source. The pages use `POST /api/oracle/answer` and `POST /api/oracle/control` through ingress. See [feed and inbox formats](docs/feeds.md).",
+          "tokens": 73,
+          "why": "names `answer` under \"Feeds\""
+        },
+        {
+          "end": 39,
+          "kind": "contract",
+          "path": "README.md",
+          "start": 39,
+          "symbols": [
+            "page"
+          ],
+          "text": "`tools/page-check.mjs` loads the page in jsdom with the fixtures behind a stubbed fetch and checks every view and every no-data state. `tools/local-demo.mjs` serves a mock router, Home Assistant and model proxy and seeds synthetic history for a local run; set `AI_CONSOLE_EXTRA_PUSH_SOURCES=127.0.0.1` and `AI_CONSOLE_HA_URL` for it.",
+          "tokens": 99,
+          "why": "names `page` under \"Development\""
+        },
+        {
+          "end": 35,
+          "kind": "contract",
+          "path": "ai_console/CHANGELOG.md",
+          "start": 32,
+          "symbols": [
+            "cliproxy_url",
+            "refresh"
+          ],
+          "text": "- Two pages for the CLIProxyAPI model proxy, read from its v8 management API by the add-on's own server. Quota shows each provider's pooled binding limit, pace, next reset and where new traffic goes, and each credential's windows with a pace tick, reading age, pinned sessions, sockets, cache use, cooldowns and a Refresh button. Proxy usage shows the drained usage history over the last hour and day by credential, model and client harness. Emails are masked until shown; an unknown reading is drawn as unknown.\n- New options `cliproxy_url` and `cliproxy_management_key`. Empty leaves the pages off. The key never reaches the page, a log or `/data`; a refused key stops the proxy reads until restart, so the proxy's ban is never reached.\n- The usage queue is drained every 15 seconds into a 24-hour store in `/data/feeds/proxy_usage.json`; a client key is kept only as a short hash.\n- `POST /api/proxy/refresh` reads one credential's usage now, JSON only, once per credential per 10 seconds.",
+          "tokens": 276,
+          "why": "names `refresh` under \"0.3.0\"; names `cliproxy_url` under \"0.3.0\""
+        },
+        {
+          "end": 72,
+          "kind": "caller",
+          "path": "ai_console/console/src/app.rs",
+          "start": 66,
+          "symbols": [
+            "cliproxy_key"
+          ],
+          "text": "            push_sources,\n            router_url,\n            cliproxy_url: String::new(),\n            cliproxy_key: Secret::default(),\n            review_url: String::new(),\n            review_token: Secret::default(),\n            max_events: 20_000,",
+          "tokens": 87,
+          "why": "uses `cliproxy_key` in its defining file"
+        },
+        {
+          "end": 169,
+          "kind": "caller",
+          "path": "ai_console/console/src/app.rs",
+          "start": 163,
+          "symbols": [
+            "lock"
+          ],
+          "text": "}\n\npub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {\n    m.lock().unwrap_or_else(|e| e.into_inner())\n}\n\n/// A stored feed read back at start. The ones the add-on builds itself need only their list.",
+          "tokens": 74,
+          "why": "uses `lock` in its defining file"
+        },
+        {
+          "end": 198,
+          "kind": "caller",
+          "path": "ai_console/console/src/app.rs",
+          "start": 185,
+          "symbols": [
+            "FEEDS",
+            "with_mono"
+          ],
+          "text": "impl App {\n    pub fn new(cfg: Config, clock: Clock) -> App {\n        let start = Instant::now();\n        App::with_mono(cfg, clock, Arc::new(move || start.elapsed().as_secs()))\n    }\n\n    pub fn with_mono(cfg: Config, clock: Clock, mono: Mono) -> App {\n        let mut store = Store::default();\n        let mut discarded = Vec::new();\n        let mut loaded_events: BTreeMap<String, BTreeMap<String, Arc<Value>>> = BTreeMap::new();\n        for name in FEEDS {\n            let path = cfg.data_dir.join(\"feeds\").join(format!(\"{name}.json\"));\n            let text = match std::fs::read_to_string(&path) {\n                Ok(t) => t,",
+          "tokens": 190,
+          "why": "uses `FEEDS` in its defining file; uses `with_mono` in its defining file"
+        },
+        {
+          "end": 216,
+          "kind": "caller",
+          "path": "ai_console/console/src/app.rs",
+          "start": 210,
+          "symbols": [
+            "check_loaded"
+          ],
+          "text": "                        format!(\"not JSON: {e}\")\n                    }\n                })\n                .and_then(|doc| check_loaded(name, &doc).map(|_| doc));\n            match loaded {\n                Ok(doc) if is_event_feed(name) => {\n                    for e in doc[\"events\"].as_array().into_iter().flatten() {",
+          "tokens": 104,
+          "why": "uses `check_loaded` in its defining file"
+        },
+        {
+          "end": 280,
+          "kind": "caller",
+          "path": "ai_console/console/src/app.rs",
+          "start": 274,
+          "symbols": [
+            "lock"
+          ],
+          "text": "        for (name, map) in loaded_events {\n            store.events.insert(name, app.trimmed(map));\n        }\n        *lock(&app.store) = store;\n        app\n    }\n",
+          "tokens": 63,
+          "why": "uses `lock` in its defining file"
+        },
+        {
+          "end": 579,
+          "kind": "caller",
+          "path": "ai_console/console/src/app.rs",
+          "start": 573,
+          "symbols": [
+            "FEEDS"
+          ],
+          "text": "        let oracle = lock(&self.oracle);\n        let snaps: Vec<(&str, Snap)> = {\n            let st = lock(&self.store);\n            FEEDS\n                .iter()\n                .map(|&name| {\n                    let mut totals = None;",
+          "tokens": 82,
+          "why": "uses `FEEDS` in its defining file"
+        },
+        {
+          "end": 774,
+          "kind": "caller",
+          "path": "ai_console/console/src/app.rs",
+          "start": 768,
+          "symbols": [
+            "feeds_reply"
+          ],
+          "text": "                body: page().into_bytes(),\n            },\n            \"/healthz\" => Reply::text(200, \"ok\"),\n            \"/api/feeds\" => self.feeds_reply(),\n            \"/api/oracle/inbox\" => self.inbox_reply(url),\n            p => self.push(&p[\"/api/feed/\".len()..], remote, body),\n        }",
+          "tokens": 97,
+          "why": "uses `feeds_reply` in its defining file"
+        },
+        {
+          "end": 787,
+          "kind": "caller",
+          "path": "ai_console/console/src/app.rs",
+          "start": 781,
+          "symbols": [
+            "drop"
+          ],
+          "text": "    let mut f = std::fs::File::create(&tmp)?;\n    f.write_all(bytes)?;\n    f.sync_all()?;\n    drop(f);\n    std::fs::rename(&tmp, dir.join(name))?;\n    // A directory cannot be opened for sync on Windows; the add-on runs on Linux.\n    #[cfg(unix)]",
+          "tokens": 84,
+          "why": "uses `drop` in crate `ai_console`"
+        },
+        {
+          "end": 15,
+          "kind": "caller",
+          "path": "ai_console/console/src/cliproxy.rs",
+          "start": 9,
+          "symbols": [
+            "App"
+          ],
+          "text": "use serde_json::{Map, Value, json};\nuse sha2::{Digest, Sha256};\n\nuse crate::app::{App, Reply};\nuse crate::clock::{format_rfc3339, parse_rfc3339};\n\n/// The credentials, with pace and affinity.",
+          "tokens": 71,
+          "why": "imports `App` from `crate::app`"
+        },
+        {
+          "end": 64,
+          "kind": "caller",
+          "path": "ai_console/console/src/cliproxy.rs",
+          "start": 58,
+          "symbols": [
+            "bearer"
+          ],
+          "text": "    }\n    let sent = agent\n        .get(format!(\"{}{MGMT}{path}\", app.proxy().url()))\n        .header(\"Authorization\", bearer(app))\n        .call();\n    match sent {\n        Ok(mut r) => r",
+          "tokens": 71,
+          "why": "uses `bearer` in its defining file"
+        },
+        {
+          "end": 11,
+          "kind": "caller",
+          "path": "ai_console/console/src/main.rs",
+          "start": 4,
+          "symbols": [
+            "Config",
+            "clock"
+          ],
+          "text": "use std::path::PathBuf;\nuse std::sync::Arc;\n\nuse ai_console::app::{App, Config};\nuse ai_console::clock::now_unix;\nuse ai_console::options;\nuse ai_console::server::{ServerConfig, spawn};\n",
+          "tokens": 74,
+          "why": "imports `Config` from `ai_console::app`; names `clock`"
+        },
+        {
+          "end": 46,
+          "kind": "caller",
+          "path": "ai_console/console/src/main.rs",
+          "start": 40,
+          "symbols": [
+            "parse"
+          ],
+          "text": "            return 1;\n        }\n    };\n    let opts = match options::parse(\n        text.as_deref(),\n        &std::env::var(\"AI_CONSOLE_EXTRA_PUSH_SOURCES\").unwrap_or_default(),\n    ) {",
+          "tokens": 69,
+          "why": "reaches `parse` through `options`"
+        },
+        {
+          "end": 88,
+          "kind": "caller",
+          "path": "ai_console/console/src/main.rs",
+          "start": 77,
+          "symbols": [
+            "cliproxy_key",
+            "run"
+          ],
+          "text": "    };\n    let mut cfg = Config::new(data, opts.push_sources, opts.router_url);\n    cfg.cliproxy_url = opts.cliproxy_url;\n    cfg.cliproxy_key = opts.cliproxy_management_key;\n    cfg.review_url = opts.review_url;\n    cfg.review_token = opts.review_token;\n    let app = Arc::new(App::new(cfg, Arc::new(now_unix)));\n    let puller = app.clone();\n    std::thread::spawn(move || ai_console::pull::run(puller));\n    eprintln!(\"ai-console listening on {port}\");\n    let _ = spawn(app, listener, ServerConfig::default()).join();\n    1",
+          "tokens": 164,
+          "why": "reaches `run` through `pull`; uses `cliproxy_key` in crate `ai_console`"
+        },
+        {
+          "end": 434,
+          "kind": "caller",
+          "path": "ai_console/console/src/management.rs",
+          "start": 428,
+          "symbols": [
+            "pull_credentials"
+          ],
+          "text": "        &Value::Null,\n        None,\n    )?;\n    cliproxy::pull_credentials(app, &crate::pull::agent());\n    Ok(json!({\"ok\": true}))\n}\n",
+          "tokens": 61,
+          "why": "reaches `pull_credentials` through `cliproxy`"
+        },
+        {
+          "end": 624,
+          "kind": "caller",
+          "path": "ai_console/console/src/management.rs",
+          "start": 618,
+          "symbols": [
+            "scrub"
+          ],
+          "text": "            .lines()\n            .rev()\n            .take(tail)\n            .map(|s| scrub(app, s))\n            .collect();\n        return Ok(json!({\"lines\": lines.into_iter().rev().collect::<Vec<_>>()}));\n    }",
+          "tokens": 77,
+          "why": "uses `scrub` in its defining file"
+        },
+        {
+          "end": 13,
+          "kind": "caller",
+          "path": "ai_console/console/src/management_tests.rs",
+          "start": 7,
+          "symbols": [
+            "MockAnswer",
+            "MockApp"
+          ],
+          "text": "const MANAGEMENT: &str = \"example-management-value\";\nconst ETAG: &str = \"\\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\"\";\n\nfn serve_mock(handler: impl Fn(&str, &str, &str, &str) -> MockAnswer + Send + 'static) -> MockApp {\n    serve_mock_with(\n        |config, base| {\n            config.cliproxy_url = base;",
+          "tokens": 118,
+          "why": "uses `MockApp` in its defining file; uses `MockAnswer` in its defining file"
+        },
+        {
+          "end": 30,
+          "kind": "caller",
+          "path": "ai_console/console/src/management_tests.rs",
+          "start": 24,
+          "symbols": [
+            "handle"
+          ],
+          "text": "        target.split('?').next().unwrap(),\n    )\n    .unwrap();\n    handle(\n        app,\n        route,\n        &target,",
+          "tokens": 55,
+          "why": "imports `handle` from `super`"
+        },
+        {
+          "end": 53,
+          "kind": "caller",
+          "path": "ai_console/console/src/management_tests.rs",
+          "start": 46,
+          "symbols": [
+            "json_answer",
+            "serve_mock",
+            "method"
+          ],
+          "text": "\n#[test]\nfn accounts_mask_subscription_identity_and_respect_login_option() {\n    let app = serve_mock(|method, path, _, body| match (method, path) {\n        (\"GET\", \"/v8/management/credentials\") => json_answer(json!({\"files\":[{\n            \"auth_index\":\"fixture-index\", \"id\":\"fixture-file.json\", \"name\":\"fixture-file.json\",\n            \"provider\":\"codex\", \"account_type\":\"oauth\", \"email\":\"person@example.invalid\",\n            \"source\":\"file\", \"status\":\"active\", \"id_token\":{\"plan_type\":\"pro\",\"unused\":\"opaque-value\"},",
+          "tokens": 174,
+          "why": "uses `json_answer` in its defining file; uses `serve_mock` in its defining file; imports `method` from `super`"
+        },
+        {
+          "end": 78,
+          "kind": "caller",
+          "path": "ai_console/console/src/management_tests.rs",
+          "start": 63,
+          "symbols": [
+            "json_answer"
+          ],
+          "text": "                Some(\"codex\" | \"claude\")\n            ));\n            assert_eq!(request[\"is_webui\"], false);\n            json_answer(\n                json!({\"url\":\"https://example.invalid/authorize\", \"state\":\"test-state\", \"ignored\":\"opaque-value\"}),\n            )\n        }\n        (\"POST\", \"/v8/management/oauth/callback\") => {\n            assert!(body.contains(\"redirect_url\"));\n            json_answer(json!({\"status\":\"ok\"}))\n        }\n        (\"GET\", \"/v8/management/oauth/status?state=test-state\") => {\n            json_answer(json!({\"status\":\"wait\"}))\n        }\n        (\"DELETE\", \"/v8/management/oauth/session?state=test-state\") => {\n            json_answer(json!({\"status\":\"ok\"}))",
+          "tokens": 199,
+          "why": "uses `json_answer` in its defining file"
+        },
+        {
+          "end": 293,
+          "kind": "caller",
+          "path": "ai_console/console/src/management_tests.rs",
+          "start": 287,
+          "symbols": [
+            "upstream"
+          ],
+          "text": "    assert_eq!(model[\"model\"], \"fixture-model\");\n    assert_eq!(model[\"harness\"], \"codex\");\n    assert_eq!(model[\"preview\"], \"Answer [masked]\");\n    let upstream = result(call(\n        &app,\n        \"test/upstream\",\n        Some(json!({",
+          "tokens": 85,
+          "why": "imports `upstream` from `super`"
+        },
+        {
+          "end": 93,
+          "kind": "caller",
+          "path": "ai_console/console/src/options.rs",
+          "start": 87,
+          "symbols": [
+            "Options"
+          ],
+          "text": "}\n\n/// `text` is options.json when it exists; `extra` is the local-run list from the environment.\npub fn parse(text: Option<&str>, extra: &str) -> Result<Options, String> {\n    let opts: Value = match text {\n        None => Value::Object(Default::default()),\n        Some(t) => serde_json::from_str(t).map_err(|e| format!(\"options.json is not JSON: {e}\"))?,",
+          "tokens": 113,
+          "why": "uses `Options` in its defining file"
+        },
+        {
+          "end": 13,
+          "kind": "caller",
+          "path": "ai_console/console/src/pull.rs",
+          "start": 7,
+          "symbols": [
+            "drain_usage",
+            "pull_credentials"
+          ],
+          "text": "use serde_json::{Value, json};\n\nuse crate::app::App;\nuse crate::cliproxy::{DRAIN_EVERY, drain_usage, pull_credentials};\nuse crate::harness::harness_from;\nuse crate::reviews;\n",
+          "tokens": 81,
+          "why": "imports `drain_usage` from `crate::cliproxy`; imports `pull_credentials` from `crate::cliproxy`"
+        },
+        {
+          "end": 28,
+          "kind": "caller",
+          "path": "ai_console/console/src/server.rs",
+          "start": 22,
+          "symbols": [
+            "app"
+          ],
+          "text": "use tokio::net::TcpStream;\nuse tokio::sync::Semaphore;\n\nuse crate::app::{App, MAX_BODY, Reply};\nuse crate::management;\nuse crate::oracle::{self, Action as OracleAction};\nuse crate::reviews;",
+          "tokens": 69,
+          "why": "imports `app` from `super`"
+        },
+        {
+          "end": 74,
+          "kind": "caller",
+          "path": "ai_console/console/src/server.rs",
+          "start": 68,
+          "symbols": [
+            "new"
+          ],
+          "text": "        buf: &mut ReadBuf<'_>,\n    ) -> Poll<io::Result<()>> {\n        let start = buf.filled().len();\n        let polled = Pin::new(&mut self.inner).poll_read(cx, buf);\n        if !matches!(polled, Poll::Ready(Ok(()))) || !self.in_head {\n            return polled;\n        }",
+          "tokens": 90,
+          "why": "imports `new` from `super`"
+        },
+        {
+          "end": 113,
+          "kind": "caller",
+          "path": "ai_console/console/src/server.rs",
+          "start": 107,
+          "symbols": [
+            "app"
+          ],
+          "text": "}\n\n/// Run the server on its own thread; the handle ends only if the runtime or the listener fails.\npub fn spawn(app: Arc<App>, listener: TcpListener, cfg: ServerConfig) -> JoinHandle<()> {\n    std::thread::spawn(move || {\n        let rt = match tokio::runtime::Builder::new_multi_thread()\n            .worker_threads(2)",
+          "tokens": 102,
+          "why": "imports `app` from `super`"
+        },
+        {
+          "end": 124,
+          "kind": "caller",
+          "path": "ai_console/console/src/server.rs",
+          "start": 118,
+          "symbols": [
+            "app"
+          ],
+          "text": "            Ok(rt) => rt,\n            Err(e) => return eprintln!(\"ai-console: cannot start the runtime: {e}\"),\n        };\n        rt.block_on(accept_loop(app, listener, cfg));\n    })\n}\n",
+          "tokens": 68,
+          "why": "imports `app` from `super`"
+        },
+        {
+          "end": 154,
+          "kind": "caller",
+          "path": "ai_console/console/src/server.rs",
+          "start": 148,
+          "symbols": [
+            "drop"
+          ],
+          "text": "            // Head, body and the answer each have a deadline of their own; this one ends what is left.\n            let whole = cfg.head_timeout + cfg.body_timeout + Duration::from_secs(15);\n            let _ = tokio::time::timeout(whole, serve(app, stream, peer.ip(), cfg)).await;\n            drop(slot);\n        });\n    }\n}",
+          "tokens": 103,
+          "why": "imports `drop` from `super`"
+        },
+        {
+          "end": 218,
+          "kind": "caller",
+          "path": "ai_console/console/src/server.rs",
+          "start": 212,
+          "symbols": [
+            "get"
+          ],
+          "text": "    if headers.contains_key(TRANSFER_ENCODING) {\n        return None;\n    }\n    headers.get(CONTENT_LENGTH)?.to_str().ok()?.parse().ok()\n}\n\nconst INGRESS_GATEWAY: Ipv4Addr = Ipv4Addr::new(172, 30, 32, 2);",
+          "tokens": 73,
+          "why": "imports `get` from `super`"
+        },
+        {
+          "end": 286,
+          "kind": "caller",
+          "path": "ai_console/console/src/server.rs",
+          "start": 275,
+          "symbols": [
+            "body_limit",
+            "refusal"
+          ],
+          "text": "    let oracle = OracleAction::route(&method, req.uri().path());\n    let review = reviews::route(&method, req.uri().path());\n    let route_limit = route\n        .map(|r| r.body_limit)\n        .or(oracle.map(|_| oracle::BODY_LIMIT))\n        .or(review.map(|r| r.body_limit));\n    if let Some(limit) = route_limit {\n        if limit > 0\n            && let Err(refusal) = ingress_write_head(limit, writable, req.headers())\n        {\n            return response(refusal);\n        }",
+          "tokens": 151,
+          "why": "imports `body_limit` from `super`; imports `refusal` from `super`"
+        },
+        {
+          "end": 405,
+          "kind": "caller",
+          "path": "ai_console/console/src/server.rs",
+          "start": 399,
+          "symbols": [
+            "wire"
+          ],
+          "text": "                \"{}\",\n                path\n            );\n            let mut wire = TcpStream::connect(address).unwrap();\n            wire.set_read_timeout(Some(Duration::from_secs(3))).unwrap();\n            write!(wire, \"{method} {path} HTTP/1.1\\r\\nHost: example.invalid\\r\\nX-Ingress-Path: /api/hassio_ingress/example\\r\\nX-Forwarded-For: 192.0.2.20\\r\\nContent-Type: application/json\\r\\nContent-Length: 2\\r\\n\\r\\n{{}}\").unwrap();\n            let mut answer = String::new();",
+          "tokens": 140,
+          "why": "imports `wire` from `super`"
+        },
+        {
+          "end": 76,
+          "kind": "caller",
+          "path": "ai_console/console/src/server/oracle_tests.rs",
+          "start": 70,
+          "symbols": [
+            "serve"
+          ],
+          "text": "        self.runtime.spawn(async move {\n            let listener = tokio::net::TcpListener::from_std(listener).unwrap();\n            let (stream, _) = listener.accept().await.unwrap();\n            serve(app, stream, remote.into(), ServerConfig::default()).await;\n        });\n        let mut stream = TcpStream::connect(address).unwrap();\n        stream",
+          "tokens": 113,
+          "why": "imports `serve` from `super`"
+        },
+        {
+          "end": 719,
+          "kind": "caller",
+          "path": "ai_console/console/src/server/oracle_tests.rs",
+          "start": 713,
+          "symbols": [
+            "outcome"
+          ],
+          "text": "            .map(|item| item[\"op\"].clone())\n            .collect()\n    };\n    let result = |item: &Value, outcome: &str, reason: Value| json!({\"id\":item[\"id\"],\"op\":item[\"op\"],\"outcome\":outcome,\"reason\":reason});\n    feed[\"inbox_results\"] = json!([\n        result(&items[0], \"applied\", Value::Null),\n        result(&items[1], \"rejected\", json!(\"unknown project\")),",
+          "tokens": 117,
+          "why": "imports `outcome` from `super`"
+        },
+        {
+          "end": 228,
+          "kind": "caller",
+          "path": "ai_console/console/src/web/app.js",
+          "start": 222,
+          "symbols": [
+            "render"
+          ],
+          "text": "}\nfunction winSelect() {\n  return h('div', { class: 'chips', role: 'group', 'aria-label': 'Window' },\n    Object.keys(WINDOWS).map((k) => h('button', { type: 'button', 'data-win': k, 'aria-pressed': S.win === k, onclick: () => { S.win = k; render(); } },\n      k === '5m' ? '5 min' : k === '1h' ? '1 h' : '24 h')));\n}\nfunction legendItem(color, text) { return h('span', null, h('i', { class: 'dot', style: 'background:' + color }), text); }",
+          "tokens": 136,
+          "why": "uses `render` in its defining file"
+        },
+        {
+          "end": 1025,
+          "kind": "caller",
+          "path": "ai_console/console/src/web/app.js",
+          "start": 1019,
+          "symbols": [
+            "renderHeader"
+          ],
+          "text": "  document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected',\n    String(b.dataset.tab === S.tab || (reviewing && b.dataset.section === 'reviews'))));\n  $('reviews-nav').hidden = !reviewing;\n  guard('The header', renderHeader);\n  if (S.loaded && MANAGE_TABS.includes(S.tab)) {\n    if (view.dataset.current !== S.tab) openManagement(view, S.tab);\n    return;",
+          "tokens": 124,
+          "why": "uses `renderHeader` in its defining file"
+        },
+        {
+          "end": 1108,
+          "kind": "caller",
+          "path": "ai_console/console/src/web/app.js",
+          "start": 1102,
+          "symbols": [
+            "apply"
+          ],
+          "text": "  try {\n    const r = await fetch('api/feeds', { cache: 'no-store', signal: abort.signal });\n    if (!r.ok) throw new Error('HTTP ' + r.status);\n    apply(await r.text());\n  } catch (e) {\n    S.offline = String((e && e.message) || e);\n    S.loaded = true;",
+          "tokens": 90,
+          "why": "uses `apply` in its defining file"
+        },
+        {
+          "end": 8,
+          "kind": "caller",
+          "path": "ai_console/console/src/web/management.js",
+          "start": 2,
+          "symbols": [
+            "requestJson"
+          ],
+          "text": "let ingressAccess;\nlet ingressAccessRequest;\n\nconst proxyRequest = (path, body) => requestJson('api/proxy/' + path, body);\n\nfunction readIngressAccess() {\n  ingressAccessRequest ??= proxyRequest('access').then((data) => { ingressAccess = data; })",
+          "tokens": 89,
+          "why": "uses `requestJson` beside its definition"
+        },
+        {
+          "end": 74,
+          "kind": "caller",
+          "path": "ai_console/console/src/web/oracle.js",
+          "start": 68,
+          "symbols": [
+            "blocked"
+          ],
+          "text": "// running work is blue so it stays apart from done (teal).\nconst stepStyle = {\n  done: ['Done', 'ok', 'ok'], running: ['Running', 'blue', 'blue'], waiting: ['Waiting on Lewis', 'warn', 'warn'], pending: ['Pending', 'unk', 'unk'],\n  blocked: ['Blocked', 'bad', 'bad'],\n};\nconst projectStyle = { active: ['Active', 'ok'], blocked: ['Blocked', 'bad'], waiting: ['Waiting on Lewis', 'warn'] };\n// A status or state from a newer CLI that this page does not know is shown as waiting on Lewis,",
+          "tokens": 143,
+          "why": "names `blocked`"
+        },
+        {
+          "end": 231,
+          "kind": "caller",
+          "path": "ai_console/console/src/web/oracle.js",
+          "start": 225,
+          "symbols": [
+            "requestJson"
+          ],
+          "text": "  if (!entry || entry.expired || posting.has(entry.op)) return;\n  posting.add(entry.op);\n  try {\n    const item = await requestJson('api/oracle/' + entry.endpoint, entry.body);\n    if (item.op !== entry.op || !Number.isSafeInteger(item.id) || item.id < 1) throw new Error('The console did not return the recorded item.');\n    acknowledge(key, entry);\n    // The reply is the item as the console recorded it, pending; the console's next reading of",
+          "tokens": 139,
+          "why": "uses `requestJson` beside its definition"
+        },
+        {
+          "end": 85,
+          "kind": "contract",
+          "path": "docs/feeds.md",
+          "start": 83,
+          "symbols": [
+            "failed"
+          ],
+          "text": "- `tiles.now` is the last `window_h` hours, `prev` the window before it; `spark` is 24 hourly points over `now`. `failed` counts rows whose status is not settled, refused, batch-call or reserved; `refused` counts refused rows. Latency is `t_end - t` over rows with both.\n- `hourly` covers the last 7 days, one row per hour and model with any request. `by_model` covers the current cycle. `records` are the newest 200 rows. `daily` covers the last 366 days, days with no request omitted.\n- `tokens` is input plus output plus cache read plus both cache writes.",
+          "tokens": 156,
+          "why": "names `failed` under \"meter\""
+        },
+        {
+          "end": 35,
+          "kind": "contract",
+          "path": "tools/management-mutations.py",
+          "start": 29,
+          "symbols": [
+            "request_tester_uses_the_selected_client_key_and_the_guarded_api_call"
+          ],
+          "text": "     \"log_tails_filter_level_and_mask_tokens_before_returning\"),\n    (\"tester-uses-management-key\", \"management.rs\", 'Some(key),\\n    )?;\\n    let latency',\n     'Some(app.cliproxy_key().expose()),\\n    )?;\\n    let latency',\n     \"request_tester_uses_the_selected_client_key_and_the_guarded_api_call\"),\n]\n\n",
+          "tokens": 113,
+          "why": "a comment names `request_tester_uses_the_selected_client_key_and_the_guarded_api_call`"
+        },
+        {
+          "end": 203,
+          "kind": "caller",
+          "path": "tools/page-check.mjs",
+          "start": 197,
+          "symbols": [
+            "open"
+          ],
+          "text": "\n// Scenario 1: every feed present.\n{\n  const p = await open(allFeeds());\n  check('header shows an age for each of the 8 feeds', p.q('[data-age]').length === 8 && p.q('[data-age]').every((e) => /^\\d/.test(e.textContent)), p.q('[data-age]').map((e) => e.textContent).join(','));\n  check('budget strip shows spent and budget', /spent \\$20\\.43/.test(p.text()) && /budget \\$170/.test(p.text()), p.text().slice(0, 300));\n  check('budget strip splits spend and reserve', fillNames(p, '#budget .seg b') === 'f-ok,f-violet');",
+          "tokens": 151,
+          "why": "uses `open` in its defining file"
+        },
+        {
+          "end": 1037,
+          "kind": "caller",
+          "path": "tools/page-check.mjs",
+          "start": 1031,
+          "symbols": [
+            "settle"
+          ],
+          "text": "  const card = (id) => `[data-project-card=\"${id}\"]`;\n  const question = (id) => `[data-question=\"${id}\"]`;\n  const click = (selector) => p.doc.querySelector(selector).click();\n  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));\n  const unique = (values) => [...new Set(values)].sort().join();\n  const covers = (attr, values) => unique(p.q('[data-' + attr + ']').map((e) => e.getAttribute('data-' + attr))) === unique(values);\n  function write(selector, text) {",
+          "tokens": 144,
+          "why": "uses `settle` in its defining file"
+        },
+        {
+          "end": 1054,
+          "kind": "caller",
+          "path": "tools/page-check.mjs",
+          "start": 1046,
+          "symbols": [
+            "sent"
+          ],
+          "text": "    return post.path === prefix + 'api/oracle/' + kind && post.type === 'application/json' &&\n      /^[a-f0-9]{32}$/.test(op) && JSON.stringify(payload) === JSON.stringify(body);\n  }\n  const control = (project, action, extra) => sent('control', { project, action, ...extra });\n  const shown = fixture.projects.find((project) => project.id === 'decision-oracle').orchestrator.session;\n  const answer = (qid, labels, own = null) => sent('answer', { qid, labels, own });\n\n  check('projects: default landing and ascending priority', p.q('[data-tab=projects][aria-selected=true]').length === 1 &&\n    projects().join() === 'decision-oracle,house-notes,hold,lab-switch');",
+          "tokens": 189,
+          "why": "uses `sent` in its defining file"
+        }
+      ],
+      "head": "aa158b4283e1d603849b12facd367569720bd5d7",
+      "left_out": 5028,
+      "listed": 15,
+      "not_read": {
+        "files": [
+          {
+            "path": "ai_console/icon.png",
+            "why": "not_text"
+          },
+          {
+            "path": "ai_console/logo.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/plans-dark-phone.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/providers-dark-phone.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/proxy-usage-dark-phone.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/quota-dark-phone.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/routes-dark-phone.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/accounts-1280.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/accounts-390.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/client-keys-1280.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/client-keys-390.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/config-1280.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/config-390.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/config-yaml-1280.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/config-yaml-390.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/logs-1280.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/logs-390.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/proxy-usage-1280.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/proxy-usage-390.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/quota-1280.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/quota-390.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/request-tester-1280.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/request-tester-390.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/reviews-learnings-1280.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/reviews-learnings-390.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/reviews-pushes-1280.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/reviews-pushes-390.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/reviews-rules-1280.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/reviews-rules-390.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/reviews-scanners-1280.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/reviews-scanners-390.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/reviews-security-1280.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/reviews-security-390.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/usage-1280.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/screenshots/usage-390.png",
+            "why": "not_text"
+          },
+          {
+            "path": "docs/usage-dark-phone.png",
+            "why": "not_text"
+          }
+        ],
+        "not_text": 36,
+        "over_budget": 0,
+        "path_not_utf8": 0,
+        "too_large": 0
+      },
+      "symbols": [
+        {
+          "change": "moved",
+          "kind": "const",
+          "line": 38,
+          "name": "SEQUENCE",
+          "path": "ai_console/console/src/management_tests.rs"
+        },
+        {
+          "change": "moved",
+          "kind": "fn",
+          "line": 25,
+          "name": "deref",
+          "path": "ai_console/console/src/management_tests.rs"
+        },
+        {
+          "change": "removed",
+          "kind": "fn",
+          "line": 294,
+          "name": "proxy_stop",
+          "path": "ai_console/console/src/app.rs"
+        },
+        {
+          "change": "removed",
+          "kind": "field",
+          "line": 152,
+          "name": "proxy_stopped",
+          "path": "ai_console/console/src/app.rs"
+        },
+        {
+          "change": "removed",
+          "kind": "field",
+          "line": 153,
+          "name": "proxy_wire",
+          "path": "ai_console/console/src/app.rs"
+        },
+        {
+          "change": "moved",
+          "kind": "type",
+          "line": 16,
+          "name": "MockAnswer",
+          "path": "ai_console/console/src/management_tests.rs"
+        },
+        {
+          "change": "moved",
+          "kind": "struct",
+          "line": 18,
+          "name": "MockApp",
+          "path": "ai_console/console/src/management_tests.rs"
+        },
+        {
+          "change": "moved",
+          "kind": "type",
+          "line": 24,
+          "name": "Target",
+          "path": "ai_console/console/src/management_tests.rs"
+        },
+        {
+          "change": "moved",
+          "kind": "fn",
+          "line": 110,
+          "name": "json_answer",
+          "path": "ai_console/console/src/management_tests.rs"
+        },
+        {
+          "change": "moved",
+          "kind": "field",
+          "line": 20,
+          "name": "scratch",
+          "path": "ai_console/console/src/management_tests.rs"
+        },
+        {
+          "change": "signature",
+          "kind": "const",
+          "line": 29,
+          "name": "FEEDS",
+          "path": "ai_console/console/src/app.rs"
+        },
+        {
+          "change": "signature",
+          "kind": "fn",
+          "line": 62,
+          "name": "requestJson",
+          "path": "ai_console/console/src/web/app.js"
+        },
+        {
+          "change": "moved",
+          "kind": "fn",
+          "line": 31,
+          "name": "drop",
+          "path": "ai_console/console/src/management_tests.rs"
+        },
+        {
+          "change": "moved",
+          "kind": "fn",
+          "line": 79,
+          "name": "blocked",
+          "path": "ai_console/console/src/cliproxy.rs"
+        },
+        {
+          "change": "signature",
+          "kind": "fn",
+          "line": 285,
+          "name": "cliproxy_key",
+          "path": "ai_console/console/src/app.rs"
+        },
+        {
+          "change": "signature",
+          "kind": "fn",
+          "line": 158,
+          "name": "lock",
+          "path": "ai_console/console/src/app.rs"
+        },
+        {
+          "change": "moved",
+          "kind": "field",
+          "line": 19,
+          "name": "app",
+          "path": "ai_console/console/src/management_tests.rs"
+        },
+        {
+          "change": "signature",
+          "kind": "const",
+          "line": 744,
+          "name": "sent",
+          "path": "tools/page-check.mjs"
+        },
+        {
+          "change": "signature",
+          "kind": "fn",
+          "line": 276,
+          "name": "cliproxy_url",
+          "path": "ai_console/console/src/app.rs"
+        },
+        {
+          "change": "signature",
+          "kind": "fn",
+          "line": 61,
+          "name": "open",
+          "path": "tools/page-check.mjs"
+        },
+        {
+          "change": "body",
+          "kind": "fn",
+          "line": 68,
+          "name": "beforeParse",
+          "path": "tools/page-check.mjs"
+        },
+        {
+          "change": "body",
+          "kind": "fn",
+          "line": 170,
+          "name": "check_loaded",
+          "path": "ai_console/console/src/app.rs"
+        },
+        {
+          "change": "body",
+          "kind": "fn",
+          "line": 556,
+          "name": "feeds_reply",
+          "path": "ai_console/console/src/app.rs"
+        },
+        {
+          "change": "body",
+          "kind": "fn",
+          "line": 342,
+          "name": "ingress_write_authority_covers_every_write_route",
+          "path": "ai_console/console/src/server.rs"
+        },
+        {
+          "change": "body",
+          "kind": "fn",
+          "line": 234,
+          "name": "renderHeader",
+          "path": "ai_console/console/src/web/app.js"
+        },
+        {
+          "change": "body",
+          "kind": "fn",
+          "line": 593,
+          "name": "scrub",
+          "path": "ai_console/console/src/management.rs"
+        },
+        {
+          "change": "body",
+          "kind": "fn",
+          "line": 36,
+          "name": "serve_mock",
+          "path": "ai_console/console/src/management_tests.rs"
+        },
+        {
+          "change": "body",
+          "kind": "fn",
+          "line": 318,
+          "name": "request_tester_uses_the_selected_client_key_and_the_guarded_api_call",
+          "path": "ai_console/console/src/management_tests.rs"
+        },
+        {
+          "change": "body",
+          "kind": "fn",
+          "line": 183,
+          "name": "with_mono",
+          "path": "ai_console/console/src/app.rs"
+        },
+        {
+          "change": "signature",
+          "kind": "const",
+          "line": 15,
+          "name": "page",
+          "path": "tools/page-check.mjs"
+        },
+        {
+          "change": "body",
+          "kind": "fn",
+          "line": 1066,
+          "name": "apply",
+          "path": "ai_console/console/src/web/app.js"
+        },
+        {
+          "change": "body",
+          "kind": "fn",
+          "line": 122,
+          "name": "drain_usage",
+          "path": "ai_console/console/src/cliproxy.rs"
+        },
+        {
+          "change": "body",
+          "kind": "fn",
+          "line": 103,
+          "name": "pull_credentials",
+          "path": "ai_console/console/src/cliproxy.rs"
+        },
+        {
+          "change": "body",
+          "kind": "struct",
+          "line": 35,
+          "name": "Options",
+          "path": "ai_console/console/src/options.rs"
+        },
+        {
+          "change": "body",
+          "kind": "fn",
+          "line": 43,
+          "name": "bearer",
+          "path": "ai_console/console/src/cliproxy.rs"
+        },
+        {
+          "change": "body",
+          "kind": "fn",
+          "line": 31,
+          "name": "serve",
+          "path": "ai_console/console/src/main.rs"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 344,
+          "name": "ADVISORY_TONE",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 112,
+          "name": "CALLS",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 113,
+          "name": "CONNECT",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 25,
+          "name": "COUNTS",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "struct",
+          "line": 38,
+          "name": "CallSlot",
+          "path": "ai_console/console/src/upstream.rs"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 5,
+          "name": "EFFECTS",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 240,
+          "name": "EFFECT_TONE",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 17,
+          "name": "FEED",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 7,
+          "name": "MATCHES",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "struct",
+          "line": 256,
+          "name": "NewestPush",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 4,
+          "name": "OUTCOME_TONE",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 281,
+          "name": "PAGE_ABORT",
+          "path": "ai_console/console/src/reviews_tests.rs"
+        },
+        {
+          "change": "added",
+          "kind": "variant",
+          "line": 34,
+          "name": "Pull",
+          "path": "ai_console/console/src/upstream.rs"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 22,
+          "name": "READ_LIMIT",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 7,
+          "name": "REVIEWS",
+          "path": "ai_console/console/src/page.rs"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 741,
+          "name": "REVIEWS_ON",
+          "path": "tools/page-check.mjs"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 20,
+          "name": "RULE",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "struct",
+          "line": 264,
+          "name": "RepoRow",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 6,
+          "name": "SCOPES",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 3,
+          "name": "SEVERITY_TONE",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 24,
+          "name": "SHOWN",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "type",
+          "line": 13,
+          "name": "Seen",
+          "path": "ai_console/console/src/reviews_tests.rs"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 8,
+          "name": "TOOLS",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 115,
+          "name": "TOTAL",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 162,
+          "name": "a_403_is_forge_review_s_own_answer_and_stops_nothing",
+          "path": "ai_console/console/src/reviews_tests.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 226,
+          "name": "a_blocked_repo_counts_with_no_per_repo_push_calls",
+          "path": "ai_console/console/tests/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 135,
+          "name": "a_busy_forge_review_is_answered_at_once_and_the_calls_in_flight_finish",
+          "path": "ai_console/console/src/reviews_tests.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 284,
+          "name": "a_call_gives_up_before_the_page_does",
+          "path": "ai_console/console/src/reviews_tests.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 257,
+          "name": "a_failed_call_gives_its_place_back",
+          "path": "ai_console/console/src/reviews_tests.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 330,
+          "name": "a_failed_read_keeps_the_last_reading_with_the_error",
+          "path": "ai_console/console/tests/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 345,
+          "name": "a_refused_token_stops_every_call_until_restart_and_is_never_shown",
+          "path": "ai_console/console/src/reviews_tests.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 309,
+          "name": "a_refused_token_stops_the_pulls_until_restart_and_is_never_shown",
+          "path": "ai_console/console/tests/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 267,
+          "name": "a_repo_with_minors_outside_any_recent_window_still_counts",
+          "path": "ai_console/console/tests/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 156,
+          "name": "a_repos_row_without_its_newest_push_or_counts_fails_the_pull_by_name",
+          "path": "ai_console/console/tests/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 326,
+          "name": "a_route_forge_review_does_not_offer_yet_says_so_and_a_missing_item_keeps_its_reason",
+          "path": "ai_console/console/src/reviews_tests.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 64,
+          "name": "applyChange",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 342,
+          "name": "blocking_in",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 745,
+          "name": "buttonIn",
+          "path": "tools/page-check.mjs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 93,
+          "name": "countsText",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 177,
+          "name": "failed_answers_say_what_failed",
+          "path": "ai_console/console/src/reviews_tests.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 367,
+          "name": "feed_from",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 133,
+          "name": "findingRow",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 740,
+          "name": "forgeReview",
+          "path": "tools/page-check.mjs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 16,
+          "name": "forge_review",
+          "path": "ai_console/console/src/reviews_tests.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 104,
+          "name": "forge_review_is_off_by_default_and_its_token_is_kept_as_a_secret",
+          "path": "ai_console/console/tests/options.rs"
+        },
+        {
+          "change": "added",
+          "kind": "field",
+          "line": 26,
+          "name": "in_flight",
+          "path": "ai_console/console/src/upstream.rs"
+        },
+        {
+          "change": "added",
+          "kind": "field",
+          "line": 21,
+          "name": "key_option",
+          "path": "ai_console/console/src/upstream.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 202,
+          "name": "learningFields",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 242,
+          "name": "learningsPage",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 238,
+          "name": "matchText",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "field",
+          "line": 259,
+          "name": "minor",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 148,
+          "name": "newest_of",
+          "path": "ai_console/console/tests/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "field",
+          "line": 266,
+          "name": "newest_push",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "field",
+          "line": 22,
+          "name": "noun",
+          "path": "ai_console/console/src/upstream.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 292,
+          "name": "only_the_listed_routes_with_plain_ids_and_selectors_are_forwarded",
+          "path": "ai_console/console/src/reviews_tests.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 414,
+          "name": "openReviews",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 239,
+          "name": "originText",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 87,
+          "name": "outcomePills",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 164,
+          "name": "pushDetail",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 100,
+          "name": "pushesPage",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 66,
+          "name": "readReply",
+          "path": "ai_console/console/src/web/app.js"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 52,
+          "name": "reads_and_writes_reach_forge_review_with_the_console_token_and_their_own_method",
+          "path": "ai_console/console/src/reviews_tests.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 70,
+          "name": "reasonButton",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 49,
+          "name": "refreshReviewSummary",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 61,
+          "name": "reviewAction",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 12,
+          "name": "reviewCard",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 55,
+          "name": "reviewFailure",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 742,
+          "name": "reviewFeeds",
+          "path": "tools/page-check.mjs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 15,
+          "name": "reviewGate",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 411,
+          "name": "reviewPages",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 2,
+          "name": "reviewRequest",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 85,
+          "name": "reviewState",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 749,
+          "name": "reviewStub",
+          "path": "tools/page-check.mjs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 44,
+          "name": "reviewSummary",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 27,
+          "name": "reviewTiles",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 20,
+          "name": "review_rig",
+          "path": "ai_console/console/tests/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "field",
+          "line": 55,
+          "name": "review_token",
+          "path": "ai_console/console/src/app.rs"
+        },
+        {
+          "change": "added",
+          "kind": "field",
+          "line": 54,
+          "name": "review_url",
+          "path": "ai_console/console/src/app.rs"
+        },
+        {
+          "change": "added",
+          "kind": "field",
+          "line": 160,
+          "name": "reviews",
+          "path": "ai_console/console/src/app.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 297,
+          "name": "routes_forge_review_does_not_offer_yet_leave_their_part_unavailable",
+          "path": "ai_console/console/tests/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 288,
+          "name": "rulesPage",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 427,
+          "name": "sample",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 365,
+          "name": "scannersPage",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 237,
+          "name": "scopeText",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 345,
+          "name": "securityPage",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 42,
+          "name": "serve_mock_with",
+          "path": "ai_console/console/src/test_upstream.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 368,
+          "name": "serve_refusing",
+          "path": "ai_console/console/src/reviews_tests.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 106,
+          "name": "showList",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 100,
+          "name": "the_blocking_tile_counts_the_gate_s_blocking_findings_not_context_ones",
+          "path": "ai_console/console/tests/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 42,
+          "name": "the_feed_from_the_live_answers_counts_candidates_and_never_holds_the_token",
+          "path": "ai_console/console/tests/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 227,
+          "name": "the_pull_has_its_own_place_when_the_page_holds_every_other",
+          "path": "ai_console/console/src/reviews_tests.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 113,
+          "name": "the_token_never_leaves_in_a_reply_a_log_line_or_the_status",
+          "path": "ai_console/console/src/reviews_tests.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 87,
+          "name": "try_call",
+          "path": "ai_console/console/src/upstream.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 387,
+          "name": "unset_url_or_token_is_said_without_a_call",
+          "path": "ai_console/console/src/reviews_tests.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 356,
+          "name": "unset_url_or_token_reads_nothing_and_says_so",
+          "path": "ai_console/console/tests/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "field",
+          "line": 20,
+          "name": "url_option",
+          "path": "ai_console/console/src/upstream.rs"
+        },
+        {
+          "change": "body",
+          "kind": "fn",
+          "line": 1001,
+          "name": "render",
+          "path": "ai_console/console/src/web/app.js"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 117,
+          "name": "AGENT",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "enum",
+          "line": 32,
+          "name": "Caller",
+          "path": "ai_console/console/src/upstream.rs"
+        },
+        {
+          "change": "added",
+          "kind": "struct",
+          "line": 128,
+          "name": "Failure",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 18,
+          "name": "SMALL",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "field",
+          "line": 32,
+          "name": "pattern",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 743,
+          "name": "settle",
+          "path": "tools/page-check.mjs"
+        },
+        {
+          "change": "body",
+          "kind": "struct",
+          "line": 140,
+          "name": "App",
+          "path": "ai_console/console/src/app.rs"
+        },
+        {
+          "change": "added",
+          "kind": "variant",
+          "line": 33,
+          "name": "Page",
+          "path": "ai_console/console/src/upstream.rs"
+        },
+        {
+          "change": "added",
+          "kind": "struct",
+          "line": 30,
+          "name": "Route",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 11,
+          "name": "TOKEN",
+          "path": "ai_console/console/src/reviews_tests.rs"
+        },
+        {
+          "change": "added",
+          "kind": "struct",
+          "line": 16,
+          "name": "Upstream",
+          "path": "ai_console/console/src/upstream.rs"
+        },
+        {
+          "change": "added",
+          "kind": "field",
+          "line": 33,
+          "name": "body_limit",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "body",
+          "kind": "struct",
+          "line": 46,
+          "name": "Config",
+          "path": "ai_console/console/src/app.rs"
+        },
+        {
+          "change": "body",
+          "kind": "fn",
+          "line": 161,
+          "name": "refresh",
+          "path": "ai_console/console/src/cliproxy.rs"
+        },
+        {
+          "change": "body",
+          "kind": "fn",
+          "line": 108,
+          "name": "run",
+          "path": "ai_console/console/src/pull.rs"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 11,
+          "name": "cell",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 357,
+          "name": "clip",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "body",
+          "kind": "fn",
+          "line": 207,
+          "name": "send",
+          "path": "ai_console/console/src/management.rs"
+        },
+        {
+          "change": "body",
+          "kind": "fn",
+          "line": 110,
+          "name": "upstream",
+          "path": "ai_console/console/tests/common/mod.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 78,
+          "name": "secret",
+          "path": "ai_console/console/src/options.rs"
+        },
+        {
+          "change": "added",
+          "kind": "field",
+          "line": 23,
+          "name": "stopped",
+          "path": "ai_console/console/src/upstream.rs"
+        },
+        {
+          "change": "added",
+          "kind": "field",
+          "line": 24,
+          "name": "wire",
+          "path": "ai_console/console/src/upstream.rs"
+        },
+        {
+          "change": "body",
+          "kind": "fn",
+          "line": 260,
+          "name": "answer",
+          "path": "ai_console/console/src/server.rs"
+        },
+        {
+          "change": "body",
+          "kind": "fn",
+          "line": 89,
+          "name": "failed",
+          "path": "ai_console/console/src/cliproxy.rs"
+        },
+        {
+          "change": "body",
+          "kind": "fn",
+          "line": 73,
+          "name": "parse",
+          "path": "ai_console/console/src/options.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 77,
+          "name": "stop",
+          "path": "ai_console/console/src/upstream.rs"
+        },
+        {
+          "change": "body",
+          "kind": "fn",
+          "line": 54,
+          "name": "get",
+          "path": "ai_console/console/src/cliproxy.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 193,
+          "name": "handle",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "body",
+          "kind": "fn",
+          "line": 63,
+          "name": "new",
+          "path": "ai_console/console/src/app.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 12,
+          "name": "answers",
+          "path": "ai_console/console/tests/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "field",
+          "line": 258,
+          "name": "outcome",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 131,
+          "name": "refusal",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 82,
+          "name": "matches",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "field",
+          "line": 31,
+          "name": "method",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 309,
+          "name": "pull",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 9,
+          "name": "short",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 39,
+          "name": "call",
+          "path": "ai_console/console/src/reviews_tests.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 31,
+          "name": "stored",
+          "path": "ai_console/console/tests/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 75,
+          "name": "route",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "field",
+          "line": 17,
+          "name": "url",
+          "path": "ai_console/console/src/upstream.rs"
+        },
+        {
+          "change": "added",
+          "kind": "const",
+          "line": 10,
+          "name": "clock",
+          "path": "ai_console/console/src/web/reviews.js"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 240,
+          "name": "list",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 27,
+          "name": "feeds",
+          "path": "ai_console/console/tests/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 270,
+          "name": "read",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "field",
+          "line": 159,
+          "name": "proxy",
+          "path": "ai_console/console/src/app.rs"
+        },
+        {
+          "change": "added",
+          "kind": "macro",
+          "line": 36,
+          "name": "routes",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "field",
+          "line": 18,
+          "name": "key",
+          "path": "ai_console/console/src/upstream.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 106,
+          "name": "error",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 112,
+          "name": "status",
+          "path": "ai_console/console/src/upstream.rs"
+        },
+        {
+          "change": "added",
+          "kind": "fn",
+          "line": 47,
+          "name": "text",
+          "path": "ai_console/console/src/reviews_tests.rs"
+        },
+        {
+          "change": "added",
+          "kind": "field",
+          "line": 265,
+          "name": "name",
+          "path": "ai_console/console/src/reviews.rs"
+        },
+        {
+          "change": "added",
+          "kind": "field",
+          "line": 257,
+          "name": "id",
+          "path": "ai_console/console/src/reviews.rs"
+        }
+      ],
+      "tokens": 5984
+    },
+    "push": 52,
+    "state": "ready"
+  },
+  "/api/pushes/52/blast/prompt": "# Blast radius of 69201dbd83..aa158b4283\n\nChanged: `SEQUENCE` (moved, ai_console/console/src/management_tests.rs:38), `deref` (moved, ai_console/console/src/management_tests.rs:25), `proxy_stop` (removed, ai_console/console/src/app.rs:294), `proxy_stopped` (removed, ai_console/console/src/app.rs:152), `proxy_wire` (removed, ai_console/console/src/app.rs:153), `MockAnswer` (moved, ai_console/console/src/management_tests.rs:16), `MockApp` (moved, ai_console/console/src/management_tests.rs:18), `Target` (moved, ai_console/console/src/management_tests.rs:24), `json_answer` (moved, ai_console/console/src/management_tests.rs:110), `scratch` (moved, ai_console/console/src/management_tests.rs:20), `FEEDS` (signature, ai_console/console/src/app.rs:29), `requestJson` (signature, ai_console/console/src/web/app.js:62), `drop` (moved, ai_console/console/src/management_tests.rs:31), `blocked` (moved, ai_console/console/src/cliproxy.rs:79), `cliproxy_key` (signature, ai_console/console/src/app.rs:285), and 170 more\n\nNot read: 36 files (36 not text)\n\n### README.md:7-13: names `cliproxy_url` under \"Views\"\n```\n- Projects opens the console with weekly Claude and Codex usage, daily burn and the work needed before reset. Cards show project priority, steps, models, burn to finish and open question counts; a blocked step shows its note, and a finished project its completion summary. Use Home Assistant ingress to change priority, pause, resume, halt or send a note.\n- Questions shows the morning summary, questions by project, the oracle's decisions and reasons, and the latest blind profile score. Follow a project's question count or open `?project=<id>#questions` to filter. Use ingress to answer or correct a question.\n- Usage: tiles for requests (success rate, failed count), tokens (input, output, cache read, cache write), cost and median latency, each against the previous window with a sparkline; tokens by model over 7 days (day or hour); cost by model; request records with model, label and status filters, collapsed to the newest 10 until you expand the list; a year heatmap of daily tokens; the cycle budget (spent, reserved) in the header.\n- Plans: one card per plan with a bar per window, percent used, time to reset and, for weekly windows, the pace (percent used over percent of the window elapsed, a warning above 1.0). Stale readings carry their age. A strip shows Claude Code and Codex pass rate and regressed state from the Agent Harness Performance Tracker.\n- Routes: callers (voice, background, delegate) to routes (each local host, each cloud provider, Claude, Codex) as flows with width by call count and a red failure count, over 5 minutes, 1 hour or 24 hours, and the newest calls, collapsed to 10 until you expand the list.\n- Providers: one row per local host and cloud provider with requests, success rate, median latency, the last 30 calls, today's usage against the daily limits and the host state (ready, down, ceded), and the models in backoff with time left.\n- Quota and Proxy usage: the CLIProxyAPI model proxy read through its management API (options `cliproxy_url` and `cliproxy_management_key`): per provider the pooled binding limit, pace, next reset and where new traffic goes; per credential each window with a pace tick, the reading's age, pinned sessions, cache use, cooldowns and a Refresh button; and the usage history by credential, model and client harness. Off until the URL is set.\n```\n### README.md:23-23: names `answer` under \"Feeds\"\n```\nThe oracle CLI pushes `projects` and polls `GET /api/oracle/inbox?after=<id>` from a listed source. The pages use `POST /api/oracle/answer` and `POST /api/oracle/control` through ingress. See [feed and inbox formats](docs/feeds.md).\n```\n### README.md:39-39: names `page` under \"Development\"\n```\n`tools/page-check.mjs` loads the page in jsdom with the fixtures behind a stubbed fetch and checks every view and every no-data state. `tools/local-demo.mjs` serves a mock router, Home Assistant and model proxy and seeds synthetic history for a local run; set `AI_CONSOLE_EXTRA_PUSH_SOURCES=127.0.0.1` and `AI_CONSOLE_HA_URL` for it.\n```\n### ai_console/CHANGELOG.md:32-35: names `refresh` under \"0.3.0\"; names `cliproxy_url` under \"0.3.0\"\n```\n- Two pages for the CLIProxyAPI model proxy, read from its v8 management API by the add-on's own server. Quota shows each provider's pooled binding limit, pace, next reset and where new traffic goes, and each credential's windows with a pace tick, reading age, pinned sessions, sockets, cache use, cooldowns and a Refresh button. Proxy usage shows the drained usage history over the last hour and day by credential, model and client harness. Emails are masked until shown; an unknown reading is drawn as unknown.\n- New options `cliproxy_url` and `cliproxy_management_key`. Empty leaves the pages off. The key never reaches the page, a log or `/data`; a refused key stops the proxy reads until restart, so the proxy's ban is never reached.\n- The usage queue is drained every 15 seconds into a 24-hour store in `/data/feeds/proxy_usage.json`; a client key is kept only as a short hash.\n- `POST /api/proxy/refresh` reads one credential's usage now, JSON only, once per credential per 10 seconds.\n```\n### ai_console/console/src/app.rs:66-72: uses `cliproxy_key` in its defining file\n```rust\n            push_sources,\n            router_url,\n            cliproxy_url: String::new(),\n            cliproxy_key: Secret::default(),\n            review_url: String::new(),\n            review_token: Secret::default(),\n            max_events: 20_000,\n```\n### ai_console/console/src/app.rs:163-169: uses `lock` in its defining file\n```rust\n}\n\npub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {\n    m.lock().unwrap_or_else(|e| e.into_inner())\n}\n\n/// A stored feed read back at start. The ones the add-on builds itself need only their list.\n```\n### ai_console/console/src/app.rs:185-198: uses `FEEDS` in its defining file; uses `with_mono` in its defining file\n```rust\nimpl App {\n    pub fn new(cfg: Config, clock: Clock) -> App {\n        let start = Instant::now();\n        App::with_mono(cfg, clock, Arc::new(move || start.elapsed().as_secs()))\n    }\n\n    pub fn with_mono(cfg: Config, clock: Clock, mono: Mono) -> App {\n        let mut store = Store::default();\n        let mut discarded = Vec::new();\n        let mut loaded_events: BTreeMap<String, BTreeMap<String, Arc<Value>>> = BTreeMap::new();\n        for name in FEEDS {\n            let path = cfg.data_dir.join(\"feeds\").join(format!(\"{name}.json\"));\n            let text = match std::fs::read_to_string(&path) {\n                Ok(t) => t,\n```\n### ai_console/console/src/app.rs:210-216: uses `check_loaded` in its defining file\n```rust\n                        format!(\"not JSON: {e}\")\n                    }\n                })\n                .and_then(|doc| check_loaded(name, &doc).map(|_| doc));\n            match loaded {\n                Ok(doc) if is_event_feed(name) => {\n                    for e in doc[\"events\"].as_array().into_iter().flatten() {\n```\n### ai_console/console/src/app.rs:274-280: uses `lock` in its defining file\n```rust\n        for (name, map) in loaded_events {\n            store.events.insert(name, app.trimmed(map));\n        }\n        *lock(&app.store) = store;\n        app\n    }\n\n```\n### ai_console/console/src/app.rs:573-579: uses `FEEDS` in its defining file\n```rust\n        let oracle = lock(&self.oracle);\n        let snaps: Vec<(&str, Snap)> = {\n            let st = lock(&self.store);\n            FEEDS\n                .iter()\n                .map(|&name| {\n                    let mut totals = None;\n```\n### ai_console/console/src/app.rs:768-774: uses `feeds_reply` in its defining file\n```rust\n                body: page().into_bytes(),\n            },\n            \"/healthz\" => Reply::text(200, \"ok\"),\n            \"/api/feeds\" => self.feeds_reply(),\n            \"/api/oracle/inbox\" => self.inbox_reply(url),\n            p => self.push(&p[\"/api/feed/\".len()..], remote, body),\n        }\n```\n### ai_console/console/src/app.rs:781-787: uses `drop` in crate `ai_console`\n```rust\n    let mut f = std::fs::File::create(&tmp)?;\n    f.write_all(bytes)?;\n    f.sync_all()?;\n    drop(f);\n    std::fs::rename(&tmp, dir.join(name))?;\n    // A directory cannot be opened for sync on Windows; the add-on runs on Linux.\n    #[cfg(unix)]\n```\n### ai_console/console/src/cliproxy.rs:9-15: imports `App` from `crate::app`\n```rust\nuse serde_json::{Map, Value, json};\nuse sha2::{Digest, Sha256};\n\nuse crate::app::{App, Reply};\nuse crate::clock::{format_rfc3339, parse_rfc3339};\n\n/// The credentials, with pace and affinity.\n```\n### ai_console/console/src/cliproxy.rs:58-64: uses `bearer` in its defining file\n```rust\n    }\n    let sent = agent\n        .get(format!(\"{}{MGMT}{path}\", app.proxy().url()))\n        .header(\"Authorization\", bearer(app))\n        .call();\n    match sent {\n        Ok(mut r) => r\n```\n### ai_console/console/src/main.rs:4-11: imports `Config` from `ai_console::app`; names `clock`\n```rust\nuse std::path::PathBuf;\nuse std::sync::Arc;\n\nuse ai_console::app::{App, Config};\nuse ai_console::clock::now_unix;\nuse ai_console::options;\nuse ai_console::server::{ServerConfig, spawn};\n\n```\n### ai_console/console/src/main.rs:40-46: reaches `parse` through `options`\n```rust\n            return 1;\n        }\n    };\n    let opts = match options::parse(\n        text.as_deref(),\n        &std::env::var(\"AI_CONSOLE_EXTRA_PUSH_SOURCES\").unwrap_or_default(),\n    ) {\n```\n### ai_console/console/src/main.rs:77-88: reaches `run` through `pull`; uses `cliproxy_key` in crate `ai_console`\n```rust\n    };\n    let mut cfg = Config::new(data, opts.push_sources, opts.router_url);\n    cfg.cliproxy_url = opts.cliproxy_url;\n    cfg.cliproxy_key = opts.cliproxy_management_key;\n    cfg.review_url = opts.review_url;\n    cfg.review_token = opts.review_token;\n    let app = Arc::new(App::new(cfg, Arc::new(now_unix)));\n    let puller = app.clone();\n    std::thread::spawn(move || ai_console::pull::run(puller));\n    eprintln!(\"ai-console listening on {port}\");\n    let _ = spawn(app, listener, ServerConfig::default()).join();\n    1\n```\n### ai_console/console/src/management.rs:428-434: reaches `pull_credentials` through `cliproxy`\n```rust\n        &Value::Null,\n        None,\n    )?;\n    cliproxy::pull_credentials(app, &crate::pull::agent());\n    Ok(json!({\"ok\": true}))\n}\n\n```\n### ai_console/console/src/management.rs:618-624: uses `scrub` in its defining file\n```rust\n            .lines()\n            .rev()\n            .take(tail)\n            .map(|s| scrub(app, s))\n            .collect();\n        return Ok(json!({\"lines\": lines.into_iter().rev().collect::<Vec<_>>()}));\n    }\n```\n### ai_console/console/src/management_tests.rs:7-13: uses `MockApp` in its defining file; uses `MockAnswer` in its defining file\n```rust\nconst MANAGEMENT: &str = \"example-management-value\";\nconst ETAG: &str = \"\\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\"\";\n\nfn serve_mock(handler: impl Fn(&str, &str, &str, &str) -> MockAnswer + Send + 'static) -> MockApp {\n    serve_mock_with(\n        |config, base| {\n            config.cliproxy_url = base;\n```\n### ai_console/console/src/management_tests.rs:24-30: imports `handle` from `super`\n```rust\n        target.split('?').next().unwrap(),\n    )\n    .unwrap();\n    handle(\n        app,\n        route,\n        &target,\n```\n### ai_console/console/src/management_tests.rs:46-53: uses `json_answer` in its defining file; uses `serve_mock` in its defining file; imports `method` from `super`\n```rust\n\n#[test]\nfn accounts_mask_subscription_identity_and_respect_login_option() {\n    let app = serve_mock(|method, path, _, body| match (method, path) {\n        (\"GET\", \"/v8/management/credentials\") => json_answer(json!({\"files\":[{\n            \"auth_index\":\"fixture-index\", \"id\":\"fixture-file.json\", \"name\":\"fixture-file.json\",\n            \"provider\":\"codex\", \"account_type\":\"oauth\", \"email\":\"person@example.invalid\",\n            \"source\":\"file\", \"status\":\"active\", \"id_token\":{\"plan_type\":\"pro\",\"unused\":\"opaque-value\"},\n```\n### ai_console/console/src/management_tests.rs:63-78: uses `json_answer` in its defining file\n```rust\n                Some(\"codex\" | \"claude\")\n            ));\n            assert_eq!(request[\"is_webui\"], false);\n            json_answer(\n                json!({\"url\":\"https://example.invalid/authorize\", \"state\":\"test-state\", \"ignored\":\"opaque-value\"}),\n            )\n        }\n        (\"POST\", \"/v8/management/oauth/callback\") => {\n            assert!(body.contains(\"redirect_url\"));\n            json_answer(json!({\"status\":\"ok\"}))\n        }\n        (\"GET\", \"/v8/management/oauth/status?state=test-state\") => {\n            json_answer(json!({\"status\":\"wait\"}))\n        }\n        (\"DELETE\", \"/v8/management/oauth/session?state=test-state\") => {\n            json_answer(json!({\"status\":\"ok\"}))\n```\n### ai_console/console/src/management_tests.rs:287-293: imports `upstream` from `super`\n```rust\n    assert_eq!(model[\"model\"], \"fixture-model\");\n    assert_eq!(model[\"harness\"], \"codex\");\n    assert_eq!(model[\"preview\"], \"Answer [masked]\");\n    let upstream = result(call(\n        &app,\n        \"test/upstream\",\n        Some(json!({\n```\n### ai_console/console/src/options.rs:87-93: uses `Options` in its defining file\n```rust\n}\n\n/// `text` is options.json when it exists; `extra` is the local-run list from the environment.\npub fn parse(text: Option<&str>, extra: &str) -> Result<Options, String> {\n    let opts: Value = match text {\n        None => Value::Object(Default::default()),\n        Some(t) => serde_json::from_str(t).map_err(|e| format!(\"options.json is not JSON: {e}\"))?,\n```\n### ai_console/console/src/pull.rs:7-13: imports `drain_usage` from `crate::cliproxy`; imports `pull_credentials` from `crate::cliproxy`\n```rust\nuse serde_json::{Value, json};\n\nuse crate::app::App;\nuse crate::cliproxy::{DRAIN_EVERY, drain_usage, pull_credentials};\nuse crate::harness::harness_from;\nuse crate::reviews;\n\n```\n### ai_console/console/src/server.rs:22-28: imports `app` from `super`\n```rust\nuse tokio::net::TcpStream;\nuse tokio::sync::Semaphore;\n\nuse crate::app::{App, MAX_BODY, Reply};\nuse crate::management;\nuse crate::oracle::{self, Action as OracleAction};\nuse crate::reviews;\n```\n### ai_console/console/src/server.rs:68-74: imports `new` from `super`\n```rust\n        buf: &mut ReadBuf<'_>,\n    ) -> Poll<io::Result<()>> {\n        let start = buf.filled().len();\n        let polled = Pin::new(&mut self.inner).poll_read(cx, buf);\n        if !matches!(polled, Poll::Ready(Ok(()))) || !self.in_head {\n            return polled;\n        }\n```\n### ai_console/console/src/server.rs:107-113: imports `app` from `super`\n```rust\n}\n\n/// Run the server on its own thread; the handle ends only if the runtime or the listener fails.\npub fn spawn(app: Arc<App>, listener: TcpListener, cfg: ServerConfig) -> JoinHandle<()> {\n    std::thread::spawn(move || {\n        let rt = match tokio::runtime::Builder::new_multi_thread()\n            .worker_threads(2)\n```\n### ai_console/console/src/server.rs:118-124: imports `app` from `super`\n```rust\n            Ok(rt) => rt,\n            Err(e) => return eprintln!(\"ai-console: cannot start the runtime: {e}\"),\n        };\n        rt.block_on(accept_loop(app, listener, cfg));\n    })\n}\n\n```\n### ai_console/console/src/server.rs:148-154: imports `drop` from `super`\n```rust\n            // Head, body and the answer each have a deadline of their own; this one ends what is left.\n            let whole = cfg.head_timeout + cfg.body_timeout + Duration::from_secs(15);\n            let _ = tokio::time::timeout(whole, serve(app, stream, peer.ip(), cfg)).await;\n            drop(slot);\n        });\n    }\n}\n```\n### ai_console/console/src/server.rs:212-218: imports `get` from `super`\n```rust\n    if headers.contains_key(TRANSFER_ENCODING) {\n        return None;\n    }\n    headers.get(CONTENT_LENGTH)?.to_str().ok()?.parse().ok()\n}\n\nconst INGRESS_GATEWAY: Ipv4Addr = Ipv4Addr::new(172, 30, 32, 2);\n```\n### ai_console/console/src/server.rs:275-286: imports `body_limit` from `super`; imports `refusal` from `super`\n```rust\n    let oracle = OracleAction::route(&method, req.uri().path());\n    let review = reviews::route(&method, req.uri().path());\n    let route_limit = route\n        .map(|r| r.body_limit)\n        .or(oracle.map(|_| oracle::BODY_LIMIT))\n        .or(review.map(|r| r.body_limit));\n    if let Some(limit) = route_limit {\n        if limit > 0\n            && let Err(refusal) = ingress_write_head(limit, writable, req.headers())\n        {\n            return response(refusal);\n        }\n```\n### ai_console/console/src/server.rs:399-405: imports `wire` from `super`\n```rust\n                \"{}\",\n                path\n            );\n            let mut wire = TcpStream::connect(address).unwrap();\n            wire.set_read_timeout(Some(Duration::from_secs(3))).unwrap();\n            write!(wire, \"{method} {path} HTTP/1.1\\r\\nHost: example.invalid\\r\\nX-Ingress-Path: /api/hassio_ingress/example\\r\\nX-Forwarded-For: 192.0.2.20\\r\\nContent-Type: application/json\\r\\nContent-Length: 2\\r\\n\\r\\n{{}}\").unwrap();\n            let mut answer = String::new();\n```\n### ai_console/console/src/server/oracle_tests.rs:70-76: imports `serve` from `super`\n```rust\n        self.runtime.spawn(async move {\n            let listener = tokio::net::TcpListener::from_std(listener).unwrap();\n            let (stream, _) = listener.accept().await.unwrap();\n            serve(app, stream, remote.into(), ServerConfig::default()).await;\n        });\n        let mut stream = TcpStream::connect(address).unwrap();\n        stream\n```\n### ai_console/console/src/server/oracle_tests.rs:713-719: imports `outcome` from `super`\n```rust\n            .map(|item| item[\"op\"].clone())\n            .collect()\n    };\n    let result = |item: &Value, outcome: &str, reason: Value| json!({\"id\":item[\"id\"],\"op\":item[\"op\"],\"outcome\":outcome,\"reason\":reason});\n    feed[\"inbox_results\"] = json!([\n        result(&items[0], \"applied\", Value::Null),\n        result(&items[1], \"rejected\", json!(\"unknown project\")),\n```\n### ai_console/console/src/web/app.js:222-228: uses `render` in its defining file\n```javascript\n}\nfunction winSelect() {\n  return h('div', { class: 'chips', role: 'group', 'aria-label': 'Window' },\n    Object.keys(WINDOWS).map((k) => h('button', { type: 'button', 'data-win': k, 'aria-pressed': S.win === k, onclick: () => { S.win = k; render(); } },\n      k === '5m' ? '5 min' : k === '1h' ? '1 h' : '24 h')));\n}\nfunction legendItem(color, text) { return h('span', null, h('i', { class: 'dot', style: 'background:' + color }), text); }\n```\n### ai_console/console/src/web/app.js:1019-1025: uses `renderHeader` in its defining file\n```javascript\n  document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected',\n    String(b.dataset.tab === S.tab || (reviewing && b.dataset.section === 'reviews'))));\n  $('reviews-nav').hidden = !reviewing;\n  guard('The header', renderHeader);\n  if (S.loaded && MANAGE_TABS.includes(S.tab)) {\n    if (view.dataset.current !== S.tab) openManagement(view, S.tab);\n    return;\n```\n### ai_console/console/src/web/app.js:1102-1108: uses `apply` in its defining file\n```javascript\n  try {\n    const r = await fetch('api/feeds', { cache: 'no-store', signal: abort.signal });\n    if (!r.ok) throw new Error('HTTP ' + r.status);\n    apply(await r.text());\n  } catch (e) {\n    S.offline = String((e && e.message) || e);\n    S.loaded = true;\n```\n### ai_console/console/src/web/management.js:2-8: uses `requestJson` beside its definition\n```javascript\nlet ingressAccess;\nlet ingressAccessRequest;\n\nconst proxyRequest = (path, body) => requestJson('api/proxy/' + path, body);\n\nfunction readIngressAccess() {\n  ingressAccessRequest ??= proxyRequest('access').then((data) => { ingressAccess = data; })\n```\n### ai_console/console/src/web/oracle.js:68-74: names `blocked`\n```javascript\n// running work is blue so it stays apart from done (teal).\nconst stepStyle = {\n  done: ['Done', 'ok', 'ok'], running: ['Running', 'blue', 'blue'], waiting: ['Waiting on Lewis', 'warn', 'warn'], pending: ['Pending', 'unk', 'unk'],\n  blocked: ['Blocked', 'bad', 'bad'],\n};\nconst projectStyle = { active: ['Active', 'ok'], blocked: ['Blocked', 'bad'], waiting: ['Waiting on Lewis', 'warn'] };\n// A status or state from a newer CLI that this page does not know is shown as waiting on Lewis,\n```\n### ai_console/console/src/web/oracle.js:225-231: uses `requestJson` beside its definition\n```javascript\n  if (!entry || entry.expired || posting.has(entry.op)) return;\n  posting.add(entry.op);\n  try {\n    const item = await requestJson('api/oracle/' + entry.endpoint, entry.body);\n    if (item.op !== entry.op || !Number.isSafeInteger(item.id) || item.id < 1) throw new Error('The console did not return the recorded item.');\n    acknowledge(key, entry);\n    // The reply is the item as the console recorded it, pending; the console's next reading of\n```\n### docs/feeds.md:83-85: names `failed` under \"meter\"\n```\n- `tiles.now` is the last `window_h` hours, `prev` the window before it; `spark` is 24 hourly points over `now`. `failed` counts rows whose status is not settled, refused, batch-call or reserved; `refused` counts refused rows. Latency is `t_end - t` over rows with both.\n- `hourly` covers the last 7 days, one row per hour and model with any request. `by_model` covers the current cycle. `records` are the newest 200 rows. `daily` covers the last 366 days, days with no request omitted.\n- `tokens` is input plus output plus cache read plus both cache writes.\n```\n### tools/management-mutations.py:29-35: a comment names `request_tester_uses_the_selected_client_key_and_the_guarded_api_call`\n```python\n     \"log_tails_filter_level_and_mask_tokens_before_returning\"),\n    (\"tester-uses-management-key\", \"management.rs\", 'Some(key),\\n    )?;\\n    let latency',\n     'Some(app.cliproxy_key().expose()),\\n    )?;\\n    let latency',\n     \"request_tester_uses_the_selected_client_key_and_the_guarded_api_call\"),\n]\n\n\n```\n### tools/page-check.mjs:197-203: uses `open` in its defining file\n```javascript\n\n// Scenario 1: every feed present.\n{\n  const p = await open(allFeeds());\n  check('header shows an age for each of the 8 feeds', p.q('[data-age]').length === 8 && p.q('[data-age]').every((e) => /^\\d/.test(e.textContent)), p.q('[data-age]').map((e) => e.textContent).join(','));\n  check('budget strip shows spent and budget', /spent \\$20\\.43/.test(p.text()) && /budget \\$170/.test(p.text()), p.text().slice(0, 300));\n  check('budget strip splits spend and reserve', fillNames(p, '#budget .seg b') === 'f-ok,f-violet');\n```\n### tools/page-check.mjs:1031-1037: uses `settle` in its defining file\n```javascript\n  const card = (id) => `[data-project-card=\"${id}\"]`;\n  const question = (id) => `[data-question=\"${id}\"]`;\n  const click = (selector) => p.doc.querySelector(selector).click();\n  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));\n  const unique = (values) => [...new Set(values)].sort().join();\n  const covers = (attr, values) => unique(p.q('[data-' + attr + ']').map((e) => e.getAttribute('data-' + attr))) === unique(values);\n  function write(selector, text) {\n```\n### tools/page-check.mjs:1046-1054: uses `sent` in its defining file\n```javascript\n    return post.path === prefix + 'api/oracle/' + kind && post.type === 'application/json' &&\n      /^[a-f0-9]{32}$/.test(op) && JSON.stringify(payload) === JSON.stringify(body);\n  }\n  const control = (project, action, extra) => sent('control', { project, action, ...extra });\n  const shown = fixture.projects.find((project) => project.id === 'decision-oracle').orchestrator.session;\n  const answer = (qid, labels, own = null) => sent('answer', { qid, labels, own });\n\n  check('projects: default landing and ascending priority', p.q('[data-tab=projects][aria-selected=true]').length === 1 &&\n    projects().join() === 'decision-oracle,house-notes,hold,lab-switch');\n```\n",
+  "/api/pushes/8/blast": {
+    "push": 8,
+    "state": "pending"
+  },
+  "/api/pushes/8/blast/prompt": "# Blast radius of push 8\n\nThe pack is pending: not built yet.\n",
+  "/api/pushes/7/blast": {
+    "push": 7,
+    "state": "pending",
+    "at": "2026-11-27T23:40:02Z",
+    "error": "no mirror at /var/lib/forge-review/mirrors/ha-ai-console.git",
+    "attempts": 1
+  },
+  "/api/pushes/6/blast": {
+    "push": 6,
+    "state": "failed",
+    "at": "2026-11-27T23:41:10Z",
+    "error": "took longer than 120 s",
+    "attempts": 3
+  },
+  "/api/pushes/6/blast/prompt": "# Blast radius of push 6\n\nThe pack failed to build: took longer than 120 s\n",
+  "/api/pushes/9999999/blast": {
+    "error": "push not found"
+  }
+}

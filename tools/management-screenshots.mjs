@@ -1,0 +1,225 @@
+// Runs the console and fixtures locally, then captures each tab's Overview, Usage, the Proxy pages and the
+// Reviews pages in Chromium, dark. `SCREENS=reviews` (or another name prefix) captures only the views whose
+// names start with it; `SHOTS_DIR` writes them somewhere other than docs/screenshots.
+import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { once } from 'node:events';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import net from 'node:net';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const scratch = await mkdtemp(join(tmpdir(), 'ai-console-screens-'));
+const children = [];
+const launch = (command, args, options) => {
+  const child = spawn(command, args, { cwd: root, ...options });
+  children.push(child);
+  return child;
+};
+
+function waitFor(stream, pattern) {
+  return new Promise((resolve, reject) => {
+    let data = '';
+    const timer = setTimeout(() => reject(new Error('process did not become ready')), 8000);
+    stream.on('data', (part) => {
+      data += part.toString();
+      const match = pattern.exec(data);
+      if (match) { clearTimeout(timer); resolve(match); }
+    });
+    stream.once('end', () => { clearTimeout(timer); reject(new Error('process exited before readiness')); });
+  });
+}
+
+function protocol(chrome) {
+  const response = new Map();
+  let next = 0, incoming = '';
+  chrome.stdio[4].setEncoding('utf8').on('data', (chunk) => {
+    incoming += chunk;
+    let end;
+    while ((end = incoming.indexOf('\0')) !== -1) {
+      const msg = JSON.parse(incoming.slice(0, end));
+      incoming = incoming.slice(end + 1);
+      response.get(msg.id)?.(msg);
+      response.delete(msg.id);
+    }
+  });
+  return (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+    const id = ++next;
+    const timer = setTimeout(() => { response.delete(id); reject(new Error(method + ' timed out')); }, 8000);
+    response.set(id, (msg) => {
+      clearTimeout(timer);
+      if (msg.error) reject(new Error(method + ' ' + msg.error.message));
+      else resolve(msg.result);
+    });
+    chrome.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0');
+  });
+}
+
+try {
+  const mock = launch(process.execPath, ['tools/local-demo.mjs', 'mock', '0'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const [, upstream] = await waitFor(mock.stdout, /mock upstream listening on (\d+)/);
+  const probe = net.createServer().listen(0, '127.0.0.1');
+  await once(probe, 'listening');
+  const port = probe.address().port;
+  await new Promise((resolve) => probe.close(resolve));
+  const base = 'http://127.0.0.1:' + port;
+  await writeFile(join(scratch, 'options.json'), JSON.stringify({
+    cliproxy_url: 'http://127.0.0.1:' + upstream, router_url: 'http://127.0.0.1:' + upstream,
+    push_sources: ['127.0.0.1'],
+    cliproxy_management_key: randomBytes(24).toString('hex'),
+    review_url: 'http://127.0.0.1:' + upstream, review_token: randomBytes(24).toString('hex'),
+  }), { mode: 0o600 });
+  const consoleApp = launch(process.argv[2] || 'ai_console/console/target/debug/ai-console',
+    ['serve', '--port', String(port), '--data', scratch, '--options', join(scratch, 'options.json')], {
+      stdio: ['ignore', 'ignore', 'pipe'],
+      env: { ...process.env, SUPERVISOR_TOKEN: randomBytes(24).toString('hex'), AI_CONSOLE_HA_URL: 'http://127.0.0.1:' + upstream + '/ha' },
+    });
+  await waitFor(consoleApp.stderr, /ai-console listening on/);
+  const access = await (await fetch(base + '/api/proxy/access')).json();
+  if (access.writable) throw new Error('the fixture listener granted LAN write access');
+  const seed = launch(process.execPath, ['tools/local-demo.mjs', 'seed', base], { stdio: 'ignore' });
+  if ((await once(seed, 'exit'))[0] !== 0) throw new Error('could not seed console feeds');
+
+  const chrome = launch(process.env.CHROME_PATH || 'google-chrome', [
+    '--headless', '--disable-gpu', '--no-sandbox', '--no-first-run', '--disable-background-networking', '--disable-component-update',
+    '--disable-domain-reliability', '--disable-sync', '--disable-default-apps', '--no-proxy-server',
+    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1',
+    '--remote-debugging-pipe', '--user-data-dir=' + join(scratch, 'chrome'),
+  ], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+  const send = protocol(chrome);
+  const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+  const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+  const tab = (method, params) => send(method, params, sessionId);
+  await tab('Page.enable');
+  const evalPage = async (expression) => {
+    const answer = await tab('Runtime.evaluate', { expression, returnByValue: true });
+    if (answer.exceptionDetails) throw new Error('Browser check failed: ' + expression);
+    return answer.result.value;
+  };
+  const waitForSelector = async (selector) => {
+    for (let i = 0; i < 80; i++) {
+      if (await evalPage('Boolean(document.querySelector(' + JSON.stringify(selector) + '))')) return;
+      await delay(75);
+    }
+    throw new Error('Browser did not render ' + selector + ' ' + await evalPage('document.querySelector("main")?.textContent'));
+  };
+
+  // Chrome simulates authenticated access and one model result. All page reads reach the actual console.
+  await tab('Page.addScriptToEvaluateOnNewDocument', { source: `
+    const upstreamFetch = window.fetch.bind(window);
+    window.fetch = (path, init) => {
+      if (path === 'api/proxy/access') return Promise.resolve(new Response(JSON.stringify({ writable: true, display_name: 'Alex' })));
+      if (path === 'api/proxy/test/model') return Promise.resolve(new Response(JSON.stringify({
+        status: 200, latency_ms: 184, model: 'bonsai-tools', preview: 'The proxy and upstream are responding.',
+      })));
+      return upstreamFetch(path, init);
+    };
+  ` });
+
+  const output = process.env.SHOTS_DIR || join(root, 'docs', 'screenshots');
+  await mkdir(output, { recursive: true });
+  const views = Object.fromEntries(Object.entries({
+    'tab-projects': '[data-overview=projects]', 'tab-usage': '[data-overview=usage]', 'tab-proxy': '[data-overview=proxy]',
+    'tab-providers': '[data-overview=providers]', 'tab-security': '[data-overview=security]', 'tab-health': '[data-overview=health]',
+    projects: '[data-project-card]', usage: 'trend', quota: 'proxy-head', 'proxy-usage': 'pu-model',
+    accounts: 'accounts', 'client-keys': 'client-keys', config: 'routing-config', 'api-keys': 'upstream-config', 'config-yaml': 'config-yaml',
+    logs: 'proxy-errors', 'request-tester': 'test-result',
+    'reviews-pushes': 'review-push', 'reviews-learnings': 'review-candidates', 'reviews-rules': 'review-repos',
+    'reviews-security': '[data-review-unavailable]', 'reviews-scanners': 'review-rules',
+  }).filter(([view]) => view.startsWith(process.env.SCREENS || '')));
+  const hashOf = { 'tab-projects': 'projects/overview', 'tab-usage': 'usage/overview', 'tab-proxy': 'proxy/overview', 'tab-providers': 'providers/overview',
+    'tab-security': 'security/overview', 'tab-health': 'health/overview', 'config-yaml': 'config', 'reviews-pushes': 'reviews', 'reviews-learnings': 'review-learnings', 'reviews-rules': 'review-rules',
+    'reviews-security': 'review-security', 'reviews-scanners': 'review-scanners' };
+  // 1024 and 900 are checked for fit and not captured: three-column cards are narrowest there.
+  for (const width of [1280, 1024, 900, 390]) {
+    await tab('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
+    for (const [view, card] of Object.entries(views)) {
+      await tab('Page.navigate', { url: base + '/#' + (hashOf[view] || view) });
+      if (view === 'config-yaml') {
+        await waitForSelector('[data-card=proxy-config]');
+        await evalPage('[...document.querySelectorAll(".chips button")].find((b) => b.textContent === "Raw YAML").click()');
+      }
+      // A card name, or a selector for a page forge-review does not serve yet.
+      await waitForSelector(card.startsWith('[') ? card : '[data-card=' + card + ']');
+      if (view === 'reviews-pushes') {
+        // The live blocked push, with its finding and Bonsai's raise.
+        await waitForSelector('[data-push="3"] button');
+        await evalPage('document.querySelector("[data-push=\'3\'] button").click()');
+        await waitForSelector('[data-finding]');
+      }
+      if (view === 'proxy-usage') await evalPage('document.querySelector("[data-pwindow=day]").click()');
+      if (view === 'tab-usage') {
+        await waitForSelector('#budget .seg b');
+        const css = await evalPage(`(() => {
+          const bar = document.querySelector('#budget .seg');
+          const fill = getComputedStyle(bar.querySelector('b'));
+          return { gap: getComputedStyle(bar).columnGap, radius: fill.borderRadius, shadow: fill.boxShadow };
+        })()`);
+        if (css.gap !== '3px' || css.radius !== '999px' || css.shadow === 'none') throw new Error('Budget theme styles missing: ' + JSON.stringify(css));
+      }
+      if (view === 'quota') {
+        const unknown = await evalPage(`(() => {
+          const style = getComputedStyle(document.querySelector('[data-summary=gemini] .seg .f-unk'));
+          return style.backgroundImage.startsWith('repeating-linear-gradient(') && style.boxShadow === 'none';
+        })()`);
+        if (!unknown) throw new Error('Quota unknown fill is missing its hatching');
+        if (!await evalPage('document.querySelector("[data-summary=codex] .seg .tick")?.offsetHeight > 0')) {
+          throw new Error('Quota summary has no visible pace tick');
+        }
+      }
+      if (view === 'tab-security' && !await evalPage('document.querySelectorAll("[data-review-tile] .figs").length >= 2')) {
+        throw new Error(view + ' did not draw the summary tiles from the pulled reviews feed');
+      }
+      if (view === 'accounts' && !await evalPage('document.querySelector("[data-card=accounts]").textContent.includes("Demoted")')) {
+        throw new Error('Accounts did not display the demoted fixture');
+      }
+      if (view === 'request-tester') {
+        await evalPage(`{
+          const form = document.querySelector('[data-card=test-model]');
+          form.querySelector('select').selectedIndex = 1;
+          form.querySelector('input').value = 'lab-tools';
+          form.querySelector('textarea').value = 'Reply with a short health check.';
+          form.querySelector('button').click();
+        }`);
+        await waitForSelector('[data-card=test-result] pre');
+      }
+      // A card clips what spills past its edge, so the page never scrolls; measure each card's contents, except inside a scroll box.
+      const spill = await evalPage(`[...document.querySelectorAll('.card')].flatMap((card) => {
+          const edge = card.getBoundingClientRect().right + 0.5;
+          const scrolls = (e) => { for (let a = e.parentElement; a && a !== card; a = a.parentElement) if (/auto|scroll/.test(getComputedStyle(a).overflowX)) return true; return false; };
+          return [...card.querySelectorAll('*')].filter((e) => e.getClientRects().length && e.getBoundingClientRect().right > edge && !scrolls(e))
+            .map((e) => (card.dataset.summary || card.dataset.card || 'card') + ' > ' + e.tagName + '.' + (e.className || ''));
+        }).slice(0, 8).join(', ')`);
+      if (spill) throw new Error(view + ' spills out of a card at ' + width + ': ' + spill);
+      // The freshness strip of every tab with a configured feed is drawn, one dot and bar per feed.
+      if (view.startsWith('tab-') && !await evalPage('[...document.querySelectorAll("#fresh [data-fresh]")].every((e) => e.querySelector(".dot") && e.querySelector(".age b"))')) {
+        throw new Error(view + ' has no freshness strip');
+      }
+      if (await evalPage('document.documentElement.scrollWidth') > width) {
+        const right = await evalPage(`[...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > ${width})
+          .slice(0, 8).map((e) => e.tagName + ' ' + (e.className || e.dataset.card || '')).join(', ')`);
+        throw new Error(view + ' overflows at ' + width + ': ' + right);
+      }
+      if (width !== 1280 && width !== 390) continue;
+      const size = await tab('Page.getLayoutMetrics');
+      const { data } = await tab('Page.captureScreenshot', {
+        format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width, height: Math.ceil(size.cssContentSize.height), scale: 1 },
+      });
+      const path = join(output, view + '-' + width + '.png');
+      await writeFile(path, Buffer.from(data, 'base64'));
+      console.log(path);
+    }
+  }
+  await send('Browser.close');
+} finally {
+  await Promise.all(children.map(async (child) => {
+    if (child.exitCode != null || child.signalCode != null || !child.pid) return;
+    const exited = once(child, 'exit');
+    child.kill('SIGTERM');
+    await exited;
+  }));
+  await rm(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 });
+}

@@ -1,10 +1,18 @@
-//! The AI console add-on: feeds pushed from the workstation and pulled from the router, one page.
+//! The AI Console add-on: feeds pushed from the workstation and pulled from the router and the model
+//! proxy, one page.
 
 pub mod app;
+pub mod cliproxy;
 pub mod clock;
 pub mod harness;
+mod management;
 pub mod options;
+mod oracle;
 pub mod page;
 pub mod pull;
+pub mod reviews;
 pub mod server;
+#[cfg(test)]
+mod test_upstream;
+pub mod upstream;
 pub mod validate;

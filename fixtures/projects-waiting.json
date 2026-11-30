@@ -1,0 +1,8574 @@
+{
+ "at": "2026-11-17T08:00:20Z",
+ "capabilities": [
+  "cancel"
+ ],
+ "done": [
+  {
+   "cancel": null,
+   "finished_at": "2026-11-17T07:45:17Z",
+   "id": "derived-claude-db723877-6582-4b37-8b89-b5f6d4590fba",
+   "outcome": "done",
+   "released": [],
+   "summary": "Redacted summary 1.",
+   "title": "Rebuild the Bonsai 2 training set",
+   "unrecognized": null
+  },
+  {
+   "cancel": null,
+   "finished_at": "2026-11-17T04:57:49Z",
+   "id": "rsi-harness-approver-completed",
+   "outcome": "done",
+   "released": [],
+   "summary": "Redacted summary 2.",
+   "title": "RSI Harness Approver: completed",
+   "unrecognized": null
+  },
+  {
+   "cancel": null,
+   "finished_at": "2026-11-16T17:36:36Z",
+   "id": "free-logins",
+   "outcome": "done",
+   "released": [],
+   "summary": "Redacted summary 3.",
+   "title": "Free logins: usage data and records",
+   "unrecognized": null
+  },
+  {
+   "cancel": null,
+   "finished_at": "2026-11-16T16:02:53Z",
+   "id": "forge-queue-log-attribution",
+   "outcome": "done",
+   "released": [],
+   "summary": "Redacted summary 4.",
+   "title": "Forge Queue follow-ups: CI log attribution fix and advisory handoffs #9 to #15",
+   "unrecognized": null
+  },
+  {
+   "cancel": null,
+   "finished_at": "2026-11-16T14:45:25Z",
+   "id": "artifactsmmo-crew-orders",
+   "outcome": "done",
+   "released": [],
+   "summary": "Redacted summary 5.",
+   "title": "Crew status check",
+   "unrecognized": null
+  },
+  {
+   "cancel": null,
+   "finished_at": "2026-11-16T14:09:16Z",
+   "id": "broker-speed",
+   "outcome": "done",
+   "released": [],
+   "summary": "Redacted summary 6.",
+   "title": "Vault broker speed: session cache, widened reads, resident resolver",
+   "unrecognized": null
+  },
+  {
+   "cancel": null,
+   "finished_at": "2026-11-16T12:01:01Z",
+   "id": "cody-mcp-2026",
+   "outcome": "done",
+   "released": [],
+   "summary": "Redacted summary 7.",
+   "title": "Cody's connector on MCP 2026-07-28: protocol, manual handover, event wake",
+   "unrecognized": null
+  },
+  {
+   "cancel": null,
+   "finished_at": "2026-11-16T11:50:27Z",
+   "id": "harness-failure-fixes",
+   "outcome": "done",
+   "released": [],
+   "summary": "Redacted summary 8.",
+   "title": "Harness fixes from the 2026-11-28 failure review",
+   "unrecognized": null
+  },
+  {
+   "cancel": null,
+   "finished_at": "2026-11-16T11:50:27Z",
+   "id": "install-from-forge",
+   "outcome": "done",
+   "released": [],
+   "summary": "Redacted summary 9.",
+   "title": "Install skills from forge main only, on a timer",
+   "unrecognized": null
+  },
+  {
+   "cancel": null,
+   "finished_at": "2026-11-16T11:50:21Z",
+   "id": "forge-claims-in-use",
+   "outcome": "done",
+   "released": [],
+   "summary": "Redacted summary 10.",
+   "title": "Forge claims: a running push run's claim is not reported for release",
+   "unrecognized": null
+  },
+  {
+   "cancel": null,
+   "finished_at": "2026-11-16T11:08:31Z",
+   "id": "derived-claude-3e17d8e3-5c8b-452c-8d89-6f2a5987c95d",
+   "outcome": "done",
+   "released": [],
+   "summary": "Redacted summary 11.",
+   "title": "Design a deterministic model-training app",
+   "unrecognized": null
+  },
+  {
+   "cancel": null,
+   "finished_at": "2026-11-16T06:41:51Z",
+   "id": "derived-claude-31c00ab5-801c-49e2-9e84-6a9e8d15fd22",
+   "outcome": "done",
+   "released": [],
+   "summary": "Redacted summary 12.",
+   "title": "AI Console polish: chips, exclusions, blocked steps",
+   "unrecognized": null
+  },
+  {
+   "cancel": null,
+   "finished_at": "2026-11-16T04:56:24Z",
+   "id": "cliproxy-m6",
+   "outcome": "done",
+   "released": [],
+   "summary": "Redacted summary 13.",
+   "title": "Proxy M6: billing marker and plan-refusal marking",
+   "unrecognized": null
+  },
+  {
+   "cancel": null,
+   "finished_at": "2026-11-16T04:56:24Z",
+   "id": "checkup-memory",
+   "outcome": "done",
+   "released": [],
+   "summary": "Redacted summary 14.",
+   "title": "Checkup and agent-memory review",
+   "unrecognized": null
+  },
+  {
+   "cancel": null,
+   "finished_at": "2026-11-16T04:56:24Z",
+   "id": "api-meter-install",
+   "outcome": "done",
+   "released": [],
+   "summary": "Redacted summary 15.",
+   "title": "API meter: Console spend limit and Sonnet price fix on the vault VM",
+   "unrecognized": null
+  },
+  {
+   "cancel": null,
+   "finished_at": "2026-11-15T17:16:06Z",
+   "id": "derived-claude-aca9fa87-332f-418e-ac1a-3edc39770614",
+   "outcome": "done",
+   "released": [],
+   "summary": "Redacted summary 16.",
+   "title": "Checkup and agent-memory candidate review",
+   "unrecognized": null
+  },
+  {
+   "cancel": null,
+   "finished_at": "2026-11-15T15:48:00Z",
+   "id": "derived-claude-ce96d858-32ae-4537-aaa9-0d2037b42c2b",
+   "outcome": "done",
+   "released": [],
+   "summary": "Redacted summary 17.",
+   "title": "Duplex: clear stuck deliveries and expire dead bindings",
+   "unrecognized": null
+  },
+  {
+   "cancel": null,
+   "finished_at": "2026-11-15T14:46:32Z",
+   "id": "derived-claude-2371bd6e-2a69-4e27-b38a-b6bc0a7a257d",
+   "outcome": "done",
+   "released": [],
+   "summary": "Redacted summary 18.",
+   "title": "CodeRabbit CLI review before forge pushes",
+   "unrecognized": null
+  },
+  {
+   "cancel": null,
+   "finished_at": "2026-11-15T13:59:32Z",
+   "id": "derived-claude-d52ccfb6-70f9-435c-b5e1-7cd4b3673da8",
+   "outcome": "done",
+   "released": [],
+   "summary": "Redacted summary 19.",
+   "title": "Configure CodeRabbit free plan on GitHub repos",
+   "unrecognized": null
+  },
+  {
+   "cancel": null,
+   "finished_at": "2026-11-14T15:50:08Z",
+   "id": "derived-claude-7dfa03ba-6c66-4d41-ad2f-72a80fda4e68",
+   "outcome": "done",
+   "released": [],
+   "summary": "Redacted summary 20.",
+   "title": "Turtle strategy for day trading",
+   "unrecognized": null
+  }
+ ],
+ "inbox_results": [
+  {
+   "id": 1,
+   "op": null,
+   "outcome": "undeliverable",
+   "reason": "Redacted reason 21.",
+   "rev": 2
+  },
+  {
+   "id": 11,
+   "op": "1f6b8655e213aa756b0d27ae3882b18c",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  },
+  {
+   "id": 12,
+   "op": "475302a110cee2296571c47822bcbbc5",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  },
+  {
+   "id": 13,
+   "op": "4c47bb46c11eb072971aee6c9413e44b",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  },
+  {
+   "id": 14,
+   "op": "93d3a94d835a54d900799e295530e877",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  },
+  {
+   "id": 15,
+   "op": "dd6622063890ae02bf72807d7306cead",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  },
+  {
+   "id": 16,
+   "op": "fc0f59f2fd484ea0caf9cbdeb08b588d",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  },
+  {
+   "id": 17,
+   "op": "c9c8142a2ec80f4dc6ccb7e731fce3b9",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  },
+  {
+   "id": 18,
+   "op": "1ad1f2c60afc1e62928fb67710de4f57",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  },
+  {
+   "id": 19,
+   "op": "3d76b4e0b16a2cf30f77b917157c86b4",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  },
+  {
+   "id": 20,
+   "op": "a35cb3b9c11ca6cf786a20edbabdf5f0",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  },
+  {
+   "id": 21,
+   "op": "a514b0566726e04584599e671128b47b",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  },
+  {
+   "id": 22,
+   "op": "9d8d35a4fae3a07c65a1b67c379e88b5",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  },
+  {
+   "id": 23,
+   "op": "f97fb9d91ce6da8ac4c52f7670e8ce19",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  },
+  {
+   "id": 24,
+   "op": "9391f83df279178f9951909a9816f4f8",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  },
+  {
+   "id": 25,
+   "op": "fa6998b741aa3a32b32ed13a490b8642",
+   "outcome": "rejected",
+   "reason": "Redacted reason 22.",
+   "rev": 1
+  },
+  {
+   "id": 26,
+   "op": "c5c2cd561b1b0a5f69796c7402a52812",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  },
+  {
+   "id": 27,
+   "op": "b3e9653747641645448f4b744aa4a94c",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  },
+  {
+   "id": 28,
+   "op": "dd2c79e9eedfb615109cb19e12903a10",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  },
+  {
+   "id": 29,
+   "op": "e18d8ff90430212511fb11359306310e",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  },
+  {
+   "id": 30,
+   "op": "ec9c31edcb4e671197e65a28522e9200",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  },
+  {
+   "id": 31,
+   "op": "f1d35ff128b67987358b35648cb8b236",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  },
+  {
+   "id": 32,
+   "op": "d39f3b2426d0c446386a1476a9151b42",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  },
+  {
+   "id": 33,
+   "op": "a5675a2938ca3da490c6a95f063d12e2",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  },
+  {
+   "id": 34,
+   "op": "c7245fb7995934ed9a64018405aea326",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  },
+  {
+   "id": 35,
+   "op": "4875ec1ca5ac5031ce2883afe27836f1",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  },
+  {
+   "id": 36,
+   "op": "21b5afbbbb7d5dc22cb6e987982946be",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  },
+  {
+   "id": 37,
+   "op": "d95bca54594b722c6e274929c28b8fca",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  },
+  {
+   "id": 38,
+   "op": "6315862502b87dd4802af4cc0334792d",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  },
+  {
+   "id": 39,
+   "op": "fd1fe3a349b1328f713e216c5f16bc56",
+   "outcome": "applied",
+   "reason": null,
+   "rev": 1
+  }
+ ],
+ "need": {
+  "claude_pct": 463,
+  "codex_pct": 100
+ },
+ "plans": [
+  {
+   "burn_pct_per_day": 47.6,
+   "burn_window_h": 24,
+   "plan": "claude",
+   "resets_at": "2026-11-18T11:44:27Z",
+   "used_pct": 78
+  },
+  {
+   "burn_pct_per_day": 2.05,
+   "burn_window_h": 24,
+   "plan": "codex",
+   "resets_at": "2026-11-18T02:09:08Z",
+   "used_pct": 76
+  }
+ ],
+ "profile": {
+  "rebuilt_at": "2026-11-15T10:24:27Z",
+  "score_pct": 76,
+  "scored_on": "2026-11-27 to 2026-11-27",
+  "version": "v4"
+ },
+ "projects": [
+  {
+   "burn_to_finish": {
+    "basis": "measured",
+    "claude_pct": [
+     2,
+     5
+    ],
+    "codex_pct": [
+     4,
+     6
+    ],
+    "default_steps": {
+     "claude": 0,
+     "codex": 0
+    },
+    "open_steps": 6
+   },
+   "control": "running",
+   "control_route": {
+    "deliverable": true,
+    "reason": null
+   },
+   "id": "console-inbox-fix",
+   "models": [],
+   "orchestrator": {
+    "agent": "claude",
+    "host": "workstation",
+    "session": "bd15b3df-4c89-475f-a072-ecab3993e765"
+   },
+   "priority": 1,
+   "questions_open": 0,
+   "released": [],
+   "seen": {
+    "id": "console-inbox-fix",
+    "kind": "registered",
+    "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+    "plan_revision": "09e3869d9cf3cc27"
+   },
+   "source": "registered",
+   "state": "active",
+   "steps": [
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 1"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 2"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 3"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 4"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 5"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 6"
+    },
+    {
+     "kind": "research",
+     "status": "done",
+     "title": "Step 7"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 8,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 6,
+       "left_pct": [
+        2.5,
+        3
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "research",
+     "note": "Redacted note 23.",
+     "status": "blocked",
+     "title": "Step 8"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 9"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 10"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 8,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 6,
+       "left_pct": [
+        1.5,
+        2
+       ]
+      },
+      "so_far": {
+       "claude_pct": 9,
+       "codex_pct": 1
+      }
+     },
+     "kind": "research",
+     "status": "running",
+     "title": "Step 11"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 12"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 13"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 14"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 15"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 16"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 17"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 18"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 19"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 20"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 21"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 22"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 23"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 24"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 25"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 26"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 27"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 28"
+    },
+    {
+     "cancel": {
+      "at": "2026-11-16T16:47:33Z",
+      "by": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+      "notice": "the stop notice was not sent: the caller is the session that owns the card",
+      "reason": "Redacted reason 24."
+     },
+     "kind": "fix",
+     "status": "cancelled",
+     "title": "Step 29"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 30"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 23,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 6,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": {
+       "claude_pct": 9,
+       "codex_pct": 1
+      }
+     },
+     "kind": "fix",
+     "status": "running",
+     "title": "Step 31"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": {
+       "claude_pct": 9,
+       "codex_pct": 1
+      }
+     },
+     "kind": "review",
+     "status": "running",
+     "title": "Step 32"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 33"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 34"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 35"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Lewis answers q-8afa48f087834f5ea4bfc72762fe5c95: step 36"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 37"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 23,
+       "left_pct": [
+        1,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 6,
+       "left_pct": [
+        0,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "fix",
+     "status": "pending",
+     "title": "Step 38"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": {
+       "claude_pct": 8,
+       "codex_pct": 1
+      }
+     },
+     "kind": "review",
+     "status": "running",
+     "title": "Step 39"
+    }
+   ],
+   "title": "AI Console inbox outcomes fix and oracle card replay",
+   "unrecognized": null,
+   "updated_at": "2026-11-17T07:40:43Z"
+  },
+  {
+   "burn_to_finish": {
+    "basis": "measured",
+    "claude_pct": [
+     8.5,
+     32
+    ],
+    "codex_pct": [
+     4,
+     4
+    ],
+    "default_steps": {
+     "claude": 0,
+     "codex": 0
+    },
+    "open_steps": 5
+   },
+   "control": "running",
+   "control_route": {
+    "deliverable": true,
+    "reason": null
+   },
+   "id": "console-polish",
+   "models": [],
+   "orchestrator": {
+    "agent": "claude",
+    "host": "workstation",
+    "session": "bd15b3df-4c89-475f-a072-ecab3993e765"
+   },
+   "priority": 3,
+   "questions_open": 0,
+   "released": [],
+   "seen": {
+    "id": "console-polish",
+    "kind": "registered",
+    "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+    "plan_revision": "28d1ed3bcd29b948"
+   },
+   "source": "registered",
+   "state": "active",
+   "steps": [
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 1"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 2"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 3"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 17,
+       "left_pct": [
+        2,
+        9
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 3,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "build",
+     "note": "Redacted note 25.",
+     "status": "blocked",
+     "title": "Step 4"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 5,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ops",
+     "note": "Redacted note 26.",
+     "status": "blocked",
+     "title": "Step 5"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "note": "Redacted note 27.",
+     "status": "blocked",
+     "title": "Step 6"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 7"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 8"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 9"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 10"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 17,
+       "left_pct": [
+        2,
+        9
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 3,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "build",
+     "status": "pending",
+     "title": "Step 11"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 12"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 17,
+       "left_pct": [
+        2,
+        9
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 3,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "build",
+     "status": "pending",
+     "title": "Step 13"
+    }
+   ],
+   "title": "AI Console: panel title, failure reasons and GitHub publish",
+   "unrecognized": null,
+   "updated_at": "2026-11-17T00:37:38Z"
+  },
+  {
+   "burn_to_finish": {
+    "basis": "measured",
+    "claude_pct": [
+     0,
+     0
+    ],
+    "codex_pct": [
+     0,
+     0
+    ],
+    "default_steps": {
+     "claude": 0,
+     "codex": 0
+    },
+    "open_steps": 0
+   },
+   "control": "running",
+   "control_route": {
+    "deliverable": true,
+    "reason": null
+   },
+   "id": "tracegen-drift-rollout",
+   "models": [],
+   "orchestrator": {
+    "agent": "claude",
+    "host": "workstation",
+    "session": "bd15b3df-4c89-475f-a072-ecab3993e765"
+   },
+   "priority": 3,
+   "questions_open": 0,
+   "released": [],
+   "seen": {
+    "id": "tracegen-drift-rollout",
+    "kind": "registered",
+    "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+    "plan_revision": "0435f3d79d837ddf"
+   },
+   "source": "registered",
+   "state": "active",
+   "steps": [
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 1"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 2"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 3"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 4"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 5"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 6"
+    },
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 7"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 8"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 9"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 10"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 11"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Lewis answers q-d1ea02fe348d4bfbb56f7705773afa16: step 12"
+    }
+   ],
+   "title": "Training-data drift check: install, heartbeat, Console, first apply",
+   "unrecognized": null,
+   "updated_at": "2026-11-17T06:43:12Z"
+  },
+  {
+   "burn_to_finish": {
+    "basis": "measured",
+    "claude_pct": [
+     9,
+     19
+    ],
+    "codex_pct": [
+     2,
+     3
+    ],
+    "default_steps": {
+     "claude": 0,
+     "codex": 0
+    },
+    "open_steps": 7
+   },
+   "control": "running",
+   "control_route": {
+    "deliverable": true,
+    "reason": null
+   },
+   "id": "harness-fixes",
+   "models": [],
+   "orchestrator": {
+    "agent": "claude",
+    "host": "workstation",
+    "session": "bd15b3df-4c89-475f-a072-ecab3993e765"
+   },
+   "priority": 4,
+   "questions_open": 1,
+   "released": [],
+   "seen": {
+    "id": "harness-fixes",
+    "kind": "registered",
+    "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+    "plan_revision": "29b7aa617b935f88"
+   },
+   "source": "registered",
+   "state": "active",
+   "steps": [
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 1"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 2"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 3"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 4"
+    },
+    {
+     "cancel": {
+      "at": "2026-11-16T16:15:46Z",
+      "by": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+      "notice": "the stop notice was not sent: the caller is the session that owns the card",
+      "reason": "Redacted reason 28."
+     },
+     "kind": "ship",
+     "status": "cancelled",
+     "title": "Step 5"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 6"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 7"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 8"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 5,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ops",
+     "status": "pending",
+     "title": "Step 9"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 10"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 11"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 23,
+       "left_pct": [
+        1,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 6,
+       "left_pct": [
+        0,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "fix",
+     "status": "pending",
+     "title": "Step 12"
+    },
+    {
+     "cancel": {
+      "at": "2026-11-16T16:15:46Z",
+      "by": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+      "notice": "the stop notice was not sent: the caller is the session that owns the card",
+      "reason": "Redacted reason 29."
+     },
+     "kind": "ship",
+     "status": "cancelled",
+     "title": "Step 13"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 14"
+    },
+    {
+     "cancel": {
+      "at": "2026-11-16T16:47:33Z",
+      "by": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+      "notice": "the stop notice was not sent: the caller is the session that owns the card",
+      "reason": "Redacted reason 30."
+     },
+     "kind": "ship",
+     "status": "cancelled",
+     "title": "Step 15"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 16"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 17"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 18"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 5,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ops",
+     "status": "pending",
+     "title": "Step 19"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 20"
+    },
+    {
+     "cancel": {
+      "at": "2026-11-17T08:00:01Z",
+      "by": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+      "notice": "the stop notice was not sent: the caller is the session that owns the card",
+      "reason": null
+     },
+     "kind": "ship",
+     "status": "cancelled",
+     "title": "Step 21"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 22"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Lewis answers q-08deea8d621c415eb5ce307d6ca416c6: step 23"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 24"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 25"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 26"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 27"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 28"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "waiting",
+     "title": "Lewis answers q-4d4b2d2a10a6465f9c4aea1259738f19: step 29"
+    }
+   ],
+   "title": "Harness fixes and cleanup",
+   "unrecognized": null,
+   "updated_at": "2026-11-17T08:00:01Z"
+  },
+  {
+   "burn_to_finish": {
+    "basis": "measured",
+    "claude_pct": [
+     8.5,
+     17
+    ],
+    "codex_pct": [
+     1,
+     1
+    ],
+    "default_steps": {
+     "claude": 0,
+     "codex": 0
+    },
+    "open_steps": 8
+   },
+   "control": "running",
+   "control_route": {
+    "deliverable": true,
+    "reason": null
+   },
+   "id": "oracle-rollout",
+   "models": [],
+   "orchestrator": {
+    "agent": "claude",
+    "host": "workstation",
+    "session": "bd15b3df-4c89-475f-a072-ecab3993e765"
+   },
+   "priority": 4,
+   "questions_open": 0,
+   "released": [],
+   "seen": {
+    "id": "oracle-rollout",
+    "kind": "registered",
+    "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+    "plan_revision": "5cf9737ebc01f1fd"
+   },
+   "source": "registered",
+   "state": "active",
+   "steps": [
+    {
+     "kind": "research",
+     "status": "done",
+     "title": "Step 1"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 2"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 3"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 4"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 5"
+    },
+    {
+     "kind": "research",
+     "status": "done",
+     "title": "Step 6"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 7"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "review",
+     "status": "pending",
+     "title": "Step 8"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 9"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 10"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 11"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": {
+       "claude_pct": 12,
+       "codex_pct": 2
+      }
+     },
+     "kind": "ship",
+     "status": "running",
+     "title": "Step 12"
+    },
+    {
+     "cancel": {
+      "at": "2026-11-17T04:59:47Z",
+      "by": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+      "notice": "the stop notice was not sent: the caller is the session that owns the card",
+      "reason": "Redacted reason 31."
+     },
+     "kind": "ship",
+     "status": "cancelled",
+     "title": "Step 13"
+    },
+    {
+     "cancel": {
+      "at": "2026-11-17T04:59:47Z",
+      "by": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+      "notice": "the stop notice was not sent: the caller is the session that owns the card",
+      "reason": "Redacted reason 32."
+     },
+     "kind": "ops",
+     "status": "cancelled",
+     "title": "Step 14"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 15"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 16"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 17"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 18"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": {
+       "claude_pct": 9,
+       "codex_pct": 1
+      }
+     },
+     "kind": "review",
+     "status": "running",
+     "title": "Step 19"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Lewis answers q-4f1aad838bde4db2969b27694b1d7c7b: step 20"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 21"
+    }
+   ],
+   "title": "Decision oracle: held-out test, weekly rebuild and hooks",
+   "unrecognized": null,
+   "updated_at": "2026-11-17T06:43:30Z"
+  },
+  {
+   "burn_to_finish": {
+    "basis": "default",
+    "claude_pct": [
+     2,
+     7
+    ],
+    "codex_pct": [
+     2,
+     2
+    ],
+    "default_steps": {
+     "claude": 0,
+     "codex": 3
+    },
+    "open_steps": 4
+   },
+   "control": "running",
+   "control_route": {
+    "deliverable": true,
+    "reason": null
+   },
+   "id": "bonsai2-r6",
+   "models": [],
+   "orchestrator": {
+    "agent": "claude",
+    "host": "workstation",
+    "session": "8293e905-99cb-4807-9ccc-902ca2dc180c"
+   },
+   "priority": 10,
+   "questions_open": 0,
+   "released": [],
+   "seen": {
+    "id": "bonsai2-r6",
+    "kind": "registered",
+    "owner": "claude:8293e905-99cb-4807-9ccc-902ca2dc180c",
+    "plan_revision": "848db619fd778bfe"
+   },
+   "source": "registered",
+   "state": "active",
+   "steps": [
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 1"
+    },
+    {
+     "kind": "research",
+     "status": "done",
+     "title": "Step 2"
+    },
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 3"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 16,
+       "left_pct": [
+        1,
+        5
+       ]
+      },
+      "codex": {
+       "basis": "default",
+       "history": 0,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "monitor",
+     "status": "pending",
+     "title": "Step 4"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "review",
+     "status": "pending",
+     "title": "Step 5"
+    },
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 6"
+    },
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 7"
+    },
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 8"
+    },
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 9"
+    },
+    {
+     "cancel": {
+      "at": "2026-11-16T16:48:17Z",
+      "by": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+      "notice": "the stop notice was not sent: no duplex broker is configured (ORACLE_DUPLEX_URL)",
+      "reason": "Redacted reason 33."
+     },
+     "kind": "monitor",
+     "status": "cancelled",
+     "title": "Step 10"
+    },
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 11"
+    },
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 12"
+    },
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 13"
+    },
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 14"
+    },
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 15"
+    },
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 16"
+    },
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 17"
+    },
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 18"
+    },
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 19"
+    },
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 20"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 16,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "codex": {
+       "basis": "default",
+       "history": 0,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": {
+       "claude_pct": 15,
+       "codex_pct": 2
+      }
+     },
+     "kind": "monitor",
+     "status": "running",
+     "title": "Step 21"
+    },
+    {
+     "cancel": {
+      "at": "2026-11-17T03:20:43Z",
+      "by": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+      "notice": "the stop notice was not sent: no duplex broker is configured (ORACLE_DUPLEX_URL)",
+      "reason": "Redacted reason 34."
+     },
+     "kind": "monitor",
+     "status": "cancelled",
+     "title": "Step 22"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 16,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "codex": {
+       "basis": "default",
+       "history": 0,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": {
+       "claude_pct": 14,
+       "codex_pct": 2
+      }
+     },
+     "kind": "monitor",
+     "status": "running",
+     "title": "Step 23"
+    }
+   ],
+   "title": "Bonsai 2: r6 training run and trainrun merge",
+   "unrecognized": null,
+   "updated_at": "2026-11-17T03:20:43Z"
+  },
+  {
+   "burn_to_finish": {
+    "basis": "measured",
+    "claude_pct": [
+     15,
+     64
+    ],
+    "codex_pct": [
+     9,
+     9
+    ],
+    "default_steps": {
+     "claude": 0,
+     "codex": 0
+    },
+    "open_steps": 10
+   },
+   "control": "running",
+   "control_route": {
+    "deliverable": true,
+    "reason": null
+   },
+   "id": "cliproxy-kimi-chat",
+   "models": [],
+   "orchestrator": {
+    "agent": "claude",
+    "host": "workstation",
+    "session": "bd15b3df-4c89-475f-a072-ecab3993e765"
+   },
+   "priority": 10,
+   "questions_open": 0,
+   "released": [],
+   "seen": {
+    "id": "cliproxy-kimi-chat",
+    "kind": "registered",
+    "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+    "plan_revision": "f0fcd0021650c202"
+   },
+   "source": "registered",
+   "state": "active",
+   "steps": [
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 1"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 2"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "review",
+     "status": "pending",
+     "title": "Step 3"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 4"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 5"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 17,
+       "left_pct": [
+        2,
+        9
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 3,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "build",
+     "status": "pending",
+     "title": "Step 6"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 5,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ops",
+     "status": "pending",
+     "title": "Step 7"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 17,
+       "left_pct": [
+        2,
+        9
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 3,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "build",
+     "status": "pending",
+     "title": "Step 8"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 17,
+       "left_pct": [
+        2,
+        9
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 3,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "build",
+     "status": "pending",
+     "title": "Step 9"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 10"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 11"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 12"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 17,
+       "left_pct": [
+        2,
+        9
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 3,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "build",
+     "status": "pending",
+     "title": "Step 13"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 14"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 15"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "review",
+     "status": "pending",
+     "title": "Step 16"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 17"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 18"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 19"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 20"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 17,
+       "left_pct": [
+        2,
+        9
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 3,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "build",
+     "status": "pending",
+     "title": "Step 21"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 22"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 17,
+       "left_pct": [
+        0,
+        4
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 3,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": {
+       "claude_pct": 5,
+       "codex_pct": 1
+      }
+     },
+     "kind": "build",
+     "status": "running",
+     "title": "Step 23"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 17,
+       "left_pct": [
+        2,
+        9
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 3,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "build",
+     "status": "pending",
+     "title": "Step 24"
+    }
+   ],
+   "title": "Kimi free login on the kimi web chat",
+   "unrecognized": null,
+   "updated_at": "2026-11-17T07:00:36Z"
+  },
+  {
+   "burn_to_finish": {
+    "basis": "measured",
+    "claude_pct": [
+     8,
+     21
+    ],
+    "codex_pct": [
+     10,
+     11
+    ],
+    "default_steps": {
+     "claude": 0,
+     "codex": 0
+    },
+    "open_steps": 7
+   },
+   "control": "running",
+   "control_route": {
+    "deliverable": true,
+    "reason": null
+   },
+   "id": "cliproxy-meta-chat",
+   "models": [],
+   "orchestrator": {
+    "agent": "claude",
+    "host": "workstation",
+    "session": "local_3cd35623"
+   },
+   "priority": 10,
+   "questions_open": 1,
+   "released": [],
+   "seen": {
+    "id": "cliproxy-meta-chat",
+    "kind": "registered",
+    "owner": "claude:local_3cd35623",
+    "plan_revision": "154ecdf06002dddf"
+   },
+   "source": "registered",
+   "state": "active",
+   "steps": [
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "review",
+     "status": "pending",
+     "title": "Step 1"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 2"
+    },
+    {
+     "kind": "research",
+     "status": "done",
+     "title": "Step 3"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 8,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 6,
+       "left_pct": [
+        2.5,
+        3
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "research",
+     "status": "pending",
+     "title": "Step 4"
+    },
+    {
+     "kind": "research",
+     "status": "done",
+     "title": "Step 5"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 6"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 7"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 8"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 9"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 10"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 17,
+       "left_pct": [
+        2,
+        9
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 3,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "build",
+     "status": "pending",
+     "title": "Step 11"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 12"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 13"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 14"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 15"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 16"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 17"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 18"
+    },
+    {
+     "cancel": {
+      "at": "2026-11-17T02:18:39Z",
+      "by": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+      "notice": "the stop notice was not sent: no duplex broker is configured (ORACLE_DUPLEX_URL)",
+      "reason": "Redacted reason 35."
+     },
+     "kind": "review",
+     "status": "cancelled",
+     "title": "Step 19"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 20"
+    },
+    {
+     "cancel": {
+      "at": "2026-11-17T00:07:32Z",
+      "by": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+      "notice": "the stop notice was not sent: no duplex broker is configured (ORACLE_DUPLEX_URL)",
+      "reason": "Redacted reason 36."
+     },
+     "kind": "ops",
+     "status": "cancelled",
+     "title": "Step 21"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 22"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 23"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 24"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 25"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "review",
+     "status": "pending",
+     "title": "Step 26"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "review",
+     "status": "pending",
+     "title": "Step 27"
+    },
+    {
+     "cancel": {
+      "at": "2026-11-17T02:55:43Z",
+      "by": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+      "notice": "the stop notice was not sent: no duplex broker is configured (ORACLE_DUPLEX_URL)",
+      "reason": "Redacted reason 37."
+     },
+     "kind": "review",
+     "status": "cancelled",
+     "title": "Step 28"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Lewis answers q-fd8d286e15134d6b82609225fc893aad: step 29"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Lewis answers q-26381a6d85954e07b1bda043e5d57e81: step 30"
+    },
+    {
+     "kind": "research",
+     "status": "done",
+     "title": "Lewis answers q-015d36cea80843e1bf54308ba3c7b8cd: step 31"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 32"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 8,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 6,
+       "left_pct": [
+        2.5,
+        3
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "research",
+     "note": "Redacted note 38.",
+     "status": "blocked",
+     "title": "Step 33"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "review",
+     "status": "waiting",
+     "title": "Lewis answers q-27f02bd63e764279a05a70dda76d6157: step 34"
+    }
+   ],
+   "title": "Proxy meta login on the meta.ai chat route",
+   "unrecognized": null,
+   "updated_at": "2026-11-17T08:00:19Z"
+  },
+  {
+   "burn_to_finish": {
+    "basis": "measured",
+    "claude_pct": [
+     0,
+     0
+    ],
+    "codex_pct": [
+     0,
+     0
+    ],
+    "default_steps": {
+     "claude": 0,
+     "codex": 0
+    },
+    "open_steps": 0
+   },
+   "control": "running",
+   "control_route": {
+    "deliverable": true,
+    "reason": null
+   },
+   "id": "console-navigation",
+   "models": [],
+   "orchestrator": {
+    "agent": "claude",
+    "host": "workstation",
+    "session": "bd15b3df-4c89-475f-a072-ecab3993e765"
+   },
+   "priority": 10,
+   "questions_open": 0,
+   "released": [],
+   "seen": {
+    "id": "console-navigation",
+    "kind": "registered",
+    "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+    "plan_revision": "a6cbfda47231f4b7"
+   },
+   "source": "registered",
+   "state": "active",
+   "steps": [
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 1"
+    },
+    {
+     "kind": "research",
+     "status": "done",
+     "title": "Step 2"
+    },
+    {
+     "cancel": {
+      "at": "2026-11-17T06:21:51Z",
+      "by": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+      "notice": "the stop notice was not sent: the caller is the session that owns the card",
+      "reason": "Redacted reason 39."
+     },
+     "kind": "research",
+     "status": "cancelled",
+     "title": "Step 3"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 4"
+    },
+    {
+     "kind": "research",
+     "status": "done",
+     "title": "Step 5"
+    },
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 6"
+    },
+    {
+     "kind": "research",
+     "status": "done",
+     "title": "Step 7"
+    },
+    {
+     "cancel": {
+      "at": "2026-11-17T06:21:51Z",
+      "by": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+      "notice": "the stop notice was not sent: the caller is the session that owns the card",
+      "reason": "Redacted reason 40."
+     },
+     "kind": "research",
+     "status": "cancelled",
+     "title": "Lewis answers q-26beca3578c74ffe93b6df9b5c552672: step 8"
+    },
+    {
+     "kind": "research",
+     "status": "done",
+     "title": "Lewis answers q-c2ee6d7b57174932b7c0ce5cc6489760: step 9"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 10"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 11"
+    }
+   ],
+   "title": "AI Console: one level of navigation tabs grouped by subject",
+   "unrecognized": null,
+   "updated_at": "2026-11-17T07:40:43Z"
+  },
+  {
+   "burn_to_finish": {
+    "basis": "default",
+    "claude_pct": [
+     12,
+     29
+    ],
+    "codex_pct": [
+     4,
+     6
+    ],
+    "default_steps": {
+     "claude": 0,
+     "codex": 1
+    },
+    "open_steps": 10
+   },
+   "control": "running",
+   "control_route": {
+    "deliverable": true,
+    "reason": null
+   },
+   "id": "duplex-quiet",
+   "models": [],
+   "orchestrator": {
+    "agent": "claude",
+    "host": "workstation",
+    "session": "bd15b3df-4c89-475f-a072-ecab3993e765"
+   },
+   "priority": 10,
+   "questions_open": 0,
+   "released": [],
+   "seen": {
+    "id": "duplex-quiet",
+    "kind": "registered",
+    "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+    "plan_revision": "501c42e5af15a6be"
+   },
+   "source": "registered",
+   "state": "active",
+   "steps": [
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 1"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 2"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 3"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 4"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 5"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 6"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 7"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 8"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 9"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 10"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 11"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 12"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 13"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 14"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 15"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 16"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 17"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 18"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 19"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 20"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 21"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 22"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 23"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 24"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 25"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "review",
+     "status": "pending",
+     "title": "Step 26"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 23,
+       "left_pct": [
+        1,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 6,
+       "left_pct": [
+        0,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "fix",
+     "status": "pending",
+     "title": "Step 27"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 28"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 29"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 5,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ops",
+     "status": "pending",
+     "title": "Step 30"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 31"
+    },
+    {
+     "cancel": {
+      "at": "2026-11-16T16:47:33Z",
+      "by": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+      "notice": "the stop notice was not sent: the caller is the session that owns the card",
+      "reason": "Redacted reason 41."
+     },
+     "kind": "review",
+     "status": "cancelled",
+     "title": "Step 32"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 33"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 34"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 35"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 36"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 37"
+    },
+    {
+     "cancel": {
+      "at": "2026-11-16T16:45:39Z",
+      "by": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+      "notice": "the stop notice was not sent: the caller is the session that owns the card",
+      "reason": "Redacted reason 42."
+     },
+     "kind": "review",
+     "status": "cancelled",
+     "title": "Step 38"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 39"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 40"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 41"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 42"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 43"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 44"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 45"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "review",
+     "status": "pending",
+     "title": "Step 46"
+    },
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 47"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 48"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 49"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 23,
+       "left_pct": [
+        1,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 6,
+       "left_pct": [
+        0,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "fix",
+     "status": "pending",
+     "title": "Step 50"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 51"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 52"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 53"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 54"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 16,
+       "left_pct": [
+        1,
+        5
+       ]
+      },
+      "codex": {
+       "basis": "default",
+       "history": 0,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "monitor",
+     "status": "pending",
+     "title": "Step 55"
+    }
+   ],
+   "title": "Duplex: bindings survive a context reset, notices stop waking sessions",
+   "unrecognized": null,
+   "updated_at": "2026-11-17T04:42:41Z"
+  },
+  {
+   "burn_to_finish": {
+    "basis": "default",
+    "claude_pct": [
+     2,
+     8
+    ],
+    "codex_pct": [
+     1,
+     2
+    ],
+    "default_steps": {
+     "claude": 0,
+     "codex": 1
+    },
+    "open_steps": 2
+   },
+   "control": "running",
+   "control_route": {
+    "deliverable": true,
+    "reason": null
+   },
+   "id": "estate-scan-g2",
+   "models": [],
+   "orchestrator": {
+    "agent": "claude",
+    "host": "workstation",
+    "session": "bd15b3df-4c89-475f-a072-ecab3993e765"
+   },
+   "priority": 10,
+   "questions_open": 0,
+   "released": [],
+   "seen": {
+    "id": "estate-scan-g2",
+    "kind": "registered",
+    "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+    "plan_revision": "e8c79b71a82e9713"
+   },
+   "source": "registered",
+   "state": "active",
+   "steps": [
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 1"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 2"
+    },
+    {
+     "cancel": {
+      "at": "2026-11-16T16:48:17Z",
+      "by": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+      "notice": "the stop notice was not sent: the caller is the session that owns the card",
+      "reason": "Redacted reason 43."
+     },
+     "kind": "monitor",
+     "status": "cancelled",
+     "title": "Step 3"
+    },
+    {
+     "kind": "research",
+     "status": "done",
+     "title": "Step 4"
+    },
+    {
+     "kind": "research",
+     "status": "done",
+     "title": "Step 5"
+    },
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 6"
+    },
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 7"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 23,
+       "left_pct": [
+        1,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 6,
+       "left_pct": [
+        0,
+        1
+       ]
+      },
+      "so_far": {
+       "claude_pct": null,
+       "codex_pct": null
+      }
+     },
+     "kind": "fix",
+     "status": "running",
+     "title": "Step 8"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 16,
+       "left_pct": [
+        1,
+        5
+       ]
+      },
+      "codex": {
+       "basis": "default",
+       "history": 0,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "monitor",
+     "status": "pending",
+     "title": "Step 9"
+    }
+   ],
+   "title": "G2 phase 3: monthly red-team estate scan",
+   "unrecognized": null,
+   "updated_at": "2026-11-17T07:55:59Z"
+  },
+  {
+   "burn_to_finish": {
+    "basis": "default",
+    "claude_pct": [
+     12,
+     32
+    ],
+    "codex_pct": [
+     2,
+     2
+    ],
+    "default_steps": {
+     "claude": 0,
+     "codex": 1
+    },
+    "open_steps": 8
+   },
+   "control": "running",
+   "control_route": {
+    "deliverable": true,
+    "reason": null
+   },
+   "id": "estate-sweep-followups",
+   "models": [],
+   "orchestrator": {
+    "agent": "claude",
+    "host": "workstation",
+    "session": "bd15b3df-4c89-475f-a072-ecab3993e765"
+   },
+   "priority": 10,
+   "questions_open": 0,
+   "released": [],
+   "seen": {
+    "id": "estate-sweep-followups",
+    "kind": "registered",
+    "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+    "plan_revision": "8011440a52a28e21"
+   },
+   "source": "registered",
+   "state": "active",
+   "steps": [
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 1"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 2"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 3"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 4"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 5"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 6"
+    },
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 7"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 8"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 9"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 10"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 11"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 16,
+       "left_pct": [
+        1,
+        5
+       ]
+      },
+      "codex": {
+       "basis": "default",
+       "history": 0,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "monitor",
+     "status": "pending",
+     "title": "Step 12"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 17,
+       "left_pct": [
+        2,
+        9
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 3,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "build",
+     "status": "pending",
+     "title": "Step 13"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 14"
+    },
+    {
+     "cancel": {
+      "at": "2026-11-17T05:40:14Z",
+      "by": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+      "notice": "the stop notice was not sent: the caller is the session that owns the card",
+      "reason": "Redacted reason 44."
+     },
+     "kind": "ops",
+     "status": "cancelled",
+     "title": "Step 15"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Lewis answers q-76ebae90165b4404ba7034a6a172adc3: step 16"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 17"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 18"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 19"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 20"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 21"
+    }
+   ],
+   "title": "Estate sweep follow-ups: 439 baseline findings triaged (366 known, 5 actionable)",
+   "unrecognized": null,
+   "updated_at": "2026-11-17T07:54:07Z"
+  },
+  {
+   "burn_to_finish": {
+    "basis": "measured",
+    "claude_pct": [
+     5,
+     10
+    ],
+    "codex_pct": [
+     2,
+     2
+    ],
+    "default_steps": {
+     "claude": 0,
+     "codex": 0
+    },
+    "open_steps": 4
+   },
+   "control": "running",
+   "control_route": {
+    "deliverable": true,
+    "reason": null
+   },
+   "id": "forge-review-features",
+   "models": [],
+   "orchestrator": {
+    "agent": "claude",
+    "host": "workstation",
+    "session": "00d384c7-67e7-43ce-82b9-4ec535dd4c0f"
+   },
+   "priority": 10,
+   "questions_open": 0,
+   "released": [],
+   "seen": {
+    "id": "forge-review-features",
+    "kind": "registered",
+    "owner": "claude:00d384c7-67e7-43ce-82b9-4ec535dd4c0f",
+    "plan_revision": "904c57709ae19fef"
+   },
+   "source": "registered",
+   "state": "active",
+   "steps": [
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 1"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 2"
+    },
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 3"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 4"
+    },
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 5"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 6"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 7"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "review",
+     "note": "Redacted note 45.",
+     "status": "blocked",
+     "title": "Step 8"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 9"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 10"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 11"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": {
+       "claude_pct": null,
+       "codex_pct": null
+      }
+     },
+     "kind": "review",
+     "status": "running",
+     "title": "Step 12"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 13"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 14"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": {
+       "claude_pct": null,
+       "codex_pct": null
+      }
+     },
+     "kind": "ship",
+     "status": "running",
+     "title": "Step 15"
+    }
+   ],
+   "title": "Review service: scanners, learnings, security watch, blast radius",
+   "unrecognized": null,
+   "updated_at": "2026-11-17T07:55:59Z"
+  },
+  {
+   "burn_to_finish": {
+    "basis": "measured",
+    "claude_pct": [
+     3,
+     7
+    ],
+    "codex_pct": [
+     3.5,
+     5
+    ],
+    "default_steps": {
+     "claude": 0,
+     "codex": 0
+    },
+    "open_steps": 4
+   },
+   "control": "running",
+   "control_route": {
+    "deliverable": true,
+    "reason": null
+   },
+   "id": "gitea-28",
+   "models": [],
+   "orchestrator": {
+    "agent": "claude",
+    "host": "workstation",
+    "session": "bd15b3df-4c89-475f-a072-ecab3993e765"
+   },
+   "priority": 10,
+   "questions_open": 1,
+   "released": [],
+   "seen": {
+    "id": "gitea-28",
+    "kind": "registered",
+    "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+    "plan_revision": "36261783bb56c57a"
+   },
+   "source": "registered",
+   "state": "active",
+   "steps": [
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 1"
+    },
+    {
+     "kind": "research",
+     "status": "done",
+     "title": "Step 2"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 3"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 4"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 5"
+    },
+    {
+     "cancel": {
+      "at": "2026-11-16T16:47:33Z",
+      "by": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+      "notice": "the stop notice was not sent: the caller is the session that owns the card",
+      "reason": "Redacted reason 46."
+     },
+     "kind": "fix",
+     "status": "cancelled",
+     "title": "Step 6"
+    },
+    {
+     "cancel": {
+      "at": "2026-11-16T16:47:33Z",
+      "by": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+      "notice": "the stop notice was not sent: the caller is the session that owns the card",
+      "reason": "Redacted reason 47."
+     },
+     "kind": "fix",
+     "status": "cancelled",
+     "title": "Step 7"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 8"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 9"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 10"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 5,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ops",
+     "status": "pending",
+     "title": "Step 11"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 12"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 13"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 14"
+    },
+    {
+     "cancel": {
+      "at": "2026-11-16T16:47:33Z",
+      "by": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+      "notice": "the stop notice was not sent: the caller is the session that owns the card",
+      "reason": "Redacted reason 48."
+     },
+     "kind": "research",
+     "status": "cancelled",
+     "title": "Step 15"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 16"
+    },
+    {
+     "cancel": {
+      "at": "2026-11-16T16:47:33Z",
+      "by": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+      "notice": "the stop notice was not sent: the caller is the session that owns the card",
+      "reason": "Redacted reason 49."
+     },
+     "kind": "build",
+     "status": "cancelled",
+     "title": "Step 17"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 18"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 19"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 20"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 21"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 22"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 23"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 24"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 25"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 26"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 27"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 28"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 29"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 30"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": {
+       "claude_pct": 9,
+       "codex_pct": 1
+      }
+     },
+     "kind": "ship",
+     "status": "running",
+     "title": "Step 31"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 32"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 8,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 6,
+       "left_pct": [
+        2.5,
+        3
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "research",
+     "note": "Redacted note 50.",
+     "status": "blocked",
+     "title": "Step 33"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 34"
+    },
+    {
+     "cancel": {
+      "at": "2026-11-17T08:00:01Z",
+      "by": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+      "notice": "the stop notice was not sent: the caller is the session that owns the card",
+      "reason": null
+     },
+     "kind": "fix",
+     "status": "cancelled",
+     "title": "Step 35"
+    },
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 36"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Lewis answers q-dcfdf7b97b584fcc9c378946fd449b52: step 37"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 23,
+       "left_pct": [
+        1,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 6,
+       "left_pct": [
+        0,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "fix",
+     "status": "waiting",
+     "title": "Lewis answers q-9be3a95ac69945f2b66aaec1b1c648a0: step 38"
+    },
+    {
+     "cancel": {
+      "at": "2026-11-17T08:00:01Z",
+      "by": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+      "notice": "the stop notice was not sent: the caller is the session that owns the card",
+      "reason": null
+     },
+     "kind": "fix",
+     "status": "cancelled",
+     "title": "Lewis answers q-4d4b2d2a10a6465f9c4aea1259738f19: step 39"
+    },
+    {
+     "kind": "research",
+     "status": "done",
+     "title": "Step 40"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 41"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 42"
+    }
+   ],
+   "title": "Gitea 28.4.0 live since 2026-11-28 11:24 UTC: post checks passed, follow-ups open",
+   "unrecognized": null,
+   "updated_at": "2026-11-17T08:00:01Z"
+  },
+  {
+   "burn_to_finish": {
+    "basis": "measured",
+    "claude_pct": [
+     4,
+     8
+    ],
+    "codex_pct": [
+     4,
+     4
+    ],
+    "default_steps": {
+     "claude": 0,
+     "codex": 0
+    },
+    "open_steps": 4
+   },
+   "control": "running",
+   "control_route": {
+    "deliverable": true,
+    "reason": null
+   },
+   "id": "gitea-backup",
+   "models": [],
+   "orchestrator": {
+    "agent": "claude",
+    "host": "workstation",
+    "session": "9b48ec69f0214565927f86267add6585"
+   },
+   "priority": 10,
+   "questions_open": 0,
+   "released": [],
+   "seen": {
+    "id": "gitea-backup",
+    "kind": "registered",
+    "owner": "claude:9b48ec69f0214565927f86267add6585",
+    "plan_revision": "757b295df31e60e9"
+   },
+   "source": "registered",
+   "state": "active",
+   "steps": [
+    {
+     "kind": "research",
+     "status": "done",
+     "title": "Step 1"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 2"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 3"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 4"
+    },
+    {
+     "kind": "research",
+     "status": "done",
+     "title": "Step 5"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 6"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 7"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 8"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 9"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 10"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 11"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 12"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 5,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ops",
+     "status": "pending",
+     "title": "Step 13"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 5,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ops",
+     "status": "pending",
+     "title": "Step 14"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 15"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 16"
+    },
+    {
+     "cancel": {
+      "at": "2026-11-17T07:56:23Z",
+      "by": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+      "notice": "the stop notice was not sent: no duplex broker is configured (ORACLE_DUPLEX_URL)",
+      "reason": null
+     },
+     "kind": "ops",
+     "status": "cancelled",
+     "title": "Step 17"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 5,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ops",
+     "status": "pending",
+     "title": "Step 18"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "review",
+     "status": "pending",
+     "title": "Step 19"
+    }
+   ],
+   "title": "Nightly Gitea backup: small DB copy plus config, restore-tested",
+   "unrecognized": null,
+   "updated_at": "2026-11-17T07:56:23Z"
+  },
+  {
+   "burn_to_finish": {
+    "basis": "measured",
+    "claude_pct": [
+     4.5,
+     14
+    ],
+    "codex_pct": [
+     2,
+     2
+    ],
+    "default_steps": {
+     "claude": 0,
+     "codex": 0
+    },
+    "open_steps": 3
+   },
+   "control": "running",
+   "control_route": {
+    "deliverable": true,
+    "reason": null
+   },
+   "id": "storage-demo",
+   "models": [],
+   "orchestrator": {
+    "agent": "claude",
+    "host": "workstation",
+    "session": "9b48ec69f0214565927f86267add6585"
+   },
+   "priority": 10,
+   "questions_open": 0,
+   "released": [],
+   "seen": {
+    "id": "storage-demo",
+    "kind": "registered",
+    "owner": "claude:9b48ec69f0214565927f86267add6585",
+    "plan_revision": "4e7bf477124d859d"
+   },
+   "source": "registered",
+   "state": "active",
+   "steps": [
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 1"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 2"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 3"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 4"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 5"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 5,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ops",
+     "note": "Redacted note 51.",
+     "status": "blocked",
+     "title": "Step 6"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 7"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 17,
+       "left_pct": [
+        2,
+        9
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 3,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "build",
+     "status": "pending",
+     "title": "Step 8"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 9"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 10"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 11"
+    },
+    {
+     "kind": "research",
+     "status": "done",
+     "title": "Step 12"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 13"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 14"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 15"
+    },
+    {
+     "kind": "build",
+     "status": "done",
+     "title": "Step 16"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 17"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 18"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 19"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 20"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 21"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 22"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 23"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Lewis answers q-65aeac26f3184c1f921179c0b0fc9337: step 24"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 25"
+    },
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 26"
+    }
+   ],
+   "title": "Model host storage: builds and data default to the large drives",
+   "unrecognized": null,
+   "updated_at": "2026-11-17T06:43:30Z"
+  },
+  {
+   "burn_to_finish": {
+    "basis": "measured",
+    "claude_pct": [
+     1,
+     2
+    ],
+    "codex_pct": [
+     1,
+     1
+    ],
+    "default_steps": {
+     "claude": 0,
+     "codex": 0
+    },
+    "open_steps": 2
+   },
+   "control": "running",
+   "control_route": {
+    "deliverable": true,
+    "reason": null
+   },
+   "id": "heartbeat-grouping",
+   "models": [],
+   "orchestrator": {
+    "agent": "claude",
+    "host": "workstation",
+    "session": "bd15b3df-4c89-475f-a072-ecab3993e765"
+   },
+   "priority": 10,
+   "questions_open": 0,
+   "released": [],
+   "seen": {
+    "id": "heartbeat-grouping",
+    "kind": "registered",
+    "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+    "plan_revision": "f05d650ecd5a827e"
+   },
+   "source": "registered",
+   "state": "active",
+   "steps": [
+    {
+     "kind": "ops",
+     "status": "done",
+     "title": "Step 1"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 2"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 5,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ops",
+     "status": "pending",
+     "title": "Step 3"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 4"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 5"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Lewis answers q-d3bdf1cfea0244198b9d2c021f16a7d9: step 6"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": {
+       "claude_pct": 3,
+       "codex_pct": 1
+      }
+     },
+     "kind": "review",
+     "status": "running",
+     "title": "Step 7"
+    }
+   ],
+   "title": "Estate heartbeat: grouped, rate-limited backups alerts and backups-VM pings",
+   "unrecognized": null,
+   "updated_at": "2026-11-17T07:14:38Z"
+  },
+  {
+   "burn_to_finish": {
+    "basis": "measured",
+    "claude_pct": [
+     2,
+     9
+    ],
+    "codex_pct": [
+     1,
+     1
+    ],
+    "default_steps": {
+     "claude": 0,
+     "codex": 0
+    },
+    "open_steps": 1
+   },
+   "control": "running",
+   "control_route": {
+    "deliverable": true,
+    "reason": null
+   },
+   "id": "hillclimb-skill",
+   "models": [],
+   "orchestrator": {
+    "agent": "claude",
+    "host": "workstation",
+    "session": "bd15b3df-4c89-475f-a072-ecab3993e765"
+   },
+   "priority": 10,
+   "questions_open": 0,
+   "released": [],
+   "seen": {
+    "id": "hillclimb-skill",
+    "kind": "registered",
+    "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+    "plan_revision": "2cc6dd8fee30fc92"
+   },
+   "source": "registered",
+   "state": "active",
+   "steps": [
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 1"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 2"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 17,
+       "left_pct": [
+        2,
+        9
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 3,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": {
+       "claude_pct": null,
+       "codex_pct": null
+      }
+     },
+     "kind": "build",
+     "status": "running",
+     "title": "Step 3"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 4"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 5"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 6"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 7"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 8"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 9"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 10"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 11"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 12"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 13"
+    }
+   ],
+   "title": "Hill-climb skill for coding and UI work, starting with a grill",
+   "unrecognized": null,
+   "updated_at": "2026-11-17T07:55:38Z"
+  },
+  {
+   "burn_to_finish": {
+    "basis": "measured",
+    "claude_pct": [
+     4.5,
+     9
+    ],
+    "codex_pct": [
+     0,
+     0
+    ],
+    "default_steps": {
+     "claude": 0,
+     "codex": 0
+    },
+    "open_steps": 3
+   },
+   "control": "running",
+   "control_route": {
+    "deliverable": true,
+    "reason": null
+   },
+   "id": "merge-queue",
+   "models": [],
+   "orchestrator": {
+    "agent": "claude",
+    "host": "workstation",
+    "session": "bd15b3df-4c89-475f-a072-ecab3993e765"
+   },
+   "priority": 10,
+   "questions_open": 0,
+   "released": [],
+   "seen": {
+    "id": "merge-queue",
+    "kind": "registered",
+    "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+    "plan_revision": "5344c5c3fc51f2cf"
+   },
+   "source": "registered",
+   "state": "active",
+   "steps": [
+    {
+     "kind": "research",
+     "status": "done",
+     "title": "Step 1"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "note": "Redacted note 52.",
+     "status": "blocked",
+     "title": "Step 2"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 3"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 4"
+    }
+   ],
+   "title": "Merge queue: forge main only moves to green commits",
+   "unrecognized": null,
+   "updated_at": "2026-11-16T15:07:19Z"
+  },
+  {
+   "burn_to_finish": {
+    "basis": "measured",
+    "claude_pct": [
+     3,
+     8
+    ],
+    "codex_pct": [
+     1,
+     3
+    ],
+    "default_steps": {
+     "claude": 0,
+     "codex": 0
+    },
+    "open_steps": 3
+   },
+   "control": "running",
+   "control_route": {
+    "deliverable": true,
+    "reason": null
+   },
+   "id": "overnight-close",
+   "models": [],
+   "orchestrator": {
+    "agent": "claude",
+    "host": "workstation",
+    "session": "bd15b3df-4c89-475f-a072-ecab3993e765"
+   },
+   "priority": 10,
+   "questions_open": 0,
+   "released": [],
+   "seen": {
+    "id": "overnight-close",
+    "kind": "registered",
+    "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+    "plan_revision": "eea9ac2665fafc51"
+   },
+   "source": "registered",
+   "state": "active",
+   "steps": [
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 1"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "review",
+     "status": "pending",
+     "title": "Step 2"
+    },
+    {
+     "cancel": {
+      "at": "2026-11-17T05:57:00Z",
+      "by": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+      "notice": "the stop notice was not sent: the caller is the session that owns the card",
+      "reason": "Redacted reason 53."
+     },
+     "kind": "fix",
+     "status": "cancelled",
+     "title": "Step 3"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 23,
+       "left_pct": [
+        1,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 6,
+       "left_pct": [
+        0,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "fix",
+     "status": "pending",
+     "title": "Step 4"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 23,
+       "left_pct": [
+        1,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 6,
+       "left_pct": [
+        0,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "fix",
+     "note": "Redacted note 54.",
+     "status": "blocked",
+     "title": "Step 5"
+    }
+   ],
+   "title": "Overnight close: checkup and agent-memory review after the current work",
+   "unrecognized": null,
+   "updated_at": "2026-11-17T05:57:00Z"
+  },
+  {
+   "burn_to_finish": {
+    "basis": "measured",
+    "claude_pct": [
+     18,
+     42
+    ],
+    "codex_pct": [
+     1,
+     2
+    ],
+    "default_steps": {
+     "claude": 0,
+     "codex": 0
+    },
+    "open_steps": 12
+   },
+   "control": "running",
+   "control_route": {
+    "deliverable": true,
+    "reason": null
+   },
+   "id": "oversight-features",
+   "models": [],
+   "orchestrator": {
+    "agent": "claude",
+    "host": "workstation",
+    "session": "bd15b3df-4c89-475f-a072-ecab3993e765"
+   },
+   "priority": 10,
+   "questions_open": 1,
+   "released": [],
+   "seen": {
+    "id": "oversight-features",
+    "kind": "registered",
+    "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+    "plan_revision": "627d6c6f1a01b0f3"
+   },
+   "source": "registered",
+   "state": "active",
+   "steps": [
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 1"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 2"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 17,
+       "left_pct": [
+        2,
+        9
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 3,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "build",
+     "status": "pending",
+     "title": "Step 3"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 4"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 5"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 6"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 7"
+    },
+    {
+     "kind": "research",
+     "status": "done",
+     "title": "Step 8"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 9"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 23,
+       "left_pct": [
+        1,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 6,
+       "left_pct": [
+        0,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "fix",
+     "status": "pending",
+     "title": "Step 10"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 11"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 12"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 13"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 14"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 15"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 16"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Lewis answers q-fbe3d5f59433459ebaf5b1fa3ad99c8a: step 17"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 18"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "note": "Redacted note 55.",
+     "status": "blocked",
+     "title": "Step 19"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "waiting",
+     "title": "Lewis answers q-b73a00c0d36d4888aac97dbfa32741ff: step 20"
+    }
+   ],
+   "title": "Oversight features: work never sits unseen or mislabelled",
+   "unrecognized": null,
+   "updated_at": "2026-11-17T06:39:04Z"
+  },
+  {
+   "burn_to_finish": {
+    "basis": "default",
+    "claude_pct": [
+     32.5,
+     71
+    ],
+    "codex_pct": [
+     15,
+     18
+    ],
+    "default_steps": {
+     "claude": 0,
+     "codex": 1
+    },
+    "open_steps": 28
+   },
+   "control": "running",
+   "control_route": {
+    "deliverable": true,
+    "reason": null
+   },
+   "id": "rsi-harness-approver",
+   "models": [],
+   "orchestrator": {
+    "agent": "claude",
+    "host": "workstation",
+    "session": "bd15b3df-4c89-475f-a072-ecab3993e765"
+   },
+   "priority": 10,
+   "questions_open": 2,
+   "released": [],
+   "seen": {
+    "id": "rsi-harness-approver",
+    "kind": "registered",
+    "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+    "plan_revision": "02553a74468b7b9e"
+   },
+   "source": "registered",
+   "state": "active",
+   "steps": [
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 1"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 2"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 3"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 4"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 5"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 6"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 5,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ops",
+     "status": "pending",
+     "title": "Step 7"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "review",
+     "status": "pending",
+     "title": "Step 8"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 8,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 6,
+       "left_pct": [
+        2.5,
+        3
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "research",
+     "status": "pending",
+     "title": "Step 9"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 10"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 11"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "note": "Redacted note 56.",
+     "status": "blocked",
+     "title": "Step 12"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 5,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ops",
+     "note": "Redacted note 57.",
+     "status": "blocked",
+     "title": "Step 13"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 14"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 15"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 5,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ops",
+     "status": "pending",
+     "title": "Step 16"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 16,
+       "left_pct": [
+        1,
+        5
+       ]
+      },
+      "codex": {
+       "basis": "default",
+       "history": 0,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "monitor",
+     "status": "pending",
+     "title": "Step 17"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 23,
+       "left_pct": [
+        1,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 6,
+       "left_pct": [
+        0,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "fix",
+     "status": "pending",
+     "title": "Step 18"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "review",
+     "status": "pending",
+     "title": "Step 19"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 20"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "review",
+     "status": "pending",
+     "title": "Step 21"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 22"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 8,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 6,
+       "left_pct": [
+        2.5,
+        3
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "research",
+     "status": "pending",
+     "title": "Step 23"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 24"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "review",
+     "status": "pending",
+     "title": "Step 25"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "review",
+     "status": "pending",
+     "title": "Step 26"
+    },
+    {
+     "cancel": {
+      "at": "2026-11-17T08:00:02Z",
+      "by": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+      "notice": "the stop notice was not sent: the caller is the session that owns the card",
+      "reason": null
+     },
+     "kind": "ship",
+     "status": "cancelled",
+     "title": "Lewis answers q-ea48c824a9ef47868bc89dbc2e56b636: step 27"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "waiting",
+     "title": "Lewis answers q-13bac53c61fa402d907c62c3f0765cb0: step 28"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Lewis answers q-83aa84e3f17344f79c5c6a36cda617df: step 29"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": {
+       "claude_pct": 7,
+       "codex_pct": 1
+      }
+     },
+     "kind": "ship",
+     "status": "running",
+     "title": "Step 30"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 23,
+       "left_pct": [
+        1,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 6,
+       "left_pct": [
+        0,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "fix",
+     "status": "waiting",
+     "title": "Lewis answers q-f267562c4c3a491cb0a95c37241a5eef: step 31"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        0,
+        1
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": {
+       "claude_pct": 1,
+       "codex_pct": null
+      }
+     },
+     "kind": "review",
+     "status": "running",
+     "title": "Step 32"
+    }
+   ],
+   "title": "RSI Harness Approver: reviews harness and tool changes against what they protect",
+   "unrecognized": null,
+   "updated_at": "2026-11-17T08:00:02Z"
+  },
+  {
+   "burn_to_finish": {
+    "basis": "default",
+    "claude_pct": [
+     14,
+     38
+    ],
+    "codex_pct": [
+     8.5,
+     13
+    ],
+    "default_steps": {
+     "claude": 0,
+     "codex": 2
+    },
+    "open_steps": 14
+   },
+   "control": "running",
+   "control_route": {
+    "deliverable": true,
+    "reason": null
+   },
+   "id": "security-watch-backlog",
+   "models": [],
+   "orchestrator": {
+    "agent": "claude",
+    "host": "workstation",
+    "session": "9b48ec69f0214565927f86267add6585"
+   },
+   "priority": 10,
+   "questions_open": 0,
+   "released": [],
+   "seen": {
+    "id": "security-watch-backlog",
+    "kind": "registered",
+    "owner": "claude:9b48ec69f0214565927f86267add6585",
+    "plan_revision": "848664b34e5a974a"
+   },
+   "source": "registered",
+   "state": "active",
+   "steps": [
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 1"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 2"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "review",
+     "status": "pending",
+     "title": "Step 3"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 4"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 5"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 23,
+       "left_pct": [
+        1,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 6,
+       "left_pct": [
+        0,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "fix",
+     "status": "pending",
+     "title": "Step 6"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 16,
+       "left_pct": [
+        1,
+        5
+       ]
+      },
+      "codex": {
+       "basis": "default",
+       "history": 0,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "monitor",
+     "status": "pending",
+     "title": "Step 7"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "review",
+     "status": "pending",
+     "title": "Step 8"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 9"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 16,
+       "left_pct": [
+        1,
+        5
+       ]
+      },
+      "codex": {
+       "basis": "default",
+       "history": 0,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "monitor",
+     "status": "pending",
+     "title": "Step 10"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "review",
+     "status": "pending",
+     "title": "Step 11"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 12"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 23,
+       "left_pct": [
+        1,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 6,
+       "left_pct": [
+        0,
+        1
+       ]
+      },
+      "so_far": {
+       "claude_pct": null,
+       "codex_pct": null
+      }
+     },
+     "kind": "fix",
+     "status": "running",
+     "title": "Step 13"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "review",
+     "status": "pending",
+     "title": "Step 14"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 23,
+       "left_pct": [
+        1,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 6,
+       "left_pct": [
+        0,
+        1
+       ]
+      },
+      "so_far": {
+       "claude_pct": null,
+       "codex_pct": null
+      }
+     },
+     "kind": "fix",
+     "status": "running",
+     "title": "Step 15"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 23,
+       "left_pct": [
+        1,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 6,
+       "left_pct": [
+        0,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "fix",
+     "status": "pending",
+     "title": "Step 16"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 17"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 18"
+    },
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 19"
+    },
+    {
+     "kind": "monitor",
+     "status": "done",
+     "title": "Step 20"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 21"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "review",
+     "status": "pending",
+     "title": "Step 22"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 23"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "status": "pending",
+     "title": "Step 24"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 25"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 26"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 27"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Step 28"
+    },
+    {
+     "kind": "review",
+     "status": "done",
+     "title": "Step 29"
+    },
+    {
+     "kind": "fix",
+     "status": "done",
+     "title": "Lewis answers q-c9a426367c0c43fd85615750f1b882d8: step 30"
+    },
+    {
+     "kind": "ship",
+     "status": "done",
+     "title": "Step 31"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 8,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 6,
+       "left_pct": [
+        1.5,
+        2
+       ]
+      },
+      "so_far": {
+       "claude_pct": 3,
+       "codex_pct": 1
+      }
+     },
+     "kind": "research",
+     "status": "running",
+     "title": "Step 32"
+    }
+   ],
+   "title": "Security watch backlog: 0 major, 89 minor open (run 8, 2026-11-28)",
+   "unrecognized": null,
+   "updated_at": "2026-11-17T07:57:14Z"
+  },
+  {
+   "burn_to_finish": {
+    "basis": "measured",
+    "claude_pct": [
+     4.5,
+     11
+    ],
+    "codex_pct": [
+     1,
+     3
+    ],
+    "default_steps": {
+     "claude": 0,
+     "codex": 0
+    },
+    "open_steps": 4
+   },
+   "control": "running",
+   "control_route": {
+    "deliverable": true,
+    "reason": null
+   },
+   "id": "session-halt",
+   "models": [],
+   "orchestrator": {
+    "agent": "claude",
+    "host": "workstation",
+    "session": "9b48ec69f0214565927f86267add6585"
+   },
+   "priority": 10,
+   "questions_open": 0,
+   "released": [],
+   "seen": {
+    "id": "session-halt",
+    "kind": "registered",
+    "owner": "claude:9b48ec69f0214565927f86267add6585",
+    "plan_revision": "9db3176daf78e835"
+   },
+   "source": "registered",
+   "state": "blocked",
+   "steps": [
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 41,
+       "left_pct": [
+        1,
+        2
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        1,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "review",
+     "note": "Redacted note 58.",
+     "status": "blocked",
+     "title": "Step 1"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 23,
+       "left_pct": [
+        1,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 6,
+       "left_pct": [
+        0,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "fix",
+     "note": "Redacted note 59.",
+     "status": "blocked",
+     "title": "Step 2"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 24,
+       "left_pct": [
+        1.5,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 4,
+       "left_pct": [
+        0,
+        0
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "ship",
+     "note": "Redacted note 60.",
+     "status": "blocked",
+     "title": "Step 3"
+    },
+    {
+     "burn": {
+      "claude": {
+       "basis": "measured",
+       "history": 23,
+       "left_pct": [
+        1,
+        3
+       ]
+      },
+      "codex": {
+       "basis": "measured",
+       "history": 6,
+       "left_pct": [
+        0,
+        1
+       ]
+      },
+      "so_far": null
+     },
+     "kind": "fix",
+     "note": "Redacted note 61.",
+     "status": "blocked",
+     "title": "Step 4"
+    }
+   ],
+   "title": "Session halt: one session-owner registry, a halt that holds, and its hook install",
+   "unrecognized": null,
+   "updated_at": "2026-11-17T07:14:38Z"
+  }
+ ],
+ "questions": [
+  {
+   "answer": null,
+   "asked_at": "2026-11-17T07:54:02Z",
+   "header": "RSI ACLs",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 62.",
+     "label": "No ACLs (Recommended)"
+    },
+    {
+     "description": "Redacted description 63.",
+     "label": "Keep the ACLs"
+    }
+   ],
+   "oracle": null,
+   "project": "rsi-harness-approver",
+   "qid": "q-f267562c4c3a491cb0a95c37241a5eef",
+   "question": "Redacted question 64.",
+   "state": "open"
+  },
+  {
+   "answer": {
+    "at": "2026-11-17T07:40:42Z",
+    "by": "session",
+    "labels": [],
+    "own": "Redacted answer."
+   },
+   "asked_at": "2026-11-17T07:27:27Z",
+   "header": "iLO broker",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 66.",
+     "label": "Approved"
+    },
+    {
+     "description": "Redacted description 67.",
+     "label": "Later"
+    }
+   ],
+   "oracle": null,
+   "project": "estate-sweep-followups",
+   "qid": "q-0128d5751ee94a27a1d6b9f15658b227",
+   "question": "Redacted question 68.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-17T07:55:00Z",
+    "by": "session",
+    "labels": [],
+    "own": "Redacted answer."
+   },
+   "asked_at": "2026-11-17T07:16:41Z",
+   "header": "OpenCode install",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 70.",
+     "label": "Installed"
+    },
+    {
+     "description": "Redacted description 71.",
+     "label": "Later"
+    }
+   ],
+   "oracle": null,
+   "project": "harness-fixes",
+   "qid": "q-4322391fd6fd4f2abfbed91164f197df",
+   "question": "Redacted question 72.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-17T07:40:43Z",
+    "by": "session",
+    "labels": [],
+    "own": "Redacted answer."
+   },
+   "asked_at": "2026-11-17T07:14:38Z",
+   "header": "Broker update",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 74.",
+     "label": "Approved"
+    },
+    {
+     "description": "Redacted description 75.",
+     "label": "Later"
+    }
+   ],
+   "oracle": null,
+   "project": "gitea-28",
+   "qid": "q-3178649f1dd34d32b13eb7757be7214d",
+   "question": "Redacted question 76.",
+   "state": "answered"
+  },
+  {
+   "answer": null,
+   "asked_at": "2026-11-17T07:14:14Z",
+   "header": "Meta capture",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 77.",
+     "label": "Saved"
+    },
+    {
+     "description": "Redacted description 78.",
+     "label": "Later"
+    }
+   ],
+   "oracle": null,
+   "project": "cliproxy-meta-chat",
+   "qid": "q-27f02bd63e764279a05a70dda76d6157",
+   "question": "Redacted question 79.",
+   "state": "open"
+  },
+  {
+   "answer": {
+    "at": "2026-11-17T07:14:14Z",
+    "by": "session",
+    "labels": [],
+    "own": "Redacted answer."
+   },
+   "asked_at": "2026-11-17T07:08:42Z",
+   "header": "Meta capture",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 81.",
+     "label": "Saved"
+    },
+    {
+     "description": "Redacted description 82.",
+     "label": "Later"
+    }
+   ],
+   "oracle": null,
+   "project": "cliproxy-meta-chat",
+   "qid": "q-dfe842565f71465f9c5fa400d88ae2cc",
+   "question": "Redacted question 83.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-17T07:08:42Z",
+    "by": "session",
+    "labels": [],
+    "own": "Redacted answer."
+   },
+   "asked_at": "2026-11-17T07:01:46Z",
+   "header": "Meta capture",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 85.",
+     "label": "Saved"
+    },
+    {
+     "description": "Redacted description 86.",
+     "label": "Later"
+    }
+   ],
+   "oracle": null,
+   "project": "cliproxy-meta-chat",
+   "qid": "q-4b2266261c6b41dd8fb176b3003f6635",
+   "question": "Redacted question 87.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-17T07:01:17Z",
+    "by": "session",
+    "labels": [],
+    "own": "Redacted answer."
+   },
+   "asked_at": "2026-11-17T06:43:55Z",
+   "header": "Meta cookie",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 89.",
+     "label": "316 characters"
+    },
+    {
+     "description": "Redacted description 90.",
+     "label": "Another length"
+    }
+   ],
+   "oracle": null,
+   "project": "cliproxy-meta-chat",
+   "qid": "q-015d36cea80843e1bf54308ba3c7b8cd",
+   "question": "Redacted question 91.",
+   "state": "answered"
+  },
+  {
+   "answer": null,
+   "asked_at": "2026-11-17T06:38:59Z",
+   "header": "Merge queue",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 92.",
+     "label": "Enroll now (Recommended)"
+    },
+    {
+     "description": "Redacted description 93.",
+     "label": "Later"
+    }
+   ],
+   "oracle": null,
+   "project": "oversight-features",
+   "qid": "q-b73a00c0d36d4888aac97dbfa32741ff",
+   "question": "Redacted question 94.",
+   "state": "open"
+  },
+  {
+   "answer": {
+    "at": "2026-11-17T06:30:19Z",
+    "by": "lewis",
+    "labels": [
+     "You read it in DevTools (Recommended)"
+    ],
+    "own": null
+   },
+   "asked_at": "2026-11-17T06:29:21Z",
+   "header": "Meta cookie",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 95.",
+     "label": "You read it in DevTools (Recommended)"
+    },
+    {
+     "description": "Redacted description 96.",
+     "label": "Bonsai via OpenCode does it"
+    },
+    {
+     "description": "Redacted description 97.",
+     "label": "Skip the length"
+    }
+   ],
+   "oracle": null,
+   "project": "cliproxy-meta-chat",
+   "qid": "q-26381a6d85954e07b1bda043e5d57e81",
+   "question": "Redacted question 98.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-17T06:30:49Z",
+    "by": "lewis",
+    "labels": [
+     "Nothing to change"
+    ],
+    "own": null
+   },
+   "asked_at": "2026-11-17T06:21:42Z",
+   "header": "Nav v7",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 99.",
+     "label": "Nothing to change"
+    },
+    {
+     "description": "Redacted description 100.",
+     "label": "Change something"
+    }
+   ],
+   "oracle": null,
+   "project": "console-navigation",
+   "qid": "q-c2ee6d7b57174932b7c0ce5cc6489760",
+   "question": "Redacted question 101.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-17T06:21:38Z",
+    "by": "lewis",
+    "labels": [
+     "Land it, set the flag (Recommended)"
+    ],
+    "own": null
+   },
+   "asked_at": "2026-11-17T06:19:58Z",
+   "header": "OpenCode",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 102.",
+     "label": "Land it, set the flag (Recommended)"
+    },
+    {
+     "description": "Redacted description 103.",
+     "label": "Land it as is"
+    },
+    {
+     "description": "Redacted description 104.",
+     "label": "I'll review the branch first"
+    }
+   ],
+   "oracle": null,
+   "project": "harness-fixes",
+   "qid": "q-08deea8d621c415eb5ce307d6ca416c6",
+   "question": "Redacted question 105.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-17T06:22:33Z",
+    "by": "lewis",
+    "labels": [
+     "Also a library of winning edits"
+    ],
+    "own": null
+   },
+   "asked_at": "2026-11-17T06:06:49Z",
+   "header": "Reuse",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 106.",
+     "label": "Landed change plus the log (Recommended)"
+    },
+    {
+     "description": "Redacted description 107.",
+     "label": "Also a library of winning edits"
+    },
+    {
+     "description": "Redacted description 108.",
+     "label": "Only the landed change"
+    }
+   ],
+   "oracle": null,
+   "project": "hillclimb-skill",
+   "qid": "q-ec9e45d776c64647b144b375da44a62d",
+   "question": "Redacted question 109.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-17T06:23:26Z",
+    "by": "lewis",
+    "labels": [
+     "Gates and held-out check (Recommended)"
+    ],
+    "own": null
+   },
+   "asked_at": "2026-11-17T06:06:49Z",
+   "header": "Hard checks",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 110.",
+     "label": "Gates and held-out check (Recommended)"
+    },
+    {
+     "description": "Redacted description 111.",
+     "label": "Gates only"
+    },
+    {
+     "description": "Redacted description 112.",
+     "label": "Score only"
+    }
+   ],
+   "oracle": null,
+   "project": "hillclimb-skill",
+   "qid": "q-96a56798f3144015ac907ff8fe54f148",
+   "question": "Redacted question 113.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-17T06:23:42Z",
+    "by": "lewis",
+    "labels": [
+     "Approve (Recommended)"
+    ],
+    "own": null
+   },
+   "asked_at": "2026-11-17T06:06:17Z",
+   "header": "Merge queue",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 114.",
+     "label": "Approve (Recommended)"
+    },
+    {
+     "description": "Redacted description 115.",
+     "label": "Later"
+    }
+   ],
+   "oracle": null,
+   "project": "oversight-features",
+   "qid": "q-fbe3d5f59433459ebaf5b1fa3ad99c8a",
+   "question": "Redacted question 116.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-17T06:24:27Z",
+    "by": "lewis",
+    "labels": [
+     "Build it (Recommended)"
+    ],
+    "own": null
+   },
+   "asked_at": "2026-11-17T06:06:17Z",
+   "header": "Cancel",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 117.",
+     "label": "Build it (Recommended)"
+    },
+    {
+     "description": "Redacted description 118.",
+     "label": "Change something"
+    }
+   ],
+   "oracle": null,
+   "project": "console-inbox-fix",
+   "qid": "q-8afa48f087834f5ea4bfc72762fe5c95",
+   "question": "Redacted question 119.",
+   "state": "answered"
+  },
+  {
+   "answer": null,
+   "asked_at": "2026-11-17T06:06:17Z",
+   "header": "SECRET_KEY",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 120.",
+     "label": "Now (Recommended)"
+    },
+    {
+     "description": "Redacted description 121.",
+     "label": "At a time you name"
+    }
+   ],
+   "oracle": null,
+   "project": "gitea-28",
+   "qid": "q-9be3a95ac69945f2b66aaec1b1c648a0",
+   "question": "Redacted question 122.",
+   "state": "open"
+  },
+  {
+   "answer": {
+    "at": "2026-11-17T06:31:41Z",
+    "by": "lewis",
+    "labels": [
+     "Approve (Recommended)"
+    ],
+    "own": null
+   },
+   "asked_at": "2026-11-17T06:06:17Z",
+   "header": "Broker fixes",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 123.",
+     "label": "Approve (Recommended)"
+    },
+    {
+     "description": "Redacted description 124.",
+     "label": "Later"
+    }
+   ],
+   "oracle": null,
+   "project": "gitea-28",
+   "qid": "q-dcfdf7b97b584fcc9c378946fd449b52",
+   "question": "Redacted question 125.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-17T06:25:14Z",
+    "by": "lewis",
+    "labels": [
+     "Keep them (Recommended)"
+    ],
+    "own": null
+   },
+   "asked_at": "2026-11-17T06:06:16Z",
+   "header": "Docker images",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 126.",
+     "label": "Keep them (Recommended)"
+    },
+    {
+     "description": "Redacted description 127.",
+     "label": "Remove them too"
+    }
+   ],
+   "oracle": null,
+   "project": "storage-demo",
+   "qid": "q-65aeac26f3184c1f921179c0b0fc9337",
+   "question": "Redacted question 128.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-17T06:25:43Z",
+    "by": "lewis",
+    "labels": [
+     "A Codex task (Recommended)"
+    ],
+    "own": null
+   },
+   "asked_at": "2026-11-17T06:06:16Z",
+   "header": "personal-cpa",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 129.",
+     "label": "A Codex task (Recommended)"
+    },
+    {
+     "description": "Redacted description 130.",
+     "label": "You do it"
+    },
+    {
+     "description": "Redacted description 131.",
+     "label": "Hold the bump"
+    }
+   ],
+   "oracle": null,
+   "project": "security-watch-backlog",
+   "qid": "q-c9a426367c0c43fd85615750f1b882d8",
+   "question": "Redacted question 132.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-17T06:38:09Z",
+    "by": "session",
+    "labels": [
+     "Installed"
+    ],
+    "own": null
+   },
+   "asked_at": "2026-11-17T06:06:16Z",
+   "header": "Delegate",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 133.",
+     "label": "Installed"
+    },
+    {
+     "description": "Redacted description 134.",
+     "label": "Later"
+    }
+   ],
+   "oracle": null,
+   "project": "tracegen-drift-rollout",
+   "qid": "q-d1ea02fe348d4bfbb56f7705773afa16",
+   "question": "Redacted question 135.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-17T06:38:09Z",
+    "by": "session",
+    "labels": [
+     "Installed"
+    ],
+    "own": null
+   },
+   "asked_at": "2026-11-17T06:06:16Z",
+   "header": "Oracle CLI",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 136.",
+     "label": "Installed"
+    },
+    {
+     "description": "Redacted description 137.",
+     "label": "Later"
+    }
+   ],
+   "oracle": null,
+   "project": "oracle-rollout",
+   "qid": "q-4f1aad838bde4db2969b27694b1d7c7b",
+   "question": "Redacted question 138.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-17T06:27:55Z",
+    "by": "lewis",
+    "labels": [
+     "Release when verified (Recommended)"
+    ],
+    "own": null
+   },
+   "asked_at": "2026-11-17T06:06:16Z",
+   "header": "Stuck revert",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 139.",
+     "label": "Release when verified (Recommended)"
+    },
+    {
+     "description": "Redacted description 140.",
+     "label": "Expire after a set time"
+    },
+    {
+     "description": "Redacted description 141.",
+     "label": "Only you, by passkey"
+    }
+   ],
+   "oracle": null,
+   "project": "rsi-harness-approver",
+   "qid": "q-83aa84e3f17344f79c5c6a36cda617df",
+   "question": "Redacted question 142.",
+   "state": "answered"
+  },
+  {
+   "answer": null,
+   "asked_at": "2026-11-17T06:06:16Z",
+   "header": "RSI proxy",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 143.",
+     "label": "Done"
+    },
+    {
+     "description": "Redacted description 144.",
+     "label": "Later"
+    }
+   ],
+   "oracle": null,
+   "project": "rsi-harness-approver",
+   "qid": "q-13bac53c61fa402d907c62c3f0765cb0",
+   "question": "Redacted question 145.",
+   "state": "open"
+  },
+  {
+   "answer": {
+    "at": "2026-11-17T08:00:02Z",
+    "by": "session",
+    "labels": [],
+    "own": "Redacted answer."
+   },
+   "asked_at": "2026-11-17T06:06:16Z",
+   "header": "RSI ACLs",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 147.",
+     "label": "Done"
+    },
+    {
+     "description": "Redacted description 148.",
+     "label": "Later"
+    }
+   ],
+   "oracle": null,
+   "project": "rsi-harness-approver",
+   "qid": "q-ea48c824a9ef47868bc89dbc2e56b636",
+   "question": "Redacted question 149.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-17T06:29:17Z",
+    "by": "lewis",
+    "labels": [
+     "Disk forecast into the summary",
+     "Drop job failure emails",
+     "Recoveries to low priority",
+     "Skip hosts powered off on purpose"
+    ],
+    "own": null
+   },
+   "asked_at": "2026-11-17T06:06:16Z",
+   "header": "Heartbeat",
+   "multi": true,
+   "options": [
+    {
+     "description": "Redacted description 150.",
+     "label": "Recoveries to low priority"
+    },
+    {
+     "description": "Redacted description 151.",
+     "label": "Skip hosts powered off on purpose"
+    },
+    {
+     "description": "Redacted description 152.",
+     "label": "Disk forecast into the summary"
+    },
+    {
+     "description": "Redacted description 153.",
+     "label": "Drop job failure emails"
+    }
+   ],
+   "oracle": null,
+   "project": "heartbeat-grouping",
+   "qid": "q-d3bdf1cfea0244198b9d2c021f16a7d9",
+   "question": "Redacted question 154.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-17T06:17:09Z",
+    "by": "lewis",
+    "labels": [
+     "Broker op with passkey (Recommended)"
+    ],
+    "own": null
+   },
+   "asked_at": "2026-11-17T06:06:16Z",
+   "header": "iLO TLS",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 155.",
+     "label": "Broker op with passkey (Recommended)"
+    },
+    {
+     "description": "Redacted description 156.",
+     "label": "From dockerhpe over SSH"
+    },
+    {
+     "description": "Redacted description 157.",
+     "label": "You do it in the web UI"
+    }
+   ],
+   "oracle": null,
+   "project": "estate-sweep-followups",
+   "qid": "q-76ebae90165b4404ba7034a6a172adc3",
+   "question": "Redacted question 158.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-17T06:21:42Z",
+    "by": "session",
+    "labels": [],
+    "own": "Redacted answer."
+   },
+   "asked_at": "2026-11-17T06:06:16Z",
+   "header": "Nav mockup",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 160.",
+     "label": "Build it (Recommended)"
+    },
+    {
+     "description": "Redacted description 161.",
+     "label": "Change something"
+    }
+   ],
+   "oracle": null,
+   "project": "console-navigation",
+   "qid": "q-26beca3578c74ffe93b6df9b5c552672",
+   "question": "Redacted question 162.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-17T06:19:43Z",
+    "by": "lewis",
+    "labels": [],
+    "own": "Redacted answer."
+   },
+   "asked_at": "2026-11-17T06:06:16Z",
+   "header": "Meta cookie",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 164.",
+     "label": "316 characters"
+    },
+    {
+     "description": "Redacted description 165.",
+     "label": "Another length"
+    }
+   ],
+   "oracle": null,
+   "project": "cliproxy-meta-chat",
+   "qid": "q-fd8d286e15134d6b82609225fc893aad",
+   "question": "Redacted question 166.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-16T17:24:35Z",
+    "by": "lewis",
+    "labels": [
+     "Open the prompt (Recommended)"
+    ],
+    "own": null
+   },
+   "asked_at": "2026-11-16T17:16:04Z",
+   "header": "Kimi cookie",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 167.",
+     "label": "Open the prompt (Recommended)"
+    },
+    {
+     "description": "Redacted description 168.",
+     "label": "Later"
+    }
+   ],
+   "oracle": null,
+   "project": "cliproxy-kimi-chat",
+   "qid": "q-df2f3ed8bf614b67b1c0a39f9753adf6",
+   "question": "Redacted question 169.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-16T17:25:24Z",
+    "by": "lewis",
+    "labels": [
+     "Frame capture (Recommended)"
+    ],
+    "own": null
+   },
+   "asked_at": "2026-11-16T17:14:07Z",
+   "header": "meta.ai route",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 170.",
+     "label": "Frame capture (Recommended)"
+    },
+    {
+     "description": "Redacted description 171.",
+     "label": "Headless Chromium"
+    },
+    {
+     "description": "Redacted description 172.",
+     "label": "Leave meta disabled"
+    }
+   ],
+   "oracle": null,
+   "project": "cliproxy-meta-chat",
+   "qid": "q-b1398dcf3fa64e559c332cb8bb8854b7",
+   "question": "Redacted question 173.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-16T17:07:13Z",
+    "by": "lewis",
+    "labels": [
+     "Files in the repo's worktree (Recommended)"
+    ],
+    "own": null
+   },
+   "asked_at": "2026-11-16T17:06:28Z",
+   "header": "Hill-climb state",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 174.",
+     "label": "Files in the repo's worktree (Recommended)"
+    },
+    {
+     "description": "Redacted description 175.",
+     "label": "The oracle store"
+    },
+    {
+     "description": "Redacted description 176.",
+     "label": "No resume"
+    }
+   ],
+   "oracle": null,
+   "project": "hillclimb-skill",
+   "qid": "q-d97a0e906d48471d818572b3661bb382",
+   "question": "Redacted question 177.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-16T16:57:42Z",
+    "by": "lewis",
+    "labels": [
+     "Approve 6 and 7, reject 5 (Recommended)"
+    ],
+    "own": null
+   },
+   "asked_at": "2026-11-16T16:51:30Z",
+   "header": "Review learnings",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 178.",
+     "label": "Approve 6 and 7, reject 5 (Recommended)"
+    },
+    {
+     "description": "Redacted description 179.",
+     "label": "Approve all three"
+    },
+    {
+     "description": "Redacted description 180.",
+     "label": "Leave them"
+    }
+   ],
+   "oracle": null,
+   "project": "security-watch-backlog",
+   "qid": "q-5a9671dcd2af44f98b8bb731c2ef26bb",
+   "question": "Redacted question 181.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-16T16:42:40Z",
+    "by": "lewis",
+    "labels": [
+     "Escalate on disagreement (Recommended)"
+    ],
+    "own": null
+   },
+   "asked_at": "2026-11-16T16:37:36Z",
+   "header": "Hill-climb judge",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 182.",
+     "label": "Escalate on disagreement (Recommended)"
+    },
+    {
+     "description": "Redacted description 183.",
+     "label": "Fixed judge per run"
+    },
+    {
+     "description": "Redacted description 184.",
+     "label": "Ask me"
+    }
+   ],
+   "oracle": null,
+   "project": "hillclimb-skill",
+   "qid": "q-da6886b25c73468b9df1397617d2fffd",
+   "question": "Redacted question 185.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-16T16:43:31Z",
+    "by": "lewis",
+    "labels": [
+     "Done"
+    ],
+    "own": null
+   },
+   "asked_at": "2026-11-16T16:32:14Z",
+   "header": "Login data",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 186.",
+     "label": "Not yet"
+    },
+    {
+     "description": "Redacted description 187.",
+     "label": "Done"
+    },
+    {
+     "description": "Redacted description 188.",
+     "label": "Stop looking"
+    }
+   ],
+   "oracle": null,
+   "project": "free-logins",
+   "qid": "q-928099c6e61748a8a739656f3884d96d",
+   "question": "Redacted question 189.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-16T16:08:51Z",
+    "by": "lewis",
+    "labels": [],
+    "own": "Redacted answer."
+   },
+   "asked_at": "2026-11-16T16:07:12Z",
+   "header": "Hill-climb budget",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 191.",
+     "label": "Plan share, default 5% (Recommended)"
+    },
+    {
+     "description": "Redacted description 192.",
+     "label": "Fixed round count"
+    },
+    {
+     "description": "Redacted description 193.",
+     "label": "Asked each run"
+    }
+   ],
+   "oracle": null,
+   "project": "hillclimb-skill",
+   "qid": "q-260365a688194f4c95f37301555b2ee6",
+   "question": "Redacted question 194.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-16T16:03:26Z",
+    "by": "lewis",
+    "labels": [
+     "Draft the diff (Recommended)"
+    ],
+    "own": null
+   },
+   "asked_at": "2026-11-16T16:03:06Z",
+   "header": "Oracle hook",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 195.",
+     "label": "Draft the diff (Recommended)"
+    },
+    {
+     "description": "Redacted description 196.",
+     "label": "Not now"
+    }
+   ],
+   "oracle": null,
+   "project": "oracle-rollout",
+   "qid": "q-2bab630f84594392873e3b81f3216c15",
+   "question": "Redacted question 197.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-16T16:06:58Z",
+    "by": "lewis",
+    "labels": [],
+    "own": "Redacted answer."
+   },
+   "asked_at": "2026-11-16T16:02:05Z",
+   "header": "RSI approver",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 199.",
+     "label": "Default-deny (Recommended)"
+    },
+    {
+     "description": "Redacted description 200.",
+     "label": "Keep denylist, redesign"
+    },
+    {
+     "description": "Redacted description 201.",
+     "label": "Pause the approver"
+    }
+   ],
+   "oracle": null,
+   "project": "rsi-harness-approver",
+   "qid": "q-4a1f450de723487ebadb7f34255b377b",
+   "question": "Redacted question 202.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-16T15:41:41Z",
+    "by": "lewis",
+    "labels": [],
+    "own": "Redacted answer."
+   },
+   "asked_at": "2026-11-16T15:41:20Z",
+   "header": "R7 install",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 204.",
+     "label": "Yes, install as shown (Recommended)"
+    },
+    {
+     "description": "Redacted description 205.",
+     "label": "Not now"
+    }
+   ],
+   "oracle": null,
+   "project": "rsi-harness-approver",
+   "qid": "q-7dcfea2a64be48db8db19c23507e9f95",
+   "question": "Redacted question 206.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-16T14:16:37Z",
+    "by": "lewis",
+    "labels": [],
+    "own": "Redacted answer."
+   },
+   "asked_at": "2026-11-16T14:15:32Z",
+   "header": "Claims token",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 208.",
+     "label": "Add an observe-only identity (Recommended)"
+    },
+    {
+     "description": "Redacted description 209.",
+     "label": "Read the local queue DB"
+    },
+    {
+     "description": "Redacted description 210.",
+     "label": "Copy the owner token"
+    }
+   ],
+   "oracle": null,
+   "project": "storage-demo",
+   "qid": "q-55f5898251cd4f2ea75f43c9419d2e3c",
+   "question": "Redacted question 211.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-16T14:14:34Z",
+    "by": "lewis",
+    "labels": [],
+    "own": "Redacted answer."
+   },
+   "asked_at": "2026-11-16T14:13:14Z",
+   "header": "Cleanup apply",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 213.",
+     "label": "Yes, token and apply (Recommended)"
+    },
+    {
+     "description": "Redacted description 214.",
+     "label": "Token only, stay dry run"
+    },
+    {
+     "description": "Redacted description 215.",
+     "label": "Not now"
+    }
+   ],
+   "oracle": null,
+   "project": "storage-demo",
+   "qid": "q-3d3ff46278d3495597d0354dd526f338",
+   "question": "Redacted question 216.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-16T15:33:29Z",
+    "by": "lewis",
+    "labels": [
+     "Apply it (Recommended)"
+    ],
+    "own": null
+   },
+   "asked_at": "2026-11-16T13:58:28Z",
+   "header": "Push gate",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 217.",
+     "label": "Apply it (Recommended)"
+    },
+    {
+     "description": "Redacted description 218.",
+     "label": "Show me the diff first"
+    },
+    {
+     "description": "Redacted description 219.",
+     "label": "Not now"
+    }
+   ],
+   "oracle": null,
+   "project": "oversight-features",
+   "qid": "q-c4dd4fc6e3834c56b4d23f3b1735909e",
+   "question": "Redacted question 220.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-16T14:00:44Z",
+    "by": "session",
+    "labels": [],
+    "own": "Redacted answer."
+   },
+   "asked_at": "2026-11-16T13:56:39Z",
+   "header": "Backup alerts",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 222.",
+     "label": "Duplex notice (Recommended)"
+    },
+    {
+     "description": "Redacted description 223.",
+     "label": "An email address"
+    },
+    {
+     "description": "Redacted description 224.",
+     "label": "Checkup only"
+    }
+   ],
+   "oracle": null,
+   "project": "gitea-backup",
+   "qid": "q-7b4f9bb2749a42d2bb0bc772dc232a93",
+   "question": "Redacted question 225.",
+   "state": "answered"
+  },
+  {
+   "answer": null,
+   "asked_at": "2026-11-16T13:56:25Z",
+   "header": "Snip relogin",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 226.",
+     "label": "Done"
+    },
+    {
+     "description": "Redacted description 227.",
+     "label": "Not yet"
+    }
+   ],
+   "oracle": null,
+   "project": "harness-fixes",
+   "qid": "q-4d4b2d2a10a6465f9c4aea1259738f19",
+   "question": "Redacted question 228.",
+   "state": "open"
+  },
+  {
+   "answer": {
+    "at": "2026-11-16T16:31:30Z",
+    "by": "session",
+    "labels": [],
+    "own": "Redacted answer."
+   },
+   "asked_at": "2026-11-16T13:55:44Z",
+   "header": "Login shots",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 230.",
+     "label": "I'll send both (Recommended)"
+    },
+    {
+     "description": "Redacted description 231.",
+     "label": "Kimi only"
+    },
+    {
+     "description": "Redacted description 232.",
+     "label": "Skip both"
+    }
+   ],
+   "oracle": null,
+   "project": "free-logins",
+   "qid": "q-58f9b64ea46b4b2d916b798597f86785",
+   "question": "Redacted question 233.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-16T15:35:32Z",
+    "by": "lewis",
+    "labels": [
+     "Re-apply and flag (Recommended)"
+    ],
+    "own": null
+   },
+   "asked_at": "2026-11-16T13:55:44Z",
+   "header": "settings ACL",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 234.",
+     "label": "Re-apply and flag (Recommended)"
+    },
+    {
+     "description": "Redacted description 235.",
+     "label": "Accept the loss"
+    },
+    {
+     "description": "Redacted description 236.",
+     "label": "Move the guarded settings"
+    }
+   ],
+   "oracle": null,
+   "project": "rsi-harness-approver",
+   "qid": "q-bf41c97eb940476ba7c44d64c29eb5f7",
+   "question": "Redacted question 237.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-16T15:34:00Z",
+    "by": "lewis",
+    "labels": [
+     "Enroll (Recommended)"
+    ],
+    "own": null
+   },
+   "asked_at": "2026-11-16T13:55:44Z",
+   "header": "Merge queue",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 238.",
+     "label": "Enroll (Recommended)"
+    },
+    {
+     "description": "Redacted description 239.",
+     "label": "Not now"
+    }
+   ],
+   "oracle": null,
+   "project": "oversight-features",
+   "qid": "q-ad1fc25092984230a2a75d9af9bfe9ae",
+   "question": "Redacted question 240.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-16T14:44:01Z",
+    "by": "lewis",
+    "labels": [],
+    "own": "Redacted answer."
+   },
+   "asked_at": "2026-11-16T13:55:44Z",
+   "header": "Gitea window",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 242.",
+     "label": "A Friday daytime (Recommended)"
+    },
+    {
+     "description": "Redacted description 243.",
+     "label": "A Tuesday evening"
+    },
+    {
+     "description": "Redacted description 244.",
+     "label": "A weekend"
+    }
+   ],
+   "oracle": null,
+   "project": "gitea-28",
+   "qid": "q-7619c110f5a543afaad2311442e370a6",
+   "question": "Redacted question 245.",
+   "state": "answered"
+  },
+  {
+   "answer": {
+    "at": "2026-11-16T15:35:59Z",
+    "by": "lewis",
+    "labels": [
+     "First of three (Recommended)"
+    ],
+    "own": null
+   },
+   "asked_at": "2026-11-16T13:55:44Z",
+   "header": "Hill-climb stop",
+   "multi": false,
+   "options": [
+    {
+     "description": "Redacted description 246.",
+     "label": "First of three (Recommended)"
+    },
+    {
+     "description": "Redacted description 247.",
+     "label": "Budget spent"
+    },
+    {
+     "description": "Redacted description 248.",
+     "label": "N rounds without gain"
+    },
+    {
+     "description": "Redacted description 249.",
+     "label": "Target score"
+    }
+   ],
+   "oracle": null,
+   "project": "hillclimb-skill",
+   "qid": "q-d1c27f17895741ad94a141485103409f",
+   "question": "Redacted question 250.",
+   "state": "answered"
+  }
+ ],
+ "v": 1
+}

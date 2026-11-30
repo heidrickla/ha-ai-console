@@ -1,0 +1,109 @@
+{
+  "v": 1,
+  "items": [
+    {
+      "id": 12,
+      "t": "2026-11-27T05:21:00Z",
+      "kind": "answer",
+      "qid": "q-7f3a",
+      "labels": [
+        "agent-memory"
+      ],
+      "own": null,
+      "op": "00000000000000000000000000000012"
+    },
+    {
+      "id": 13,
+      "t": "2026-11-27T05:22:00Z",
+      "kind": "control",
+      "project": "decision-oracle",
+      "action": "pause",
+      "op": "00000000000000000000000000000013",
+      "session": "bd15b3df-4c89-475f-a072-ecab3993e765"
+    },
+    {
+      "id": 14,
+      "t": "2026-11-27T05:22:00Z",
+      "kind": "control",
+      "project": "decision-oracle",
+      "action": "resume",
+      "op": "00000000000000000000000000000014",
+      "session": "bd15b3df-4c89-475f-a072-ecab3993e765"
+    },
+    {
+      "id": 15,
+      "t": "2026-11-27T05:22:00Z",
+      "kind": "control",
+      "project": "decision-oracle",
+      "action": "halt",
+      "op": "00000000000000000000000000000015",
+      "session": "bd15b3df-4c89-475f-a072-ecab3993e765"
+    },
+    {
+      "id": 16,
+      "t": "2026-11-27T05:22:00Z",
+      "kind": "control",
+      "project": "decision-oracle",
+      "action": "up",
+      "op": "00000000000000000000000000000016"
+    },
+    {
+      "id": 17,
+      "t": "2026-11-27T05:22:00Z",
+      "kind": "control",
+      "project": "decision-oracle",
+      "action": "down",
+      "op": "00000000000000000000000000000017"
+    },
+    {
+      "id": 18,
+      "t": "2026-11-27T05:22:00Z",
+      "kind": "control",
+      "project": "decision-oracle",
+      "action": "note",
+      "text": "Please finish this step first.",
+      "op": "00000000000000000000000000000018",
+      "session": "bd15b3df-4c89-475f-a072-ecab3993e765"
+    },
+    {
+      "id": 19,
+      "t": "2026-11-27T05:23:00Z",
+      "kind": "answer",
+      "qid": "q-deferred",
+      "labels": [],
+      "own": "Review both pages.",
+      "op": "00000000000000000000000000000019"
+    },
+    {
+      "id": 20,
+      "t": "2026-11-27T05:24:00Z",
+      "kind": "control",
+      "project": "decision-oracle",
+      "action": "cancel",
+      "step": "Console page",
+      "step_index": 3,
+      "reason": "The page moved to its own project.",
+      "op": "00000000000000000000000000000020",
+      "seen": {
+        "id": "decision-oracle",
+        "kind": "registered",
+        "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+        "plan_revision": "067e0c3e68bd129d"
+      }
+    },
+    {
+      "id": 21,
+      "t": "2026-11-27T05:25:00Z",
+      "kind": "control",
+      "project": "decision-oracle",
+      "action": "cancel",
+      "op": "00000000000000000000000000000021",
+      "seen": {
+        "id": "decision-oracle",
+        "kind": "registered",
+        "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
+        "plan_revision": "067e0c3e68bd129d"
+      }
+    }
+  ]
+}

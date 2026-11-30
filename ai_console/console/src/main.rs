@@ -50,14 +50,22 @@ fn serve(args: &[String]) -> i32 {
             return 1;
         }
     };
-    eprintln!(
-        "ai-console: push_sources {:?}, router {}, data {}",
-        opts.push_sources,
-        if opts.router_url.is_empty() {
-            "off"
+    let shown = |u: &str| {
+        if u.is_empty() {
+            "off".to_string()
         } else {
-            &opts.router_url
-        },
+            u.to_string()
+        }
+    };
+    let set = |s: &options::Secret| if s.is_empty() { "not set" } else { "set" };
+    eprintln!(
+        "ai-console: push_sources {:?}, router {}, model proxy {} (management key {}), forge-review {} (token {}), data {}",
+        opts.push_sources,
+        shown(&opts.router_url),
+        shown(&opts.cliproxy_url),
+        set(&opts.cliproxy_management_key),
+        shown(&opts.review_url),
+        set(&opts.review_token),
         data.display()
     );
     let listener = match TcpListener::bind(format!("0.0.0.0:{port}")) {
@@ -67,10 +75,12 @@ fn serve(args: &[String]) -> i32 {
             return 1;
         }
     };
-    let app = Arc::new(App::new(
-        Config::new(data, opts.push_sources, opts.router_url),
-        Arc::new(now_unix),
-    ));
+    let mut cfg = Config::new(data, opts.push_sources, opts.router_url);
+    cfg.cliproxy_url = opts.cliproxy_url;
+    cfg.cliproxy_key = opts.cliproxy_management_key;
+    cfg.review_url = opts.review_url;
+    cfg.review_token = opts.review_token;
+    let app = Arc::new(App::new(cfg, Arc::new(now_unix)));
     let puller = app.clone();
     std::thread::spawn(move || ai_console::pull::run(puller));
     eprintln!("ai-console listening on {port}");

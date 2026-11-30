@@ -56,3 +56,68 @@ fn anything_but_an_object_refuses_the_start() {
         assert!(e.contains("options.json"), "{bad}: {e}");
     }
 }
+
+#[test]
+fn the_model_proxy_is_off_by_default_and_its_url_is_checked() {
+    let o = parse(None, "").unwrap();
+    assert!(o.cliproxy_url.is_empty() && o.cliproxy_management_key.is_empty());
+    let o = parse(
+        Some(
+            r#"{"cliproxy_url":"http://local-cliproxyapi:8317/","cliproxy_management_key":" k "}"#,
+        ),
+        "",
+    )
+    .unwrap();
+    assert_eq!(o.cliproxy_url, "http://local-cliproxyapi:8317");
+    assert_eq!(o.cliproxy_management_key.expose(), "k");
+    for bad in [
+        "ftp://x",
+        "http://",
+        "https:///path",
+        "local-cliproxyapi:8317",
+        "http://a b",
+    ] {
+        let e = parse(Some(&format!(r#"{{"cliproxy_url":"{bad}"}}"#)), "").unwrap_err();
+        assert!(e.contains("cliproxy_url"), "{bad}: {e}");
+    }
+    assert!(
+        parse(Some(r#"{"cliproxy_url":5}"#), "")
+            .unwrap_err()
+            .contains("cliproxy_url")
+    );
+}
+
+#[test]
+fn the_management_key_never_prints() {
+    let o = parse(Some(r#"{"cliproxy_management_key":"key-example-9d2"}"#), "").unwrap();
+    let shown = format!("{o:?}");
+    assert!(!shown.contains("key-example-9d2"), "{shown}");
+    assert!(shown.contains("Secret(set)"));
+    for bad in [r#""a\nb""#, r#""a\u0000b""#, "7"] {
+        let e = parse(Some(&format!(r#"{{"cliproxy_management_key":{bad}}}"#)), "").unwrap_err();
+        assert!(e.contains("cliproxy_management_key"), "{bad}: {e}");
+        assert!(!e.contains("a\nb"));
+    }
+}
+
+#[test]
+fn forge_review_is_off_by_default_and_its_token_is_kept_as_a_secret() {
+    let o = parse(None, "").unwrap();
+    assert!(o.review_url.is_empty() && o.review_token.is_empty());
+    let o = parse(
+        Some(r#"{"review_url":"http://203.0.113.5:8789/","review_token":" t-example "}"#),
+        "",
+    )
+    .unwrap();
+    assert_eq!(o.review_url, "http://203.0.113.5:8789");
+    assert_eq!(o.review_token.expose(), "t-example");
+    assert!(!format!("{o:?}").contains("t-example"));
+    for bad in [r#""review_url":"ftp://x""#, r#""review_url":3"#] {
+        let e = parse(Some(&format!("{{{bad}}}")), "").unwrap_err();
+        assert!(e.contains("review_url"), "{bad}: {e}");
+    }
+    for bad in [r#""a\nb""#, "5"] {
+        let e = parse(Some(&format!(r#"{{"review_token":{bad}}}"#)), "").unwrap_err();
+        assert!(e.contains("review_token"), "{bad}: {e}");
+    }
+}

@@ -1,2 +1,7 @@
 .DS_Store
 settings.local.json
+CLAUDE.md
+AGENTS.md
+CONTRIBUTING.md
+.cursorrules
+/docs/codex-task-oracle-pages.md

@@ -1,4 +1,5 @@
-//! The pullers: the router's calls, cloud state and host health, and the tracker's Home Assistant entities.
+//! The pullers: the router's calls, cloud state and host health, the tracker's Home Assistant
+//! entities, the model proxy's credentials and usage queue, and forge-review's summary.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -6,7 +7,9 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use crate::app::App;
+use crate::cliproxy::{DRAIN_EVERY, drain_usage, pull_credentials};
 use crate::harness::harness_from;
+use crate::reviews;
 
 const HA_EVERY: Duration = Duration::from_secs(300);
 const HA_DEFAULT: &str = "http://supervisor/core/api";
@@ -14,6 +17,7 @@ const HA_DEFAULT: &str = "http://supervisor/core/api";
 pub fn agent() -> ureq::Agent {
     ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(8)))
+        .max_redirects(0)
         .build()
         .into()
 }
@@ -101,24 +105,61 @@ pub fn supervisor_token(s6_env: &str) -> Option<String> {
         })
 }
 
-/// The pull schedule, on the monotonic clock.
+/// One source's schedule on its own thread, so a hung upstream delays only its own feeds.
+/// `every` answers None while the source is off; it is asked again a second later.
+fn every(
+    app: &Arc<App>,
+    every: impl Fn(&App) -> Option<Duration> + Send + 'static,
+    mut job: impl FnMut(&App, &ureq::Agent) + Send + 'static,
+) -> std::thread::JoinHandle<()> {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let agent = agent();
+        let mut last: Option<Instant> = None;
+        loop {
+            if let Some(gap) = every(&app)
+                && last.is_none_or(|t| t.elapsed() >= gap)
+            {
+                job(&app, &agent);
+                last = Some(Instant::now());
+            }
+            std::thread::sleep(Duration::from_secs(1));
+        }
+    })
+}
+
+/// The pull schedule, on the monotonic clock: one thread per source.
 pub fn run(app: Arc<App>) {
-    let agent = agent();
-    let (mut last_router, mut last_ha): (Option<Instant>, Option<Instant>) = (None, None);
+    let poll = |on: fn(&App) -> bool| {
+        move |a: &App| on(a).then(|| Duration::from_secs(a.poll_interval_s()))
+    };
     let base = std::env::var("AI_CONSOLE_HA_URL").unwrap_or_else(|_| HA_DEFAULT.into());
-    loop {
-        let due =
-            |last: Option<Instant>, every: Duration| last.is_none_or(|t| t.elapsed() >= every);
-        if !app.router_url().is_empty()
-            && due(last_router, Duration::from_secs(app.poll_interval_s()))
-        {
-            pull_router_side(&app, &agent);
-            last_router = Some(Instant::now());
-        }
-        if due(last_ha, HA_EVERY) {
-            pull_harness(&app, &agent, &base, supervisor_token(S6_ENV).as_deref());
-            last_ha = Some(Instant::now());
-        }
-        std::thread::sleep(Duration::from_secs(1));
+    let threads = [
+        every(&app, poll(|a| !a.router_url().is_empty()), pull_router_side),
+        // The credentials follow the router's cadence; the queue is drained before the proxy drops it.
+        every(
+            &app,
+            poll(|a| !a.proxy().url().is_empty()),
+            pull_credentials,
+        ),
+        every(
+            &app,
+            |a| (!a.proxy().url().is_empty()).then_some(DRAIN_EVERY),
+            drain_usage,
+        ),
+        every(&app, poll(|a| !a.reviews().url().is_empty()), |a, _| {
+            reviews::pull(a)
+        }),
+        every(
+            &app,
+            |_| Some(HA_EVERY),
+            move |a, agent| {
+                a.prune_oracle_inbox();
+                pull_harness(a, agent, &base, supervisor_token(S6_ENV).as_deref());
+            },
+        ),
+    ];
+    for t in threads {
+        let _ = t.join();
     }
 }

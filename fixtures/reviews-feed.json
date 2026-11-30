@@ -1,0 +1,186 @@
+{
+  "v": 1,
+  "totals": {
+    "blocking": 0,
+    "blocking_repos": 0,
+    "minor": 1,
+    "minor_repos": 1,
+    "incomplete": 0
+  },
+  "repos": [
+    "artifactsmmo",
+    "forge-queue",
+    "forge-review",
+    "ha-ai-console",
+    "ha-management"
+  ],
+  "pushes": [
+    {
+      "id": 9,
+      "repo": "ha-management",
+      "head": "9829e36361b904c6c5fa238eb398a7ec089b7843",
+      "source": "poll",
+      "outcome": "passed",
+      "reason": "",
+      "triage": "triaged",
+      "subject": "docs(records): record the gap review answers G2 to G22",
+      "created_at": "2026-11-27T20:45:57Z",
+      "counts": {
+        "critical": 0,
+        "major": 0,
+        "minor": 0,
+        "info": 0,
+        "dropped": 0
+      }
+    },
+    {
+      "id": 8,
+      "repo": "ha-management",
+      "head": "9829e36361b904c6c5fa238eb398a7ec089b7843",
+      "source": "frev",
+      "outcome": "passed",
+      "reason": "",
+      "triage": "triaged",
+      "subject": "docs(records): record the gap review answers G2 to G22",
+      "created_at": "2026-11-27T20:45:31Z",
+      "counts": {
+        "critical": 0,
+        "major": 0,
+        "minor": 0,
+        "info": 0,
+        "dropped": 0
+      }
+    },
+    {
+      "id": 7,
+      "repo": "forge-queue",
+      "head": "0531d3f9526c120e3982014e76d32455f7280cd2",
+      "source": "poll",
+      "outcome": "passed",
+      "reason": "",
+      "triage": "triaged",
+      "subject": "feat(push): gate pushes on the forge-review service",
+      "created_at": "2026-11-27T20:44:17Z",
+      "counts": {
+        "critical": 0,
+        "major": 0,
+        "minor": 0,
+        "info": 0,
+        "dropped": 0
+      }
+    },
+    {
+      "id": 6,
+      "repo": "forge-queue",
+      "head": "0531d3f9526c120e3982014e76d32455f7280cd2",
+      "source": "frev",
+      "outcome": "passed",
+      "reason": "",
+      "triage": "triaged",
+      "subject": "feat(push): gate pushes on the forge-review service",
+      "created_at": "2026-11-27T20:43:48Z",
+      "counts": {
+        "critical": 0,
+        "major": 0,
+        "minor": 0,
+        "info": 0,
+        "dropped": 0
+      }
+    },
+    {
+      "id": 5,
+      "repo": "forge-review",
+      "head": "3b132733a6cfb1d6df394af4fdf1cfe437c97edb",
+      "source": "poll",
+      "outcome": "passed",
+      "reason": "",
+      "triage": "triaged",
+      "subject": "fix(deploy): let the service reach its data and read the forge repos",
+      "created_at": "2026-11-27T20:43:07Z",
+      "counts": {
+        "critical": 0,
+        "major": 0,
+        "minor": 0,
+        "info": 0,
+        "dropped": 0
+      }
+    },
+    {
+      "id": 4,
+      "repo": "forge-review",
+      "head": "3b132733a6cfb1d6df394af4fdf1cfe437c97edb",
+      "source": "frev",
+      "outcome": "passed",
+      "reason": "",
+      "triage": "triaged",
+      "subject": "fix(deploy): let the service reach its data and read the forge repos",
+      "created_at": "2026-11-27T20:42:40Z",
+      "counts": {
+        "critical": 0,
+        "major": 0,
+        "minor": 0,
+        "info": 0,
+        "dropped": 0
+      }
+    },
+    {
+      "id": 3,
+      "repo": "forge-review",
+      "head": "e315e797996909e5c716a892b685bf27d987234c",
+      "source": "frev",
+      "outcome": "blocked",
+      "reason": "1 at or above major",
+      "triage": "triaged",
+      "subject": "test: seed a major",
+      "created_at": "2026-11-27T20:42:12Z",
+      "counts": {
+        "critical": 0,
+        "major": 1,
+        "minor": 0,
+        "info": 0,
+        "dropped": 0
+      }
+    },
+    {
+      "id": 2,
+      "repo": "forge-review",
+      "head": "162ce1f1c5f40b3d2822d353fd79001c42d4a023",
+      "source": "frev",
+      "outcome": "passed",
+      "reason": "",
+      "triage": "triaged",
+      "subject": "test: clean script",
+      "created_at": "2026-11-27T20:40:56Z",
+      "counts": {
+        "critical": 0,
+        "major": 0,
+        "minor": 0,
+        "info": 0,
+        "dropped": 0
+      }
+    },
+    {
+      "id": 1,
+      "repo": "forge-review",
+      "head": "f0e6b91164c277fadd3500018119238d7df5689c",
+      "source": "frev",
+      "outcome": "blocked",
+      "reason": "1 at or above major",
+      "triage": "triaged",
+      "subject": "test: seed a major",
+      "created_at": "2026-11-27T20:40:30Z",
+      "counts": {
+        "critical": 0,
+        "major": 1,
+        "minor": 0,
+        "info": 0,
+        "dropped": 0
+      }
+    }
+  ],
+  "learnings": {
+    "candidates": 1,
+    "active": 2
+  },
+  "advisories": null
+}
