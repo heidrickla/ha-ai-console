@@ -2,6 +2,8 @@
 :root {
   --h0: var(--track); --h1: rgba(var(--cyan-rgb), .25); --h2: rgba(var(--cyan-rgb), .45); --h3: rgba(var(--cyan-rgb), .7); --h4: var(--cyan);
 }
+/* A sideways swipe moves between a tab's pages (app.js), so the browser does not take it as back or forward. */
+html { overscroll-behavior-x: none; }
 .top { position: sticky; top: 0; z-index: 5; background: var(--raised); border-bottom: 1px solid var(--line); }
 .top .wrap { padding-top: var(--sp-3); padding-bottom: 0; }
 .top .header { margin-bottom: var(--sp-2); }
@@ -31,11 +33,10 @@
 .subtabs > button:hover { color: var(--text); background: none; box-shadow: none; }
 .subtabs > [aria-selected="true"] { color: var(--text); border-bottom-color: var(--cyan); }
 main.wrap { padding-top: var(--sp-4); }
-/* Overview: one jump card per page of the tab. */
-a.card.jump { display: block; color: inherit; text-decoration: none; cursor: pointer; }
-a.card.jump:hover, a.card.jump:focus-visible { border-color: var(--line2); text-decoration: none; }
-a.card.jump p { margin: var(--sp-1) 0 0; }
-a.card.jump .sub { color: var(--cyan); font: var(--fs-md) var(--mono); }
+/* Above the page: its summary line of live figures, then the cards that stand at the top of it. */
+.pagetop { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); padding-top: var(--sp-4); padding-bottom: 0; }
+.pagetop[hidden] { display: none; }
+.pagetop .page-summary { margin: 0; color: var(--cyan); font: var(--fs-md) var(--mono); }
 main { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--sp-4); }
 .card > h2:has(.r) { flex-wrap: wrap; }
 .card > h2 .r { display: flex; align-items: center; gap: var(--sp-3); }
@@ -175,7 +176,6 @@ button.linkish[aria-pressed="true"] { color:var(--cyan); }
 .oracle-card .seg { margin-top: var(--sp-2); }
 .oracle-step-toggle { display: flex; justify-content: center; margin: var(--sp-2) 0; }
 .oracle-step-toggle button { border-radius: var(--r-pill); }
-.oracle-running p { margin: 0; }
 [data-project-progress].pill {
   position: relative;
   border-color: var(--ok);
@@ -220,6 +220,8 @@ button.linkish[aria-pressed="true"] { color:var(--cyan); }
 .oracle-steps .oracle-step-blocked { gap: 0; color: var(--bad); font-weight: 600; }
 .oracle-steps .oracle-step-blocked [data-step-note], .oracle-blocked p { margin: 0; font-weight: 400; }
 .oracle-steps .oracle-step-cancelled { gap: 0; color: var(--dim); }
+.oracle-steps li.stack { gap: 0; }
+.oracle-steps [data-step-after], .oracle-steps [data-step-waiting-for] { margin: 0; font-weight: 400; }
 .oracle-steps .oracle-step-cancelled [data-step-cancel], .oracle-archive [data-done-cancel], .oracle-archive [data-done-unreached] { margin: 0; }
 .oracle-steps [data-step-cancel-button] { margin-left: var(--sp-2); }
 .oracle-list li + li { border-top: 1px solid var(--line-soft); }

@@ -24,58 +24,54 @@
   </div>
 </header>
 <!-- Each tab's pages: data-tab names the view a page draws, data-slug its part of the URL hash,
-     data-what the line its jump card on Overview shows, data-feeds the feeds the page reads. A tab's
-     freshness strip and the notice's tabs are made from data-feeds; the page check fails a page that
-     reads a feed it does not list. -->
+     data-feeds the feeds the page reads. A tab opens on its first page. A tab's freshness strip and
+     the notice's tabs are made from data-feeds; the page check fails a page that reads a feed it does
+     not list. #pagetop holds the page's summary line and, on Calls and cost and on Pushes and
+     findings, the cycle budget and the review tiles; it is redrawn with every feeds reading. -->
 <section id="tabhead" class="wrap tabhead">
   <div class="tabtitle"><h2 id="tab-title"></h2><span id="tab-blurb" class="sub"></span></div>
   <div id="fresh" class="fresh" role="list" aria-label="Data on this tab"></div>
   <nav class="subtabs" role="tablist" aria-label="Projects pages" data-subnav="projects" hidden
     data-blurb="Every project card and every question waiting for your answer.">
-    <button role="tab" type="button" data-tab="projects-overview" data-slug="overview">Overview</button>
-    <button role="tab" type="button" data-tab="projects" data-slug="cards" data-feeds="projects" data-what="Open project cards with their steps and controls: pause, resume, priority, note, cancel. Weekly plan use, open questions and the done archive.">Cards</button>
-    <button role="tab" type="button" data-tab="questions" data-slug="questions" data-feeds="projects" data-what="Questions to answer and oracle answers to correct, grouped by project, with the morning summary.">Questions</button>
+    <button role="tab" type="button" data-tab="projects" data-slug="cards" data-feeds="projects antigravity">Cards</button>
+    <button role="tab" type="button" data-tab="questions" data-slug="questions" data-feeds="projects">Questions</button>
   </nav>
   <nav class="subtabs" role="tablist" aria-label="Usage pages" data-subnav="usage" hidden
     data-blurb="What the models were used for and what it cost.">
-    <button role="tab" type="button" data-tab="usage-overview" data-slug="overview">Overview</button>
-    <button role="tab" type="button" data-tab="usage" data-slug="calls" data-feeds="meter" data-what="Model calls, tokens and cost by model, the 7-day trend, the request records and the daily heatmap.">Calls and cost</button>
-    <button role="tab" type="button" data-tab="plans" data-slug="plans" data-feeds="quota" data-what="Claude and Codex weekly and 5-hour use, with reset times and pace.">Plan windows</button>
+    <button role="tab" type="button" data-tab="usage" data-slug="calls" data-feeds="meter quota">Calls and cost</button>
+    <button role="tab" type="button" data-tab="plans" data-slug="plans" data-feeds="quota antigravity">Plan windows</button>
   </nav>
   <nav class="subtabs" role="tablist" aria-label="Proxy pages" data-subnav="proxy" hidden
     data-blurb="How calls are routed, and the model proxy that carries them.">
-    <button role="tab" type="button" data-tab="proxy-overview" data-slug="overview">Overview</button>
-    <button role="tab" type="button" data-tab="routes" data-slug="routing" data-feeds="routes router health cloud" data-what="Callers to routes, with each failure in words: what was asked for, which route and model failed, why, and whether it recovered. Newest calls below.">Routing</button>
-    <button role="tab" type="button" data-tab="proxy-usage" data-slug="traffic" data-feeds="proxy_usage proxy" data-what="Proxy use by credential, model and client harness, and its request list.">Proxy traffic</button>
-    <button role="tab" type="button" data-tab="client-keys" data-slug="client-keys" data-feeds="" data-what="Keys that clients use to reach the proxy: issue and revoke.">Client keys</button>
-    <button role="tab" type="button" data-tab="config" data-slug="settings" data-feeds="" data-what="Routing strategy, retries, logging and the raw YAML document.">Proxy settings</button>
-    <button role="tab" type="button" data-tab="logs" data-slug="logs" data-feeds="" data-what="Proxy log lines and the request error logs.">Logs</button>
-    <button role="tab" type="button" data-tab="request-tester" data-slug="tester" data-feeds="" data-what="Send a test request through a chosen key and login.">Request tester</button>
+    <button role="tab" type="button" data-tab="routes" data-slug="routing" data-feeds="routes router health cloud">Routing</button>
+    <button role="tab" type="button" data-tab="proxy-usage" data-slug="traffic" data-feeds="proxy_usage proxy">Proxy traffic</button>
+    <button role="tab" type="button" data-tab="client-keys" data-slug="client-keys" data-feeds="">Client keys</button>
+    <button role="tab" type="button" data-tab="config" data-slug="settings" data-feeds="">Proxy settings</button>
+    <button role="tab" type="button" data-tab="logs" data-slug="logs" data-feeds="">Logs</button>
+    <button role="tab" type="button" data-tab="request-tester" data-slug="tester" data-feeds="">Request tester</button>
   </nav>
   <nav class="subtabs" role="tablist" aria-label="Providers pages" data-subnav="providers" hidden
     data-blurb="Every model provider: hosts, logins, quotas and keys.">
-    <button role="tab" type="button" data-tab="providers-overview" data-slug="overview">Overview</button>
-    <button role="tab" type="button" data-tab="providers" data-slug="hosts" data-feeds="health cloud router routes" data-what="Router hosts and cloud models: ready or not, requests today, limits, and the models in backoff with why.">Model hosts</button>
-    <button role="tab" type="button" data-tab="quota" data-slug="quotas" data-feeds="proxy proxy_usage meter" data-what="Each proxy login with its quota windows, pace, cache use, and its routed and excluded models.">Quotas</button>
-    <button role="tab" type="button" data-tab="accounts" data-slug="logins" data-feeds="" data-what="Connected subscriptions: add or remove a login.">Logins</button>
-    <button role="tab" type="button" data-tab="api-keys" data-slug="api-keys" data-feeds="" data-what="Upstream provider API keys the proxy calls with.">API keys</button>
+    <button role="tab" type="button" data-tab="quota" data-slug="quotas" data-feeds="proxy proxy_usage meter antigravity">Quotas</button>
+    <button role="tab" type="button" data-tab="providers" data-slug="hosts" data-feeds="health cloud router routes">Model hosts</button>
+    <button role="tab" type="button" data-tab="accounts" data-slug="logins" data-feeds="">Logins</button>
+    <button role="tab" type="button" data-tab="api-keys" data-slug="api-keys" data-feeds="">API keys</button>
   </nav>
   <nav class="subtabs" role="tablist" aria-label="Security pages" data-subnav="security" hidden
     data-blurb="Code review, the security watch and the scanners.">
-    <button role="tab" type="button" data-tab="security-overview" data-slug="overview">Overview</button>
-    <button role="tab" type="button" data-tab="reviews" data-slug="pushes" data-feeds="reviews" data-what="Each push with its findings, triage, waivers, blast radius and raw output.">Pushes and findings</button>
-    <button role="tab" type="button" data-tab="review-security" data-slug="watch" data-feeds="" data-what="Advisories in the covered repos, open and fixed, by severity and repo.">Security watch</button>
-    <button role="tab" type="button" data-tab="review-scanners" data-slug="scanners" data-feeds="" data-what="Which scanners run, and the custom semgrep rules.">Scanners</button>
-    <button role="tab" type="button" data-tab="review-rules" data-slug="rules" data-feeds="" data-what="Path instructions reviewers load, per repo.">Review rules</button>
-    <button role="tab" type="button" data-tab="review-learnings" data-slug="learnings" data-feeds="" data-what="Candidate rules from dismissals and fixes, with the approval queue.">Review learnings</button>
+    <button role="tab" type="button" data-tab="reviews" data-slug="pushes" data-feeds="reviews">Pushes and findings</button>
+    <button role="tab" type="button" data-tab="review-security" data-slug="watch" data-feeds="reviews">Security watch</button>
+    <button role="tab" type="button" data-tab="review-scanners" data-slug="scanners" data-feeds="">Scanners</button>
+    <button role="tab" type="button" data-tab="review-rules" data-slug="rules" data-feeds="">Review rules</button>
+    <button role="tab" type="button" data-tab="review-learnings" data-slug="learnings" data-feeds="reviews">Review learnings</button>
   </nav>
   <nav class="subtabs" role="tablist" aria-label="Health pages" data-subnav="health" hidden
     data-blurb="Whether the agents around the Console are working.">
-    <button role="tab" type="button" data-tab="health-overview" data-slug="overview">Overview</button>
-    <button role="tab" type="button" data-tab="harness" data-slug="harness" data-feeds="harness" data-what="Agent pass rates and regressions, from the performance tracker.">Agent harness</button>
-    <button role="tab" type="button" data-tab="drift" data-slug="drift" data-feeds="drift" data-what="The nightly training-data drift check: current, drift with counts, or failed.">Training-data drift</button>
+    <button role="tab" type="button" data-tab="harness" data-slug="harness" data-feeds="harness">Agent harness</button>
+    <button role="tab" type="button" data-tab="drift" data-slug="drift" data-feeds="drift">Training-data drift</button>
   </nav>
 </section>
+<section id="pagetop" class="wrap pagetop" hidden></section>
 <main id="view" class="wrap"></main>
 <div id="tip" class="tip" role="status" hidden></div>
 <script>/*SCRIPT*/</script>

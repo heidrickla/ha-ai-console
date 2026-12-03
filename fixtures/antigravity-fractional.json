@@ -1,0 +1,1 @@
+{"v":1,"at":"2026-11-30T04:10:00Z","provider":"antigravity","source":"native-cli","windows":[{"model_group":"Gemini Models","window":"week","remaining_pct":99.9,"used_pct":0.09999999999999432,"resets_at":"2026-12-07T04:09:00Z"},{"model_group":"Gemini Models","window":"5h","remaining_pct":33.3,"used_pct":66.7,"resets_at":"2026-11-30T09:09:00Z"}]}

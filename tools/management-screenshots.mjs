@@ -1,5 +1,5 @@
-// Runs the console and fixtures locally, then captures each tab's Overview, Usage, the Proxy pages and the
-// Reviews pages in Chromium, dark. `SCREENS=reviews` (or another name prefix) captures only the views whose
+// Runs the console and fixtures locally, then captures each tab's first page with its summary line, Usage,
+// the Proxy pages and the Reviews pages in Chromium, dark. `SCREENS=reviews` (or another name prefix) captures only the views whose
 // names start with it; `SHOTS_DIR` writes them somewhere other than docs/screenshots.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -122,22 +122,28 @@ try {
   const output = process.env.SHOTS_DIR || join(root, 'docs', 'screenshots');
   await mkdir(output, { recursive: true });
   const views = Object.fromEntries(Object.entries({
-    'tab-projects': '[data-overview=projects]', 'tab-usage': '[data-overview=usage]', 'tab-proxy': '[data-overview=proxy]',
-    'tab-providers': '[data-overview=providers]', 'tab-security': '[data-overview=security]', 'tab-health': '[data-overview=health]',
+    'tab-projects': '[data-page-summary=projects]', 'tab-usage': '[data-page-summary=usage]', 'tab-proxy': '[data-page-summary=routes]',
+    'tab-providers': '[data-page-summary=providers]', 'tab-security': '[data-review-tile]', 'tab-health': '[data-page-summary=harness]',
     projects: '[data-project-card]', usage: 'trend', quota: 'proxy-head', 'proxy-usage': 'pu-model',
     accounts: 'accounts', 'client-keys': 'client-keys', config: 'routing-config', 'api-keys': 'upstream-config', 'config-yaml': 'config-yaml',
     logs: 'proxy-errors', 'request-tester': 'test-result',
     'reviews-pushes': 'review-push', 'reviews-learnings': 'review-candidates', 'reviews-rules': 'review-repos',
     'reviews-security': '[data-review-unavailable]', 'reviews-scanners': 'review-rules',
   }).filter(([view]) => view.startsWith(process.env.SCREENS || '')));
-  const hashOf = { 'tab-projects': 'projects/overview', 'tab-usage': 'usage/overview', 'tab-proxy': 'proxy/overview', 'tab-providers': 'providers/overview',
-    'tab-security': 'security/overview', 'tab-health': 'health/overview', 'config-yaml': 'config', 'reviews-pushes': 'reviews', 'reviews-learnings': 'review-learnings', 'reviews-rules': 'review-rules',
+  // A bare tab opens on its first page.
+  const hashOf = { 'tab-projects': 'projects', 'tab-usage': 'usage', 'tab-proxy': 'proxy', 'tab-providers': 'providers',
+    'tab-security': 'security', 'tab-health': 'health', 'config-yaml': 'config', 'reviews-pushes': 'reviews', 'reviews-learnings': 'review-learnings', 'reviews-rules': 'review-rules',
     'reviews-security': 'review-security', 'reviews-scanners': 'review-scanners' };
   // 1024 and 900 are checked for fit and not captured: three-column cards are narrowest there.
   for (const width of [1280, 1024, 900, 390]) {
     await tab('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
     for (const [view, card] of Object.entries(views)) {
       await tab('Page.navigate', { url: base + '/#' + (hashOf[view] || view) });
+      if (view === 'config') {
+        // The page keeps the Raw YAML choice from the previous width, so pick the structured form again.
+        await waitForSelector('[data-card=proxy-config]');
+        await evalPage('[...document.querySelectorAll(".chips button")].find((b) => b.textContent === "Structured")?.click()');
+      }
       if (view === 'config-yaml') {
         await waitForSelector('[data-card=proxy-config]');
         await evalPage('[...document.querySelectorAll(".chips button")].find((b) => b.textContent === "Raw YAML").click()');
@@ -170,8 +176,19 @@ try {
           throw new Error('Quota summary has no visible pace tick');
         }
       }
-      if (view === 'tab-security' && !await evalPage('document.querySelectorAll("[data-review-tile] .figs").length >= 2')) {
+      if (view === 'tab-security' && !await evalPage('document.querySelectorAll("#pagetop [data-review-tile] .figs").length >= 2')) {
         throw new Error(view + ' did not draw the summary tiles from the pulled reviews feed');
+      }
+      // No page row offers an Overview, and the page's summary line is cyan and above the page.
+      if (await evalPage('[...document.querySelectorAll("[data-subnav] [data-tab]")].some((b) => /overview/i.test(b.textContent + b.dataset.tab))')) {
+        throw new Error(view + ' still offers an Overview');
+      }
+      if (view.startsWith('tab-') && !await evalPage(`(() => {
+          const line = document.querySelector('#pagetop [data-page-summary]');
+          return line && getComputedStyle(line).color === getComputedStyle(document.documentElement).getPropertyValue('--cyan').trim().replace(/^#(..)(..)(..)$/, (m, r, g, b) => 'rgb(' + [r, g, b].map((x) => parseInt(x, 16)).join(', ') + ')')
+            && line.getBoundingClientRect().bottom <= document.getElementById('view').getBoundingClientRect().top;
+        })()`)) {
+        throw new Error(view + ' has no cyan summary line above the page');
       }
       if (view === 'accounts' && !await evalPage('document.querySelector("[data-card=accounts]").textContent.includes("Demoted")')) {
         throw new Error('Accounts did not display the demoted fixture');

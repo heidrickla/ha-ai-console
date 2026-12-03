@@ -28,10 +28,11 @@ pub const MAX_BODY: usize = 4 * 1024 * 1024;
 const KEEP_S: i64 = 24 * 3600;
 const PAGE_ACTIVE_S: u64 = 120;
 const SKEW_SHOWN_S: i64 = 60;
-const FEEDS: [&str; 12] = [
+const FEEDS: [&str; 13] = [
     "projects",
     "drift",
     "quota",
+    "antigravity",
     "meter",
     "routes",
     "router",
@@ -109,6 +110,7 @@ impl Reply {
 fn kind_of(name: &str) -> Option<Kind> {
     Some(match name {
         "quota" => Kind::Quota,
+        "antigravity" => Kind::Antigravity,
         "meter" => Kind::Meter,
         "routes" => Kind::Routes,
         "router" => Kind::Router,
@@ -703,7 +705,10 @@ impl App {
             if method != "POST" {
                 return Some(Reply::json(405, &json!({"error": "POST only"})));
             }
-            if !matches!(name, "quota" | "meter" | "routes" | "projects" | "drift") {
+            if !matches!(
+                name,
+                "quota" | "antigravity" | "meter" | "routes" | "projects" | "drift"
+            ) {
                 return Some(Reply::json(404, &json!({"error": "unknown feed"})));
             }
             let seen = remote.map_or("unknown".to_string(), |a| a.to_string());

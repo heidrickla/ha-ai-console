@@ -1,5 +1,55 @@
 # Changelog
 
+## 0.22.1
+
+- The README's examples match the app: the health reply names the current version and the feed list includes `antigravity`. The screenshots are retaken, and the stale phone images in `docs/` are gone.
+
+## 0.22.0
+
+- A card shows a pill for each step an agent is working now, in the Models row's look: the worker's kind (any kind the feed sends, so a new kind still shows) and the step. A running step with no recorded worker reads "Running". A step counts as worked only while it runs, its worker is not stalled and, when the feed says when it was last touched, that was within the oracle's two-hour stall span. The pills replace the "Running · <step>" lines.
+- A model set to "working" reads "idle" on a card with no step being worked now: the state is set by hand and nothing cleared it, so active cards with no work in progress showed a working pill.
+
+## 0.21.0
+
+- On Providers, Quotas is the first page and opens with the tab; Model hosts is second. A bare `#providers` link opens Quotas; `#providers/hosts`, `#providers/quotas` and an old `#quota` link still open their pages.
+
+## 0.20.0
+
+- Usage opens with Codex subscription windows above the existing API usage metrics. The card shows the reported percentage and reset for each window and labels unavailable or stale readings.
+
+## 0.19.0
+
+- On a touch screen, a one-finger swipe left opens the open tab's next page and a swipe right its previous one, as a tap on the page's button would, with no wrap past the first or last page. A mostly vertical gesture still scrolls, and a swipe that starts in a text field, select, slider or anything that scrolls sideways is left to it. A mouse drag is unchanged, and the browser no longer takes a sideways swipe on the page as back or forward.
+
+## 0.18.0
+
+- Each project step shows the worker state the oracle derived for it (blocked, ready, running, stalled, done, cancelled). A stalled step, a running one whose owner has been silent past the oracle's idle alarm, is marked with the time its idle spell began.
+- A project card with stalled steps carries a flag with their count. An oracle that sends no worker states shows none of this.
+
+## 0.17.0
+
+- The Overview page is gone from every tab. A tab opens on its first page, and an old `#<tab>/overview` link opens that page too.
+- Each page's line of live figures, the cyan line its Overview card showed, is now at the top of the page itself, under the page row. It follows each feeds reading and is absent until its feed has arrived. Pages that had no such line show none.
+- The API spend for the billing cycle moves to the top of Usage, Calls and cost, and the four review tiles to the top of Security, Pushes and findings.
+
+## 0.16.1
+
+- A note the oracle could not deliver that later reached its session another way (typed or sent into it) says "Note was delivered by hand to <session> at <time>" on its card instead of "was undeliverable", and is not shown as a failure. It needs an oracle CLI that reports `delivered_by_hand`; an older CLI never sends it.
+
+## 0.16.0
+
+- See which work a project step is waiting for. Completed prerequisites show under "After"; unmet prerequisites show under "Waiting for" with their current status. The step keeps its own status badge.
+
+## 0.15.1
+
+- Coming back to the page after it was hidden no longer calls every source late. Every age on the page is the source's age when the add-on last answered, plus at most one poll of the page's own wait; while the page's reading is more than 40 seconds old, one line says how old it is.
+- An HTTP 401 from the add-on is retried after 1, 2 and 4 seconds before the page says the add-on did not answer, since Home Assistant renews the ingress session just after the app comes back. A poll waits for a scheduled retry. A 401 that persists is still reported, with the age of the reading; a failed first load says nothing was read yet.
+
+## 0.15.0
+
+- Native Antigravity subscription readings have an independent feed, preserving Claude and Codex usage. Projects shows each measured weekly quota group; Plan windows and Quotas show weekly and five-hour readings with the existing bars.
+- Unknown resets stay unknown, including the native 1970 sentinel. Daily burn and project demand are explicitly unavailable for native quota groups; no overall quota or plan tier is inferred.
+
 ## 0.14.0
 
 - Waiting headings and badges use the signed-in Home Assistant user's display name. Direct LAN access and an ingress session without a display name say "Waiting on you".

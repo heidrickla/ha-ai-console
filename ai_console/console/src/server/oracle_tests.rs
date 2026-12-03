@@ -811,7 +811,7 @@ fn console_and_oracle_reconcile_a_closed_answer_and_later_priority() {
     closed["correction"] = Value::Null;
     let cached = json!({"records":{
         "Oracle answer q-open":{"id":"fixture-answer","revision":2,"content":closed},
-        "Project decision-oracle":{"id":"fixture-project","revision":1,"content":feed["projects"][0]}
+        "Project decision-oracle":{"id":"fixture-project","revision":1,"content":stored_card(&feed["projects"][0])}
     }});
     std::fs::write(index.join("index.json"), cached.to_string()).unwrap();
 
@@ -856,6 +856,25 @@ fn console_and_oracle_reconcile_a_closed_answer_and_later_priority() {
     assert_eq!(pending(&view), json!([]));
     let feed = &view["feeds"]["projects"]["data"];
     assert_eq!(feed["projects"][0]["priority"], 2);
+    // The step dependency survives the round trip: the console's feed row, Oracle's stored card
+    // and Oracle's republished feed row name the same prerequisite, still unmet.
+    let fixture_step = |card: &Value| {
+        card["steps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|step| step["title"] == "Console page")
+            .cloned()
+            .unwrap()
+    };
+    let sent = fixture_step(&cached["records"]["Project decision-oracle"]["content"]);
+    assert_eq!(sent["depends_on"], json!([{"step": 2}]), "{sent}");
+    let shown = fixture_step(&feed["projects"][0]);
+    assert_eq!(
+        shown["depends_on"],
+        json!([{"project":"decision-oracle","id":2,"title":"Oracle skill","status":"running"}])
+    );
+    assert_eq!(shown["blocked_by"], shown["depends_on"]);
     assert_eq!(feed["questions"][0]["state"], "closed");
     // The CLI without its ledger reports only the effect its project record holds; the console
     // keeps the rejection it recorded before.
@@ -869,6 +888,30 @@ fn console_and_oracle_reconcile_a_closed_answer_and_later_priority() {
             "outcome":"rejected","reason":"question closed"}])
     );
     update.abort();
+}
+
+/// A feed card as Oracle stores it: the feed shows no step ids and names each prerequisite by
+/// card and id with its title and status; the store numbers its steps and keeps only the
+/// reference, with the card omitted for a step on the same card. `blocked_by` is derived.
+fn stored_card(feed_card: &Value) -> Value {
+    let mut card = feed_card.clone();
+    let id = card["id"].clone();
+    for (at, step) in card["steps"].as_array_mut().unwrap().iter_mut().enumerate() {
+        let step = step.as_object_mut().unwrap();
+        step.insert("id".into(), json!(at));
+        step.remove("blocked_by");
+        if let Some(Value::Array(on)) = step.remove("depends_on") {
+            let stored: Vec<Value> = on
+                .iter()
+                .map(|pre| match &pre["project"] {
+                    project if *project == id => json!({"step": pre["id"]}),
+                    project => json!({"project": project, "step": pre["id"]}),
+                })
+                .collect();
+            step.insert("depends_on".into(), json!(stored));
+        }
+    }
+    card
 }
 
 fn copy_dir(from: &std::path::Path, to: &std::path::Path) {

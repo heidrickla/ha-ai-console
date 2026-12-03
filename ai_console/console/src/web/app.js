@@ -1,14 +1,19 @@
 (function () {
 'use strict';
 const NS = 'http://www.w3.org/2000/svg';
-const FEED_LABEL = { projects: 'projects', quota: 'quota', meter: 'meter', routes: 'routes', router: 'router', cloud: 'cloud', health: 'hosts', harness: 'harness', drift: 'drift', proxy: 'proxy', proxy_usage: 'proxy usage', reviews: 'reviews' };
+const FEED_LABEL = { projects: 'projects', antigravity: 'Antigravity', quota: 'quota', meter: 'meter', routes: 'routes', router: 'router', cloud: 'cloud', health: 'hosts', harness: 'harness', drift: 'drift', proxy: 'proxy', proxy_usage: 'proxy usage', reviews: 'reviews' };
 const CALLERS = ['voice', 'background', 'delegate'];
 const WINDOWS = { '5m': 300, '1h': 3600, '24h': 86400 };
 const POLL_MS = 15000;
 const FETCH_MS = 10000;
+/* Past this, the page's own reading is behind: it was hidden, or the add-on did not answer. */
+const BEHIND_S = (2 * POLL_MS + FETCH_MS) / 1000;
+/* Home Assistant renews the ingress session just after the app comes back, so a 401 then is retried
+   at these delays before the page calls the add-on unreachable. */
+const AUTH_RETRY_MS = [1000, 2000, 4000];
 const DAY = 86400000;
 const S = {
-  feeds: {}, raw: '', skew: 0, fetchedAt: 0, tab: 'projects-overview', win: '1h', trend: 'day',
+  feeds: {}, raw: '', skew: 0, fetchedAt: 0, tab: 'projects', win: '1h', trend: 'day',
   filters: { model: '', label: '', status: '' }, offline: null, loaded: false, rendered: false,
   cliproxy: { configured: false }, reviews: { configured: false }, showEmails: false, proxyTab: 'all', proxyWin: 'hour', closed: new Set(), openModels: new Set(), notes: new Map(),
 };
@@ -26,6 +31,7 @@ const REVIEW_TABS = ['reviews', 'review-learnings', 'review-rules', 'review-secu
    cards and tones. Which tabs show a feed is not here: it comes from the pages that read it. */
 const SOURCES = {
   projects: { name: 'Project cards and questions', short: 'Cards', from: 'the oracle CLI', every: 600, late: 1200, reading: null, error: 'source' },
+  antigravity: { name: 'Native Antigravity plan usage', short: 'Antigravity', from: 'the native CLI', every: 600, late: 1200, reading: 1200, error: 'save' },
   quota: { name: 'Plan usage (Claude and Codex)', short: 'Plan usage', from: 'the workstation', every: 600, late: 1200, reading: 1200, error: 'save' },
   meter: { name: 'API spend', short: 'Spend', from: 'the cost meter', every: 600, late: 1200, reading: null, error: 'save' },
   routes: { name: 'Subagent and Codex calls', short: 'Agent calls', from: 'the workstation', every: 600, late: 1200, reading: null, error: 'save' },
@@ -40,21 +46,21 @@ const SOURCES = {
 };
 
 /* The six tabs and their pages, read from the page's own navigation: one main tab, then its
-   pages with Overview first. A page's view is its data-tab, the URL hash is main/slug, and
-   data-feeds lists the feeds the page reads. A tab's strip is the feeds its pages read, in the
-   order of SOURCES; its Overview reads what its pages do. */
+   pages, the first of which the tab opens on. A page's view is its data-tab, the URL hash is
+   main/slug, and data-feeds lists the feeds the page reads. A tab's strip is the feeds its pages
+   read, in the order of SOURCES. */
 const NAV = new Map([...document.querySelectorAll('[data-subnav]')].map((nav) => [nav.dataset.subnav, {
   id: nav.dataset.subnav,
   label: document.querySelector('[data-main="' + nav.dataset.subnav + '"]').textContent,
   blurb: nav.dataset.blurb,
   sources: Object.keys(SOURCES).filter((n) => [...nav.querySelectorAll('[data-feeds]')].some((b) => b.dataset.feeds.split(' ').includes(n))),
   nav,
-  pages: [...nav.querySelectorAll('[data-tab]')].map((b) => ({ tab: b.dataset.tab, slug: b.dataset.slug, label: b.textContent, what: b.dataset.what || '',
+  pages: [...nav.querySelectorAll('[data-tab]')].map((b) => ({ tab: b.dataset.tab, slug: b.dataset.slug, label: b.textContent,
     feeds: (b.dataset.feeds || '').split(' ').filter(Boolean) })),
 }]));
 const MAIN_OF = new Map([...NAV.values()].flatMap((m) => m.pages.map((p) => [p.tab, m])));
 const TABS = [...MAIN_OF.keys()];
-const overviewOf = (main) => main + '-overview';
+const firstOf = (main) => NAV.get(main).pages[0].tab;
 
 
 /* ---------- small helpers ---------- */
@@ -220,7 +226,14 @@ const span = (cls, el) => { el.classList.add(cls); return el; };
    (data-feeds), and the tab's freshness strip and the notice's tabs are made from that; the page
    check holds every read made through here to the declaration of the page open. */
 function feedOf(name) { return S.feeds[name]; }
-const ageOf = (f) => f && f.present ? f.age_s + (nowMs() - S.fetchedAt) / 1000 : null;
+/* How old the page's last answer from the add-on is, or null before the first. */
+const readingAge = () => S.fetchedAt ? (nowMs() - S.fetchedAt) / 1000 : null;
+const pageBehind = () => (readingAge() ?? 0) > BEHIND_S;
+/* A feed's age as the page knows it: its age when the add-on last answered, plus the page's own wait
+   up to one poll. A longer wait is the page's (hidden, or the add-on not answering), never the
+   source's; the notice says once how old the reading is. Every age and judgement on the page reads
+   this. */
+const ageOf = (f) => f && f.present ? f.age_s + Math.min(readingAge() ?? 0, POLL_MS / 1000) : null;
 function feedData(name) { const f = feedOf(name); return f && f.present ? f.data : null; }
 function feedAge(name) { return ageOf(feedOf(name)); }
 
@@ -314,7 +327,8 @@ function freshRows(x) {
   return [{ label: 'From', value: x.from }, { label: 'Last arrived', value: x.age == null ? 'never' : fmtDur(x.age) + ' ago' },
     { label: 'Due every', value: everyText(x.every) },
     x.unset ? { text: 'Not called: ' + x.unset + ' is not set in the add-on options.' } : x.failed ? { text: 'Failed: ' + x.failed } : x.late ? { text: 'Late: more than ' + everyText(x.lateAfter) + ' since it last arrived.' } : null,
-    x.unsaved ? { text: 'The add-on could not save it: ' + x.unsaved } : null].filter(Boolean);
+    x.unsaved ? { text: 'The add-on could not save it: ' + x.unsaved } : null,
+    pageBehind() ? { text: 'As of the last reading, ' + fmtDur(readingAge()) + ' ago.' } : null].filter(Boolean);
 }
 const freshText = (x) => x.name + ', from ' + x.from + ': ' + (x.age == null ? 'nothing received yet' : 'last arrived ' + fmtDur(x.age) + ' ago') +
   ', due every ' + everyText(x.every) + (x.unset ? '; not called, ' + x.unset + ' is not set' : x.failed ? '; failed: ' + x.failed : x.late ? '; late' : '');
@@ -352,7 +366,9 @@ function renderNotice() {
   const lines = wrong.map((x) => h('span', { class: 'line t-' + x.state, 'data-notice': x.n }, x.name + (x.failed
     ? ' failed: ' + x.failed + (x.age == null ? '; nothing read yet' : '; showing the last reading, ' + fmtDur(x.age) + ' old')
     : ' last arrived ' + fmtDur(x.age) + ' ago, due every ' + everyText(x.every)) + '. On ' + tabsOf(x.n) + '.'));
-  const offline = S.offline ? h('span', { class: 'line t-bad', 'data-offline': '' }, 'The add-on did not answer (' + S.offline + '). Showing the last reading.') : null;
+  const behind = S.fetchedAt ? ' Showing the last reading, from ' + fmtDur(readingAge()) + ' ago.' : ' Nothing read yet.';
+  const offline = S.offline ? h('span', { class: 'line t-bad', 'data-offline': '' }, 'The add-on did not answer (' + S.offline + ').' + behind)
+    : pageBehind() ? h('span', { class: 'line', 'data-behind': '' }, 'Reading the add-on again.' + behind) : null;
   // One line per option left empty, for all the feeds it keeps from being called.
   const unsetFeeds = new Map();
   for (const x of all.filter((y) => y.unset)) unsetFeeds.set(x.unset, [...(unsetFeeds.get(x.unset) || []), x]);
@@ -600,11 +616,12 @@ function heatmapCard(m) {
 }
 
 function usageView(view) {
+  const codex = guard('Codex subscription', codexUsageCard);
   const m = feedData('meter');
-  if (!m) { put(view, noData('meter', 'Usage needs the meter feed.')); return; }
+  if (!m) { put(view, codex, noData('meter', 'Calls and cost need the meter feed.')); return; }
   const w = view.clientWidth || 960;
   const wide = innerWidth > 1100;
-  put(view, guard('Usage tiles', () => tilesRow(m)),
+  put(view, codex, guard('Usage tiles', () => tilesRow(m)),
     h('div', { class: 'grid' }, span('s7', guard('Token trend', () => trendCard(m, wide ? Math.round((w - 16) * 7 / 12 - CARD_PAD) : w - CARD_PAD))), span('s5', guard('Cost by model', () => costCard(m)))),
     guard('Request records', () => recordsCard(m)), guard('Heatmap', () => heatmapCard(m)));
 }
@@ -660,41 +677,67 @@ function driftCard() {
       items.length > 5 ? h('li', null, plural(items.length - 5, 'more', 'more')) : null) : null);
 }
 
+function antigravityQuota() {
+  const d = feedData('antigravity');
+  if (!d) return null;
+  return { at: d.at, sourceFeed: 'antigravity', windows: d.windows.map((w) => ({
+    plan: 'antigravity', window: w.window, scope: w.model_group, used_pct: w.used_pct,
+    resets_at: w.resets_at, length_s: w.window === 'week' ? 604800 : 18000, read_at: d.at,
+  })), errors: d.error ? [{ plan: 'antigravity', error: d.error }] : [] };
+}
+function nativePlanCards() {
+  const q = antigravityQuota();
+  return q ? planCards(q) : noData('antigravity', 'Native Antigravity quota has not been read yet.');
+}
+
+const planWindowLabel = (window) => window === '5h' ? '5-hour' : window === 'week' ? 'Weekly' : window;
+
+function planCard(q, plan, title, expected = []) {
+  const rows = q.windows.filter((w) => w.plan === plan);
+  const err = (q.errors || []).find((e) => e.plan === plan);
+  const missing = expected.filter((window) => !rows.some((w) => w.window === window));
+  const nowT = nowMs();
+  return h('div', { class: 'card', 'data-plan': plan },
+    head(title),
+    plan === 'antigravity' ? h('p', { class: 'sub' }, 'Native quota groups, kept separate. Claude routing is disabled; no API credit fallback.') : null,
+    err ? h('div', { class: 'banner error' }, '✕ Could not be read: ' + err.error) : null,
+    rows.map((w) => {
+      const reset = w.resets_at ? tms(w.resets_at) : null, len = w.length_s * 1000;
+      const left = reset == null ? null : reset - nowT;
+      const elapsed = left != null && len ? clamp(1 - left / len, 0, 1) : null;
+      const weekly = w.window === 'week';
+      const pace = weekly && elapsed != null && elapsed > 0.01 ? w.used_pct / 100 / elapsed : null;
+      const readAt = tms(w.read_at || q.at);
+      const stale = (nowT - readAt) / 1000 > SOURCES[q.sourceFeed || 'quota'].reading || (left != null && left < 0);
+      const tone = limitTone(w.used_pct, stale || pace > 1);
+      const label = planWindowLabel(w.window);
+      return h('div', { class: 'win', 'data-window': plan + '/' + w.window + '/' + w.scope },
+        h('div', { class: 'what' }, label, h('small', null, w.scope)),
+        h('div', { class: 'meter-cell' }, meterBar(w.used_pct, tone, label + ' ' + w.scope + ' used', weekly && elapsed != null ? elapsed * 100 : null)),
+        h('div', { class: 'when' }, h('div', null, h('b', null, fmtPct(w.used_pct) + ' used')),
+          h('div', { 'data-until': left == null || left < 0 ? '' : reset }, left == null ? 'No reset reported' : left < 0 ? 'reset passed' : 'resets in ' + fmtDur(left / 1000)),
+          weekly ? (pace == null ? h('div', null, 'pace –') : h('div', { class: pace > 1 ? 'badge bad' : '', 'data-pace': pace.toFixed(2) }, (pace > 1 ? '▲ over pace ' : 'pace ') + pace.toFixed(2))) : null,
+          stale ? h('div', { class: 'badge warn', 'data-stale': '' }, 'Stale reading ' + fmtDur((nowT - readAt) / 1000) + ' old') : null));
+    }),
+    missing.map((window) => h('div', { class: 'sub', 'data-missing-window': plan + '/' + window }, planWindowLabel(window) + ' reading unavailable.')),
+    !rows.length && !err && !expected.length ? h('div', { class: 'sub' }, 'No windows reported.') : null);
+}
+
 function planCards(q) {
   const plans = [...new Set(q.windows.map((w) => w.plan).concat((q.errors || []).map((e) => e.plan)))];
-  const nowT = nowMs();
-  return plans.map((plan) => {
-    const rows = q.windows.filter((w) => w.plan === plan);
-    const err = (q.errors || []).find((e) => e.plan === plan);
-    return h('div', { class: 'card', 'data-plan': plan },
-      head(plan.charAt(0).toUpperCase() + plan.slice(1)),
-      err ? h('div', { class: 'banner error' }, '✕ Could not be read: ' + err.error) : null,
-      rows.map((w) => {
-        const reset = tms(w.resets_at), len = w.length_s * 1000;
-        const left = reset - nowT;
-        const elapsed = len ? clamp(1 - left / len, 0, 1) : null;
-        const weekly = w.window === 'week';
-        const pace = weekly && elapsed != null && elapsed > 0.01 ? w.used_pct / 100 / elapsed : null;
-        const readAt = tms(w.read_at || q.at);
-        const stale = (nowT - readAt) / 1000 > SOURCES.quota.reading || left < 0;
-        const tone = limitTone(w.used_pct, stale || pace > 1);
-        const label = w.window === '5h' ? '5-hour' : w.window === 'week' ? 'Weekly' : w.window;
-        return h('div', { class: 'win', 'data-window': plan + '/' + w.window + '/' + w.scope },
-          h('div', { class: 'what' }, label, h('small', null, w.scope)),
-          h('div', { class: 'meter-cell' }, meterBar(w.used_pct, tone, label + ' ' + w.scope + ' used', weekly && elapsed != null ? elapsed * 100 : null)),
-          h('div', { class: 'when' }, h('div', null, h('b', null, fmtPct(w.used_pct) + ' used')),
-            h('div', { 'data-until': left < 0 ? '' : reset }, left < 0 ? 'reset passed' : 'resets in ' + fmtDur(left / 1000)),
-            weekly ? (pace == null ? h('div', null, 'pace –') : h('div', { class: pace > 1 ? 'badge bad' : '', 'data-pace': pace.toFixed(2) }, (pace > 1 ? '▲ over pace ' : 'pace ') + pace.toFixed(2))) : null,
-            stale ? h('div', { class: 'badge warn', 'data-stale': '' }, '! reading ' + fmtDur((nowT - readAt) / 1000) + ' old') : null));
-      }),
-      !rows.length && !err ? h('div', { class: 'sub' }, 'No windows reported.') : null);
-  });
+  return plans.map((plan) => planCard(q, plan, plan === 'antigravity' ? 'Antigravity native subscription' : plan.charAt(0).toUpperCase() + plan.slice(1)));
+}
+
+function codexUsageCard() {
+  const q = feedData('quota');
+  const title = 'Codex subscription';
+  return q ? planCard(q, 'codex', title, ['5h', 'week']) : h('div', { class: 'card', 'data-plan': 'codex' },
+    head(title), feedNote('quota', 'Codex subscription usage is unavailable'));
 }
 
 function plansView(view) {
   const q = feedData('quota');
-  if (!q) { put(view, noData('quota', 'Plans need the quota feed.')); return; }
-  put(view, h('div', { class: 'grid-auto cards-2' }, guard('Plan cards', () => planCards(q))));
+  put(view, h('div', { class: 'grid-auto cards-2' }, q ? guard('Plan cards', () => planCards(q)) : noData('quota', 'Plans need the quota feed.'), guard('Antigravity plan', nativePlanCards)));
 }
 
 /* ---------- routes ---------- */
@@ -1124,6 +1167,7 @@ async function refreshCred(id) {
 }
 
 function quotaView(view) {
+  put(view, h('div', { class: 'grid-auto cards-2' }, guard('Antigravity quota', nativePlanCards)));
   const [stop, banner] = proxyGate();
   put(view, banner);
   if (stop) return;
@@ -1222,8 +1266,8 @@ function proxyUsageView(view) {
 /*REVIEWS*/
 /*ORACLE*/
 
-/* ---------- overview: each tab's first page ---------- */
-/* One line of live figures per page, on its jump card; null when its feed has not arrived. */
+/* ---------- page top: the summary line and the cards above a page ---------- */
+/* One line of live figures per page, at the top of the page; null when its feed has not arrived. */
 const WIN_LABEL = { '5m': '5 min', '1h': '1 h', '24h': '24 h' };
 const SUMMARY = {
   projects: () => { const d = feedData('projects'); return d && plural(d.projects.length, 'open card', 'open cards') + ', ' + d.done.length + ' done'; },
@@ -1261,18 +1305,26 @@ const SUMMARY = {
   drift: () => { const d = feedData('drift'); if (!d) return null; const st = driftState(d); return st.badge.replace(/^\W+\s*/, '') + ': ' + st.reason; },
 };
 
-function jumpCard(page) {
+function summaryLine(tab) {
   let line;
-  try { line = own(SUMMARY, page.tab)?.() ?? null; } catch (e) { line = 'Could not be summarized: ' + String((e && e.message) || e); }
-  return h('a', { class: 'card jump', href: '#' + hashOf(page.tab), 'data-jump': page.tab, onclick: (e) => { e.preventDefault(); navigate(page.tab); } },
-    h('h2', null, h('i'), page.label), h('p', null, page.what), line ? h('p', { class: 'sub', 'data-jump-summary': '' }, line) : null);
+  try { line = own(SUMMARY, tab)?.() ?? null; } catch (e) { line = 'Could not be summarized: ' + String((e && e.message) || e); }
+  return line ? h('p', { class: 'sub page-summary', 'data-page-summary': tab }, line) : null;
 }
 
-function overviewView(view, main) {
-  if (main.id === 'usage') put(view, guard('API spend this billing cycle', budgetCard));
-  // Off or without a token there is nothing to summarize; a stopped forge-review keeps its last reading.
-  if (main.id === 'security') put(view, !S.reviews.configured || !S.reviews.key_set ? reviewGate()[1] : guard('The review summary', reviewTiles));
-  put(view, h('div', { class: 'grid-auto jumps', 'data-overview': main.id }, main.pages.slice(1).map(jumpCard)));
+/* Cards that stand above a tab's first page: the cycle budget on Calls and cost, the review tiles on
+   Pushes and findings. Off or without a token the page itself says so; a stopped forge-review keeps
+   its last reading. */
+const PAGE_TOP = {
+  usage: () => guard('API spend this billing cycle', budgetCard),
+  reviews: () => (!S.reviews.configured || !S.reviews.key_set ? null : guard('The review summary', reviewTiles)),
+};
+
+/* Redrawn with every feeds reading, whichever way the page below draws itself, so the line follows its feed. */
+function renderPageTop() {
+  const box = $('pagetop');
+  const kids = S.loaded ? [summaryLine(S.tab), own(PAGE_TOP, S.tab)?.() ?? null].filter(Boolean) : [];
+  box.hidden = !kids.length;
+  box.replaceChildren(...kids);
 }
 
 /* ---------- shell ---------- */
@@ -1289,7 +1341,6 @@ const VIEWS = {
   projects: projectsView, questions: questionsView, usage: usageView, plans: plansView, routes: routesView, providers: providersView,
   quota: quotaView, 'proxy-usage': proxyUsageView,
   harness: (view) => put(view, guard('Agent harness', harnessCard)), drift: (view) => put(view, guard('Training data drift', driftCard)),
-  ...Object.fromEntries([...NAV.values()].map((m) => [overviewOf(m.id), (view) => overviewView(view, m)])),
 };
 
 function render() {
@@ -1297,6 +1348,7 @@ function render() {
   const keep = document.scrollingElement ? document.scrollingElement.scrollTop : 0;
   renderNav();
   guard('The header', renderHeader);
+  guard('The page top', renderPageTop);
   if (S.loaded && MANAGE_TABS.includes(S.tab)) {
     if (view.dataset.current !== S.tab) openManagement(view, S.tab);
     return;
@@ -1357,7 +1409,7 @@ function apply(text) {
   const stable = text.replace(/"now":"[^"]*"/, '');
   const changed = ORACLE_TABS.includes(S.tab) ? previousOracle !== oracleSnapshot() : stable !== S.raw;
   if (changed || !S.rendered || wasOffline) render();
-  else guard('The header', renderHeader);
+  else { guard('The header', renderHeader); guard('The page top', renderPageTop); }
   S.rendered = true;
   S.raw = stable;
 }
@@ -1365,7 +1417,11 @@ function apply(text) {
 /* One request at a time, each with a deadline; a load asked for while one runs follows it. */
 let inflight = false;
 let loadAgain = false;
+let authRetries = 0;
+let retryTimer = 0;
 async function load() {
+  // A 401 retry is scheduled: it is the next read, so a poll meanwhile does not spend a retry.
+  if (retryTimer) return;
   if (inflight) {
     loadAgain = true;
     return;
@@ -1374,9 +1430,15 @@ async function load() {
   inflight = true;
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), FETCH_MS);
+  let retryIn = 0;
   try {
     const r = await fetch('api/feeds', { cache: 'no-store', signal: abort.signal });
+    if (r.status === 401 && authRetries < AUTH_RETRY_MS.length) {
+      retryIn = AUTH_RETRY_MS[authRetries++];
+      return;
+    }
     if (!r.ok) throw new Error('HTTP ' + r.status);
+    authRetries = 0;
     apply(await r.text());
   } catch (e) {
     S.offline = String((e && e.message) || e);
@@ -1385,7 +1447,10 @@ async function load() {
   } finally {
     clearTimeout(timer);
     inflight = false;
-    if (loadAgain) {
+    if (retryIn) {
+      loadAgain = false;
+      retryTimer = setTimeout(() => { retryTimer = 0; load(); }, retryIn);
+    } else if (loadAgain) {
       loadAgain = false;
       load();
     }
@@ -1400,16 +1465,19 @@ function hashOf(tab) {
   return main.id + '/' + main.pages.find((p) => p.tab === tab).slug;
 }
 /* The page a hash names: tab/slug; a page's own name, as links before the tabs were grouped wrote
-   it (#quota, #questions); or a tab alone, which opens its Overview. */
+   it (#quota, #questions); or a tab alone, which opens its first page (a tab wins over a page of the
+   same name, so #providers opens Quotas, not Model hosts). A tab's Overview is gone, so
+   an old main/overview opens the tab's first page too. */
 /* A malformed escape (#% or a cut UTF-8 sequence) names no tab, like an unknown hash. */
 function tabOfHash(hash) {
   let text;
   try { text = decodeURIComponent(hash); } catch { return null; }
   const [first, slug] = text.split('/');
   const main = NAV.get(first);
+  if (slug === 'overview') return main?.pages[0].tab ?? null;
   if (slug !== undefined) return main?.pages.find((p) => p.slug === slug)?.tab ?? null;
-  if (MAIN_OF.has(first)) return first;
-  return main ? overviewOf(main.id) : null;
+  if (main) return main.pages[0].tab;
+  return MAIN_OF.has(first) ? first : null;
 }
 
 function navigate(tab, project = '') {
@@ -1422,17 +1490,54 @@ function navigate(tab, project = '') {
 }
 
 function readTab() {
-  S.tab = tabOfHash(location.hash.slice(1)) ?? (filteredProject() ? 'questions' : overviewOf('projects'));
+  S.tab = tabOfHash(location.hash.slice(1)) ?? (filteredProject() ? 'questions' : firstOf('projects'));
   // An old or bare hash is rewritten to tab/slug in place, so the history keeps one entry.
   const canonical = '#' + hashOf(S.tab);
   if (location.hash && location.hash !== canonical) history.replaceState(null, '', canonical);
   render();
 }
 
+/* A one-finger sideways swipe opens the open tab's next page (finger right to left) or its previous
+   one, as a tap on that page's button would. Touch events only, so a mouse drag or text selection is
+   unchanged; a gesture that starts where the finger already means something else is left alone. */
+const SWIPE_PX = 60;
+const NO_SWIPE = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
+function swipeBlocked(el) {
+  for (let n = el instanceof Element ? el : null; n; n = n.parentElement) {
+    if (n.matches(NO_SWIPE)) return true;
+    const x = getComputedStyle(n).overflowX;
+    if ((x === 'auto' || x === 'scroll') && n.scrollWidth > n.clientWidth) return true;
+  }
+  return false;
+}
+let swipeAt = null;
+function swipeStart(e) {
+  // On a zoomed page a sideways drag pans it, so it is not a swipe.
+  swipeAt = e.touches.length === 1 && !(window.visualViewport?.scale > 1) && !swipeBlocked(e.target)
+    ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+}
+function swipeEnd(e) {
+  const from = swipeAt;
+  swipeAt = null;
+  if (!from || e.touches.length) return;
+  const dx = e.changedTouches[0].clientX - from.x;
+  const dy = e.changedTouches[0].clientY - from.y;
+  if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < 2 * Math.abs(dy)) return;
+  const main = MAIN_OF.get(S.tab);
+  const next = main.pages[main.pages.findIndex((p) => p.tab === S.tab) + (dx < 0 ? 1 : -1)];
+  if (!next) return;
+  navigate(next.tab);
+  // Focus follows as after a tap, without the keyboard focus ring a tap does not show.
+  main.nav.querySelector('[data-tab="' + next.tab + '"]').focus({ preventScroll: true, focusVisible: false });
+}
+
 function boot() {
-  // A tab opens on its Overview; a page row button opens its page.
-  document.querySelectorAll('[data-main]').forEach((b) => b.addEventListener('click', () => navigate(overviewOf(b.dataset.main))));
+  // A tab opens on its first page; a page row button opens its page.
+  document.querySelectorAll('[data-main]').forEach((b) => b.addEventListener('click', () => navigate(firstOf(b.dataset.main))));
   document.querySelectorAll('[data-subnav] [data-tab]').forEach((b) => b.addEventListener('click', () => navigate(b.dataset.tab, b.dataset.tab === S.tab ? filteredProject() || '' : '')));
+  document.addEventListener('touchstart', swipeStart, { passive: true });
+  document.addEventListener('touchend', swipeEnd, { passive: true });
+  document.addEventListener('touchcancel', () => { swipeAt = null; }, { passive: true });
   addEventListener('hashchange', readTab);
   addEventListener('popstate', readTab);
   let t;
@@ -1440,13 +1545,19 @@ function boot() {
     clearTimeout(t);
     t = setTimeout(() => { if (!ORACLE_TABS.includes(S.tab)) render(); }, 150);
   });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    clearTimeout(retryTimer);
+    retryTimer = 0;
+    authRetries = 0;
+    load();
+  });
   readTab();
   load();
   setInterval(load, POLL_MS);
   setInterval(tick, 1000);
 }
 
-window.__aiConsole = { S, render, apply, tick };
+window.__aiConsole = { S, render, apply, tick, load };
 boot();
 })();

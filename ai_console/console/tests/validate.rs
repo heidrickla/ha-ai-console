@@ -306,6 +306,16 @@ fn done_rows_without_an_outcome_and_an_applied_reason_are_accepted() {
     assert_eq!(validate(Kind::Projects, &p), Ok(()));
 }
 
+/// An undeliverable note whose text later reached its session another way is delivered by hand,
+/// with to whom and when.
+#[test]
+fn a_note_delivered_by_hand_is_accepted() {
+    let mut p = fixture_json("projects.json");
+    p["inbox_results"] = json!([{"id":5,"op":null,"outcome":"delivered_by_hand",
+        "reason":"to local_f191e0b6-3738-4624-8db6-eadd0a26416d at 2026-11-28T09:00:39Z","rev":2}]);
+    assert_eq!(validate(Kind::Projects, &p), Ok(()));
+}
+
 /// A newer CLI may send a step status or project state this console does not know; the page shows
 /// it as waiting, so the feed is kept rather than refused.
 #[test]
@@ -317,6 +327,53 @@ fn an_unknown_step_status_or_project_state_is_accepted() {
         json!("parked"),
     );
     assert_eq!(validate(Kind::Projects, &newer), Ok(()));
+}
+
+/// The worker state, idle spell and stalled count are optional, and the state takes only the
+/// oracle's six values.
+#[test]
+fn worker_state_and_stalled_fields_are_optional_and_closed() {
+    let p = fixture_json("projects.json");
+    let stalled = with(
+        with(
+            with(
+                p.clone(),
+                "projects.0.steps.1.worker_state",
+                json!("stalled"),
+            ),
+            "projects.0.steps.1.stalled",
+            json!({"since":"2026-11-27T03:30:00Z","alarm":null}),
+        ),
+        "projects.0.stalled",
+        json!(1),
+    );
+    assert_eq!(validate(Kind::Projects, &stalled), Ok(()));
+    let err = validate(
+        Kind::Projects,
+        &with(
+            p.clone(),
+            "projects.0.steps.1.worker_state",
+            json!("asleep"),
+        ),
+    )
+    .unwrap_err();
+    assert!(err.contains("worker_state"), "{err}");
+    let err = validate(
+        Kind::Projects,
+        &with(
+            stalled.clone(),
+            "projects.0.steps.1.stalled",
+            json!({"since":"soon"}),
+        ),
+    )
+    .unwrap_err();
+    assert!(err.contains("since"), "{err}");
+    let err = validate(
+        Kind::Projects,
+        &with(stalled, "projects.0.stalled", json!(-1)),
+    )
+    .unwrap_err();
+    assert!(err.contains("stalled"), "{err}");
 }
 
 /// The router's own answers, captured from a live router on 2026-11-17 (models trimmed to 25).
@@ -704,4 +761,37 @@ fn step_labels_are_optional_plain_text() {
             "projects[0].steps[0].label",
         );
     }
+}
+
+#[test]
+fn step_dependencies_are_optional_rows_naming_their_step() {
+    let projects = fixture_json("projects.json");
+    assert_eq!(validate(Kind::Projects, &projects), Ok(()));
+    // An older CLI sends neither field.
+    let old = without(
+        without(projects.clone(), "projects.0.steps.3.depends_on"),
+        "projects.0.steps.3.blocked_by",
+    );
+    assert_eq!(validate(Kind::Projects, &old), Ok(()));
+    for (field, invalid) in [
+        ("depends_on.0.id", json!("2")),
+        ("depends_on.0.project", json!("")),
+        ("blocked_by.0.title", json!(null)),
+        ("blocked_by.0.status", json!(3)),
+        ("depends_on.0.label", json!(7)),
+    ] {
+        let path = format!("projects.0.steps.3.{field}");
+        let (list, rest) = field.split_once('.').unwrap();
+        let (row, key) = rest.split_once('.').unwrap();
+        names_field(
+            Kind::Projects,
+            &with(projects.clone(), &path, invalid),
+            &format!("projects[0].steps[3].{list}[{row}].{key}"),
+        );
+    }
+    names_field(
+        Kind::Projects,
+        &with(projects, "projects.0.steps.3.depends_on", json!({})),
+        "projects[0].steps[3].depends_on",
+    );
 }

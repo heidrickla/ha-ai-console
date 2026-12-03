@@ -183,7 +183,7 @@ fn doc_cadence() -> Vec<Cadence> {
 }
 
 #[test]
-fn one_row_of_six_tabs_each_opening_on_its_overview() {
+fn one_row_of_six_tabs_with_no_overview_page() {
     let p = page();
     let main = regex::Regex::new(r#"data-main="([^"]+)""#).unwrap();
     // The tab row is in the header; the script below only refers to it.
@@ -211,13 +211,15 @@ fn one_row_of_six_tabs_each_opening_on_its_overview() {
         "each tab has its row of pages, in the tab order"
     );
     for t in &tabs {
-        assert_eq!(
-            t.pages[0],
-            (format!("{}-overview", t.id), "overview".to_string()),
-            "{} opens on Overview",
+        // A tab opens on its first page; an old main/overview hash lands there too.
+        assert!(
+            t.pages
+                .iter()
+                .all(|(tab, slug)| !tab.ends_with("-overview") && slug != "overview"),
+            "{} has no Overview page",
             t.id
         );
-        assert!(t.pages.len() >= 3, "{} has pages besides Overview", t.id);
+        assert!(t.pages.len() >= 2, "{} has a row of pages", t.id);
         let mut slugs: Vec<&str> = t.pages.iter().map(|(_, s)| s.as_str()).collect();
         slugs.sort_unstable();
         slugs.dedup();

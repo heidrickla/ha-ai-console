@@ -1,4 +1,4 @@
-# Contributing
+# Development
 
 Open an issue with the page, expected behavior and observed behavior. Use synthetic or redacted examples; keep credentials, account details, personal feeds and local settings out of issues and screenshots.
 

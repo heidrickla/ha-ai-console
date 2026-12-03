@@ -8,6 +8,7 @@ use crate::clock::parse_rfc3339;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
     Quota,
+    Antigravity,
     Meter,
     Routes,
     Router,
@@ -249,6 +250,40 @@ fn meter(v: &Value) -> R {
     })
 }
 
+fn antigravity(v: &Value) -> R {
+    choice(v, "", "provider", &["antigravity"])?;
+    choice(v, "", "source", &["native-cli"])?;
+    each(v, "", "windows", true, |r, p| {
+        name(r, p, "model_group", true)?;
+        choice(r, p, "window", &["week", "5h"])?;
+        nums(r, p, &["used_pct", "remaining_pct"], &[])?;
+        for key in ["used_pct", "remaining_pct"] {
+            if r[key].as_f64().is_none_or(|n| !(0.0..=100.0).contains(&n)) {
+                return Err(bad(p, key, "expected a percentage between 0 and 100"));
+            }
+        }
+        if r["used_pct"].as_f64().unwrap() != 100.0 - r["remaining_pct"].as_f64().unwrap() {
+            return Err(bad(p, "remaining_pct", "used and remaining must total 100"));
+        }
+        time(r, p, "resets_at", false)?;
+        if r["resets_at"]
+            .as_str()
+            .and_then(parse_rfc3339)
+            .is_some_and(|t| t <= 0)
+        {
+            return Err(bad(p, "resets_at", "use null for an unknown reset"));
+        }
+        Ok(())
+    })?;
+    let mut seen = std::collections::BTreeSet::new();
+    for row in v["windows"].as_array().unwrap() {
+        if !seen.insert((row["model_group"].as_str(), row["window"].as_str())) {
+            return Err(bad("", "windows", "duplicate model group and window"));
+        }
+    }
+    string(v, "", "error", false)
+}
+
 fn quota(v: &Value) -> R {
     string(v, "", "source", false)?;
     each(v, "", "windows", true, |r, p| {
@@ -416,6 +451,16 @@ fn cancel(v: &Value, path: &str) -> R {
     string(c, &p, "reason", false)?;
     string(c, &p, "notice", false)
 }
+
+/// What a step's worker can do now, as the oracle derives it.
+const WORKER_STATES: &[&str] = &[
+    "blocked",
+    "ready",
+    "running",
+    "stalled",
+    "done",
+    "cancelled",
+];
 
 fn choice(v: &Value, path: &str, key: &str, choices: &[&str]) -> R {
     if need(v, path, key)?
@@ -642,6 +687,28 @@ fn project(v: &Value, path: &str, has_outcomes: bool) -> R {
             name(worker, &path, "kind", true)?;
             string(worker, &path, "id", true)?;
         }
+        // A CLI before worker states sends none of the three.
+        if present(r, p, "worker_state")?.is_some() {
+            choice(r, p, "worker_state", WORKER_STATES)?;
+        }
+        time(r, p, "active_at", false)?;
+        if let Some(stalled) = present(r, p, "stalled")? {
+            let path = join(p, "stalled");
+            if !stalled.is_object() {
+                return Err(bad(p, "stalled", "expected an object"));
+            }
+            time(stalled, &path, "since", true)?;
+        }
+        // Prerequisites, met or not: a CLI before dependencies sends neither.
+        for key in ["depends_on", "blocked_by"] {
+            each(r, p, key, false, |d, p| {
+                name(d, p, "project", true)?;
+                unsigned(d, p, "id")?;
+                string(d, p, "title", true)?;
+                string(d, p, "label", false)?;
+                name(d, p, "status", true)
+            })?;
+        }
         string(r, p, "note", false)?;
         if r["status"] == "blocked" && !r["note"].as_str().is_some_and(|s| !s.trim().is_empty()) {
             return Err(bad(p, "note", "a blocked step needs its reason"));
@@ -656,6 +723,10 @@ fn project(v: &Value, path: &str, has_outcomes: bool) -> R {
         }
         Ok(())
     })?;
+    // A CLI before worker states sends no count of stalled steps.
+    if present(v, path, "stalled")?.is_some() {
+        unsigned(v, path, "stalled")?;
+    }
     each(v, path, "models", true, |r, p| {
         name(r, p, "model", true)?;
         string(r, p, "role", true)?;
@@ -772,7 +843,13 @@ fn projects(v: &Value) -> R {
                 row,
                 path,
                 "outcome",
-                &["applied", "rejected", "undeliverable", "stopped_holding"],
+                &[
+                    "applied",
+                    "rejected",
+                    "undeliverable",
+                    "delivered_by_hand",
+                    "stopped_holding",
+                ],
             )?;
             // A CLI before revisions sends none.
             if row.get("rev").is_some() && !row["rev"].as_u64().is_some_and(|rev| rev > 0) {
@@ -1136,6 +1213,7 @@ pub fn validate(kind: Kind, v: &Value) -> Result<(), String> {
     }
     match kind {
         Kind::Quota => envelope(v).and_then(|_| quota(v)),
+        Kind::Antigravity => envelope(v).and_then(|_| antigravity(v)),
         Kind::Meter => envelope(v).and_then(|_| meter(v)),
         Kind::Routes | Kind::Router => envelope(v).and_then(|_| events(v)),
         Kind::Cloud => cloud(v),

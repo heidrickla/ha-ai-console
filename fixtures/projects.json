@@ -105,6 +105,22 @@
           "title": "Console page",
           "status": "pending",
           "kind": "fix",
+          "depends_on": [
+            {
+              "project": "decision-oracle",
+              "id": 2,
+              "title": "Oracle skill",
+              "status": "running"
+            }
+          ],
+          "blocked_by": [
+            {
+              "project": "decision-oracle",
+              "id": 2,
+              "title": "Oracle skill",
+              "status": "running"
+            }
+          ],
           "burn": {
             "claude": {
               "left_pct": [
@@ -361,6 +377,14 @@
           "title": "Flash the switch",
           "status": "blocked",
           "kind": "build",
+          "depends_on": [
+            {
+              "project": "lab-switch",
+              "id": 0,
+              "title": "Order the console cable",
+              "status": "done"
+            }
+          ],
           "note": "Needs the console cable, which has not arrived.",
           "burn": {
             "claude": {

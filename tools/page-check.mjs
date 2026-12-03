@@ -49,6 +49,14 @@ function allFeeds() {
   };
 }
 
+function weeklyCodexFeeds(readAt = NOW) {
+  const feeds = allFeeds();
+  const windows = [{ plan: 'codex', window: 'week', scope: 'primary', used_pct: 13,
+    length_s: 604800, resets_at: '2026-11-24T05:19:27Z', read_at: readAt }];
+  feeds.quota = present({ ...feeds.quota.data, windows, errors: [] });
+  return feeds;
+}
+
 // The console's inbox state in /api/feeds, as it serves it: its pending items and its failed ones.
 const consoleRecord = (pending = [], failed = []) => ({ generation: 1, items: [
   ...pending.map((item) => ({ ...item, decided: false, outcome: null, reason: null })),
@@ -159,7 +167,7 @@ async function open(feeds, url = 'http://localhost/', blockStorage = false, clip
   const doc = dom.window.document;
   const q = (sel) => [...doc.querySelectorAll(sel)];
   const tab = async (name) => { doc.querySelector(`[data-tab=${name}]`).click(); await new Promise((r) => setTimeout(r, 10)); };
-  const text = () => (doc.querySelector('header.top').textContent + ' ' + doc.getElementById('view').textContent).replace(/\s+/g, ' ');
+  const text = () => (doc.querySelector('header.top').textContent + ' ' + doc.getElementById('pagetop').textContent + ' ' + doc.getElementById('view').textContent).replace(/\s+/g, ' ');
   return { dom, doc, q, tab, text, errors, fetched, posted, dialogs, stub: oracle, close: () => dom.window.close() };
 }
 
@@ -246,10 +254,13 @@ function themedBars(name, p) {
 // Scenario 1: every feed present.
 {
   const p = await open(allFeeds());
-  check('landing: Projects on its Overview', p.q('[data-main][aria-selected=true]').map((b) => b.dataset.main).join() === 'projects'
-    && p.q('[data-subnav=projects] [aria-selected=true]').map((b) => b.textContent).join() === 'Overview' && p.q('[data-overview=projects]').length === 1);
-  check('landing: the Projects freshness strip shows its one feed', p.q('[data-fresh]').map((e) => e.dataset.fresh).join() === 'projects');
-  await p.tab('usage-overview');
+  check('landing: Projects on Cards, its first page', p.q('[data-main][aria-selected=true]').map((b) => b.dataset.main).join() === 'projects'
+    && p.q('[data-subnav=projects] [aria-selected=true]').map((b) => b.textContent).join() === 'Cards' && p.q('[data-overview]').length === 0);
+  check('landing: the Cards summary line sits above the page, in cyan', p.q('#pagetop [data-page-summary=projects]').map((e) => e.textContent).join() === '4 open cards, 3 done'
+    && p.q('#pagetop [data-page-summary]')[0]?.classList.contains('page-summary') && !p.doc.getElementById('pagetop').hidden, p.q('#pagetop')[0]?.textContent);
+  check('landing: the Projects freshness strip shows cards and native quota', p.q('[data-fresh]').map((e) => e.dataset.fresh).join() === 'projects,antigravity');
+  await p.tab('usage');
+  check('budget: above Calls and cost, under its summary line', p.q('#pagetop > *').map((e) => e.dataset.pageSummary || e.dataset.card).join() === 'usage,budget', p.q('#pagetop')[0]?.textContent);
   check('budget strip shows spent and budget', /spent \$20\.43/.test(p.text()) && /budget \$170/.test(p.text()), p.text().slice(0, 300));
   check('budget strip splits spend and reserve', fillNames(p, '#budget .seg b') === 'f-ok,f-violet');
   check('budget: every number is labelled', /reserved \$[\d.]+ for running jobs/.test(p.q('#budget')[0]?.textContent) && /left \$/.test(p.q('#budget')[0]?.textContent), p.q('#budget')[0]?.textContent);
@@ -257,6 +268,7 @@ function themedBars(name, p) {
 
   await p.tab('usage');
   check('usage: 4 tiles', p.q('[data-tile]').length === 4);
+  check('usage: subscription windows appear with the API tiles', p.q('[data-plan=codex] [data-window]').length === 2);
   check('usage: requests tile has success rate and failed count', /success 91\.7%/.test(p.q('[data-tile]')[0].textContent) && /1 failed/.test(p.q('[data-tile]')[0].textContent));
   check('usage: tokens tile shows the four-way split', ['input', 'output', 'cache read', 'cache write'].every((k) => p.q('[data-tile]')[1].textContent.includes(k)));
   check('usage: three tiles carry a 24-point sparkline', p.q('[data-tile] svg.spark').length === 3);
@@ -345,21 +357,110 @@ function themedBars(name, p) {
   p.close();
 }
 
+{
+  const p = await open(weeklyCodexFeeds(), 'http://localhost/#usage/calls');
+  const card = p.q('[data-plan=codex]')[0];
+  check('usage: the default page shows Codex subscription separately from spend',
+    /Codex subscription/.test(card?.textContent ?? '') && !card.textContent.includes('$') && p.q('[data-card=cost]').length === 1);
+  check('usage: weekly primary follows the window and does not imply a 5-hour reading',
+    /Weekly.*13% used.*resets in/.test(p.q('[data-window="codex/week/primary"]')[0]?.textContent ?? '')
+    && p.q('[data-window^="codex/5h/"]').length === 0
+    && /5-hour reading unavailable/.test(p.q('[data-missing-window="codex/5h"]')[0]?.textContent ?? ''));
+  clean('usage weekly Codex', p);
+  p.close();
+
+  const feeds = weeklyCodexFeeds('2026-11-17T05:00:30Z');
+  feeds.meter = missing();
+  const stale = await open(feeds, 'http://localhost/#usage/calls');
+  check('usage: old subscription reading stays visible and is marked stale without the meter',
+    /Stale reading 3h 00m old/.test(stale.q('[data-window="codex/week/primary"] [data-stale]')[0]?.textContent ?? '')
+    && stale.q('[data-nodata=meter]').length === 1 && stale.q('[data-tile]').length === 0);
+  clean('usage stale Codex', stale);
+  stale.close();
+}
+
+// Touch swipes move between the open tab's pages as a tap on the page's button would: a swipe left
+// (finger right to left) opens the next page, a swipe right the previous one, with no wrap.
+{
+  const p = await open(allFeeds(), 'http://localhost/#proxy/routing');
+  const w = p.dom.window;
+  const at = () => w.location.hash + ' ' + p.q('[data-subnav=proxy] [aria-selected=true]').map((b) => b.textContent).join();
+  const touch = (type, target, x, y, touches) => {
+    const e = new w.Event(type, { bubbles: true });
+    const point = { clientX: x, clientY: y, target };
+    Object.defineProperties(e, { touches: { value: Array(touches).fill(point) }, changedTouches: { value: [point] } });
+    target.dispatchEvent(e);
+  };
+  const swipe = async (dx, dy = 0, target = p.doc.getElementById('view')) => {
+    touch('touchstart', target, 200, 300, 1);
+    touch('touchend', target, 200 + dx, 300 + dy, 0);
+    await new Promise((r) => setTimeout(r, 10));
+  };
+  await swipe(-120, 20);
+  check('swipe left: the next page opens, selected, focused and drawn', at() === '#proxy/traffic Proxy traffic' && p.doc.activeElement?.dataset.tab === 'proxy-usage'
+    && w.__aiConsole.S.tab === 'proxy-usage', at());
+  await swipe(120, -20);
+  check('swipe right: the previous page opens', at() === '#proxy/routing Routing' && p.doc.activeElement?.dataset.tab === 'routes', at());
+  await swipe(120);
+  check('swipe right on the first page: stays, no wrap', at() === '#proxy/routing Routing', at());
+  p.doc.querySelector('[data-tab=request-tester]').click();
+  await new Promise((r) => setTimeout(r, 10));
+  await swipe(-120);
+  check('swipe left on the last page: stays, no wrap', at() === '#proxy/tester Request tester', at());
+  await p.tab('routes');
+  await swipe(-90, 60);
+  check('a mostly vertical gesture scrolls and changes no page', at() === '#proxy/routing Routing', at());
+  await swipe(-30, 0);
+  check('a short gesture changes no page', at() === '#proxy/routing Routing', at());
+  const wide = p.doc.createElement('div');
+  wide.style.overflowX = 'auto';
+  let scrollWidth = 900;
+  Object.defineProperties(wide, { scrollWidth: { get: () => scrollWidth }, clientWidth: { value: 340 } });
+  const cell = wide.appendChild(p.doc.createElement('span'));
+  p.doc.body.append(wide);
+  await swipe(-120, 0, cell);
+  check('a gesture that starts in a sideways-scrolling element changes no page', at() === '#proxy/routing Routing', at());
+  scrollWidth = 340;
+  await swipe(-120, 0, cell);
+  check('an overflow box with nothing to scroll does not stop a swipe', at() === '#proxy/traffic Proxy traffic', at());
+  await p.tab('routes');
+  for (const [tag, type] of [['input', 'text'], ['textarea'], ['select'], ['input', 'range'], ['div']]) {
+    const e = p.doc.createElement(tag);
+    if (type) e.type = type;
+    if (tag === 'div') e.setAttribute('contenteditable', 'true');
+    p.doc.body.append(e);
+    await swipe(-120, 0, e);
+    check(`a gesture that starts in ${type ? tag + '[' + type + ']' : tag === 'div' ? 'contenteditable' : tag} changes no page`, at() === '#proxy/routing Routing', at());
+  }
+  touch('touchstart', p.doc.getElementById('view'), 200, 300, 2);
+  touch('touchend', p.doc.getElementById('view'), 60, 300, 0);
+  await new Promise((r) => setTimeout(r, 10));
+  check('a two-finger gesture changes no page', at() === '#proxy/routing Routing', at());
+  p.q('[data-main=health]')[0].click();
+  await new Promise((r) => setTimeout(r, 10));
+  await swipe(-120);
+  check('swipe on another tab stays inside its pages', w.location.hash === '#health/drift', w.location.hash);
+  check('swipe: the browser does not take a sideways swipe as back or forward', /html \{ overscroll-behavior-x: none; \}/.test(readFileSync(join(web, 'style.css'), 'utf8')));
+  check('swipe: no script errors', p.errors.length === 0, p.errors.join('\n'));
+  p.close();
+}
+
 // Scenario 2: nothing received yet.
 {
   const none = Object.fromEntries(Object.keys(allFeeds()).map((n) => [n, missing()]));
   const p = await open(none);
   check('no data: nothing is late or failing, so the notice stays hidden', notice(p) === '' && freshOf(p, 'projects')?.state === 'none' && freshOf(p, 'projects')?.width === '0%'
     && /nothing received yet/.test(freshOf(p, 'projects')?.label), JSON.stringify(freshOf(p, 'projects')) + notice(p));
-  check('no data: the overview still offers its pages', p.q('[data-overview=projects] [data-jump]').length === 2 && p.q('[data-jump-summary]').length === 0);
-  await p.tab('usage-overview');
-  check('no data: budget strip says so', /Cycle budget: no data yet/.test(p.text()));
+  check('no data: no summary line while its feed has not arrived', p.q('[data-page-summary]').length === 0 && p.doc.getElementById('pagetop').hidden);
+  await p.tab('usage');
+  check('no data: budget strip says so', /Cycle budget: no data yet/.test(p.text()) && p.q('[data-page-summary]').length === 0);
   await p.tab('projects');
   check('no data: projects', p.q('[data-nodata=projects]').length === 1);
   await p.tab('questions');
   check('no data: questions', p.q('[data-nodata=projects]').length === 1);
   await p.tab('usage');
   check('no data: usage', p.q('[data-nodata=meter]').length === 1 && /No data yet/.test(p.q('[data-nodata=meter]')[0].textContent) && /has not been received/.test(p.q('[data-nodata=meter]')[0].textContent));
+  check('no data: Codex subscription names the unavailable quota', /Codex subscription usage is unavailable/.test(p.q('[data-plan=codex] [data-nodata=quota]')[0]?.textContent ?? '') && p.q('[data-window]').length === 0);
   await p.tab('plans');
   check('no data: plans', p.q('[data-nodata=quota]').length === 1);
   await p.tab('harness');
@@ -385,7 +486,7 @@ function themedBars(name, p) {
   await p.tab('routes');
   check('failure: the notice names the router, its reason, its last reading and its tabs',
     /Router calls failed: connection refused; showing the last reading, 30s old\. On Proxy and Providers\./.test(notice(p)) && /Model hosts failed: connection refused; nothing read yet\. On Proxy and Providers\./.test(notice(p)), notice(p));
-  check('failure: the notice counts what is wrong', /4 of 9 sources late or failing/.test(notice(p)) && p.q('#notice [data-notice]').length === 4, notice(p));
+  check('failure: the notice counts what is wrong', /4 of 10 sources late or failing/.test(notice(p)) && p.q('#notice [data-notice]').length === 4, notice(p));
   check('failure: the router failure is said once, not again above the view', p.q('#view .banner').length === 0 && !/connection refused/.test(p.q('#view')[0].textContent), p.q('#view')[0].textContent.slice(0, 200));
   check('failure: the router indicator is failed and full', freshOf(p, 'router')?.state === 'bad' && freshOf(p, 'router')?.width === '100%' && freshOf(p, 'router')?.fill === 'f-bad');
   check('failure: the missing pushed feed is noted and the chart still draws', p.q('[data-nodata=routes]').length === 1 && p.q('[data-flow]').length >= 1);
@@ -450,7 +551,7 @@ function themedBars(name, p) {
   await p.tab('providers');
   check('shapes: providers does not blank', p.q('[data-error], [data-card]').length >= 1);
   await p.tab('usage');
-  check('shapes: the header and tabs survive', p.q('[data-fresh]').length === 2 && p.q('.tabs[aria-label=Views] [data-main]').length === 6 && p.q('[data-subnav] [data-tab]').length === 27);
+  check('shapes: the header and tabs survive', p.q('[data-fresh]').length === 3 && p.q('.tabs[aria-label=Views] [data-main]').length === 6 && p.q('[data-subnav] [data-tab]').length === 21);
   check('shapes: no script errors', p.errors.length === 0, p.errors.join('\n'));
   p.close();
 }
@@ -478,7 +579,7 @@ function themedBars(name, p) {
   feeds.routes = present({ v: 1, at: '2026-11-17T08:04:00Z', events: [{ id: 'f1', t: '2026-11-17T08:03:00Z', caller: 'delegate', route: 'claude', ok: true }] });
   feeds.routes.skew_s = 210; feeds.routes.age_s = 0;
   const p = await open(feeds);
-  await p.tab('usage-overview');
+  await p.tab('usage');
   check('skew: the skewed feed is failed with the clock skew', freshOf(p, 'meter')?.state === 'bad' && /clock skew, dated 4m 00s ahead/.test(freshOf(p, 'meter')?.label) && /API spend failed: clock skew/.test(notice(p)), JSON.stringify(freshOf(p, 'meter')));
   check('skew: an unskewed feed is not marked', freshOf(p, 'quota')?.state === 'ok');
   await p.tab('routes');
@@ -610,9 +711,9 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
 // Scenario 9: the proxy is configured and read.
 {
   const p = await open(proxyFeeds(), 'http://localhost/', false, ON);
-  await p.tab('providers-overview');
-  check('proxy: Providers adds the proxy logins to its strip', p.q('[data-fresh]').map((e) => e.dataset.fresh).join() === 'meter,routes,router,cloud,health,proxy,proxy_usage' && freshOf(p, 'proxy')?.state === 'ok');
-  await p.tab('proxy-overview');
+  await p.tab('providers');
+  check('proxy: Providers adds the proxy logins to its strip', p.q('[data-fresh]').map((e) => e.dataset.fresh).join() === 'antigravity,meter,routes,router,cloud,health,proxy,proxy_usage' && freshOf(p, 'proxy')?.state === 'ok');
+  await p.tab('routes');
   check('proxy: Proxy adds the proxy requests to its strip', p.q('[data-fresh]').map((e) => e.dataset.fresh).join() === 'routes,router,cloud,health,proxy,proxy_usage');
   await p.tab('quota');
   check('quota: a row per credential', p.q('[data-cred]').length === 7, String(p.q('[data-cred]').length));
@@ -816,6 +917,95 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
     p.q('[data-project-workers]')[0]?.textContent === 'Workers: Claude agent' &&
     p.q('[data-step-worker]').length === 1 && p.q('[data-step-worker]')[0]?.closest('[hidden]') &&
     !p.q('[data-project-workers]')[0]?.closest('[hidden]'));
+  p.close();
+}
+
+// The oracle's worker state shows on each step; a stalled step shows when its idle spell began, and a
+// card with stalled steps is flagged. A feed without the fields renders as before.
+{
+  const feeds = allFeeds();
+  const p2 = (n) => String(n).padStart(2, '0');
+  const localStamp = (ms) => { const d = new Date(ms); return p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()); };
+  const project = feeds.projects.data.projects.find((c) => c.id === 'decision-oracle');
+  const states = ['ready', 'stalled', 'done', 'running', 'blocked', 'cancelled'];
+  project.steps.forEach((step, i) => { step.worker_state = states[i % states.length]; });
+  const stalledStep = project.steps[1];
+  stalledStep.stalled = { since: '2026-11-27T03:30:00Z', alarm: null };
+  project.stalled = 1;
+  const p = await open(feeds, 'http://localhost/#projects');
+  const card = '[data-project-card="decision-oracle"]';
+  const rows = p.q(card + ' [data-step]');
+  check('worker state: each step row shows its state and a stalled step shows when its idle spell began',
+    rows[0]?.querySelector('[data-step-worker-state=ready]')?.textContent === 'Worker ready' &&
+    rows[1]?.querySelector('[data-step-stalled]')?.textContent === 'Stalled since ' + localStamp(Date.parse(stalledStep.stalled.since)) &&
+    p.q(card + ' [data-step-stalled]').length === 1, rows[1]?.textContent);
+  check('worker state: a card with stalled steps carries the count as a flag',
+    p.q(card + ' h2 [data-project-stalled]')[0]?.textContent === '1 stalled' &&
+    p.q('[data-project-stalled]').length === 1, p.q(card + ' h2')[0]?.textContent);
+  project.stalled = 0;
+  stalledStep.worker_state = 'running';
+  delete stalledStep.stalled;
+  p.dom.window.__aiConsole.apply(JSON.stringify({ now: NOW, feeds }));
+  check('worker state: a refreshed card drops the flag and the mark when nothing is stalled',
+    !p.q('[data-project-stalled]').length && !p.q('[data-step-stalled]').length);
+  clean('worker state', p);
+  p.close();
+}
+{
+  const feeds = allFeeds();
+  const p = await open(feeds, 'http://localhost/#projects');
+  check('worker state: a feed without the fields shows no state, mark or flag',
+    p.q('[data-project-card] [data-step]').length > 0 &&
+    !p.q('[data-step-worker-state], [data-step-stalled], [data-project-stalled]').length);
+  p.close();
+}
+
+// A pill shows only for a step an agent is working now: running, its worker not stalled and touched
+// within the oracle's two-hour stall span. Neither an active card, a running control, an assigned
+// worker nor a hand-set "working" model makes one.
+{
+  const feeds = allFeeds();
+  const cards = feeds.projects.data.projects;
+  const minutesAgo = (m) => new Date(Date.parse(NOW) - m * 60000).toISOString();
+  const project = cards.find((c) => c.id === 'decision-oracle');
+  Object.assign(project.steps[2], { worker_state: 'running', active_at: minutesAgo(10) });
+  Object.assign(project.steps[3], { status: 'running', worker: { kind: 'codex-subagent', id: 'codex-3' }, worker_state: 'running' });
+  Object.assign(project.steps[1], { status: 'running', worker: { kind: 'codex-task', id: 'codex-1' }, worker_state: 'stalled' });
+  // The live Security Watch card of 2026-12-02: active, control running, a Codex task assigned to a
+  // blocked step, a hand-set "working" model and no step running.
+  const watch = structuredClone(cards.find((c) => c.id === 'house-notes'));
+  Object.assign(watch, { id: 'security-watch-backlog', title: 'Security Watch dependency follow-ups', state: 'active', control: 'running',
+    models: [{ model: 'Codex subagent', role: 'Remaining Security Watch advisories', state: 'working' }],
+    steps: [{ title: 'Close each group only when the next watch audit shows it resolved', status: 'pending', worker_state: 'ready' },
+      { title: 'forge-review watch closes a fix request when its advisories drop', status: 'blocked', worker_state: 'blocked',
+        note: 'Watch a resolved fix close its queued handoff', worker: { kind: 'codex-task', id: '01a225cd' } }] });
+  cards.push(watch);
+  const p = await open(feeds, 'http://localhost/#projects');
+  const chips = (id) => p.q(`[data-project-card="${id}"] [data-step-chip]`);
+  const text = (chip) => [...chip.childNodes].map((n) => n.textContent).join('|');
+  const decision = chips('decision-oracle');
+  check('step pills: two steps worked by different agents show two pills with kind and step, and a stalled one none',
+    decision.length === 2 &&
+    text(decision[0]) === 'Claude agent|Oracle skill · working' && text(decision[1]) === 'Codex subagent|Console page · working' &&
+    decision.every((chip) => chip.classList.contains('ok') && !chip.closest('[hidden]')),
+    decision.map(text).join(' / '));
+  const lab = chips('lab-switch');
+  check('step pills: a running step with no recorded worker says Running without a kind',
+    lab.length === 1 && text(lab[0]) === 'Running|Set up the switch · working', lab.map(text).join(' / '));
+  check('step pills: a card with no running step shows none', !chips('house-notes').length && !chips('hold').length);
+  const watchModel = p.q('[data-project-card="security-watch-backlog"] [data-model-state]');
+  check('step pills: an active, running card with an assigned worker and a "working" model but no running step shows no working pill',
+    p.q('[data-project-card="security-watch-backlog"]').length === 1 && !chips('security-watch-backlog').length &&
+    watchModel.length === 1 && watchModel[0].dataset.modelState === 'idle' && text(watchModel[0]) === 'Codex subagent|Remaining Security Watch advisories · idle' &&
+    !p.q('[data-project-card="security-watch-backlog"] .pill.ok').some((n) => /working/i.test(n.textContent)),
+    p.q('[data-project-card="security-watch-backlog"]')[0]?.textContent);
+  check('step pills: a "working" model stays working on a card with a step being worked',
+    p.q('[data-project-card="decision-oracle"] [data-model-state=working]').length === 1);
+  Object.assign(project.steps[2], { active_at: minutesAgo(121) });
+  p.dom.window.__aiConsole.apply(JSON.stringify({ now: NOW, feeds }));
+  check('step pills: a step untouched past the stall span loses its pill though the feed still says running',
+    chips('decision-oracle').map(text).join() === 'Codex subagent|Console page · working', chips('decision-oracle').map(text).join(' / '));
+  clean('step pills', p);
   p.close();
 }
 
@@ -1050,14 +1240,19 @@ function reviewStub(extra = {}) {
   check('reviews: the old #reviews link opens Security, Pushes and findings', p.q('[data-main=security]')[0]?.getAttribute('aria-selected') === 'true'
     && !p.q('[data-subnav=security]')[0].hidden && p.q('[data-subnav=security] [aria-selected=true]').map((b) => b.textContent).join() === 'Pushes and findings'
     && p.dom.window.location.hash === '#security/pushes', p.dom.window.location.hash);
-  check('reviews: the summary tiles are not repeated above each page', p.q('[data-review-tile]').length === 0);
-  await p.tab('security-overview');
   const tile = (k) => p.q(`[data-review-tile=${k}] .figs > div`).map((d) => d.textContent).join(' ');
-  check('reviews: four tiles from the live feed, once, on Overview', p.q('[data-review-tile]').length === 4 && tile('blocking') === '0open 0repos'
+  check('reviews: four tiles from the live feed, once, above Pushes and findings', p.q('#pagetop [data-review-tile]').length === 4 && p.q('[data-review-tile]').length === 4 && tile('blocking') === '0open 0repos'
     && tile('minor') === '1open 1repos' && tile('learnings') === '1to approve 2active' && /Not available yet/.test(p.q('[data-review-tile=security]')[0]?.textContent),
     ['blocking', 'minor', 'learnings', 'security'].map(tile).join(' | '));
-  check('reviews: the overview jumps to each page', p.q('[data-overview=security] [data-jump]').map((a) => a.dataset.jump).join() === 'reviews,review-security,review-scanners,review-rules,review-learnings');
-  p.q('[data-jump=reviews]')[0].click();
+  check('reviews: the Pushes and findings summary line is above the tiles', p.q('#pagetop > *')[0]?.dataset.pageSummary === 'reviews' && /blocking findings? open/.test(p.q('[data-page-summary]')[0]?.textContent));
+  await p.tab('review-learnings');
+  await settle();
+  check('reviews: the summary tiles are not repeated above the other pages', p.q('[data-review-tile]').length === 0 && p.q('[data-page-summary=review-learnings]')[0]?.textContent === '1 candidate to approve',
+    p.q('#pagetop')[0].textContent);
+  await p.tab('review-security');
+  await settle();
+  check('reviews: a page whose figures forge-review does not offer has no summary line', p.q('[data-page-summary]').length === 0 && p.doc.getElementById('pagetop').hidden);
+  await p.tab('reviews');
   await settle();
   const pill = (id) => p.q(`[data-push="${id}"] [data-outcome]`).map((e) => e.dataset.outcome + ':' + e.className.replace('pill ', '')).join();
   check('reviews: pushes list with an outcome pill each', p.q('[data-push]').length === 10, String(p.q('[data-push]').length));
@@ -1334,7 +1529,8 @@ function reviewStub(extra = {}) {
   const p = await open(feeds, 'http://localhost/#review-learnings', false, undefined, undefined, null, {}, stub);
   await settle();
   check('not yet: learnings say forge-review does not offer them', p.q('[data-review-unavailable=learnings]').length === 1);
-  await p.tab('security-overview');
+  await p.tab('reviews');
+  await settle();
   check('not yet: the learning and security tiles say so', p.q('[data-review-tile]').filter((t) => /Not available yet/.test(t.textContent)).length === 2);
   await p.tab('review-rules');
   await settle();
@@ -1358,8 +1554,7 @@ function reviewStub(extra = {}) {
   check('reviews no token: the notice names the option once and the page says only that forge-review is not called', nokey.q('[data-reviews=notoken]').length === 1
     && /review_token is not set in the add-on options, so forge-review is not called\. On Security\./.test(notice(nokey)) && nokey.q('#notice [data-setting=review_token]').length === 1
     && nokey.q('#view .banner').length === 0 && !/review_token/.test(nokey.q('#view')[0].textContent), notice(nokey) + ' / ' + nokey.q('#view')[0].textContent);
-  await nokey.tab('security-overview');
-  check('reviews no token: the overview does not repeat it', !/review_token/.test(nokey.q('#view')[0].textContent) && nokey.q('#notice [data-setting]').length === 1, nokey.q('#view')[0].textContent);
+  check('reviews no token: no tiles above the page', nokey.q('[data-review-tile]').length === 0 && !/review_token/.test(nokey.q('#pagetop')[0].textContent));
   nokey.close();
   const why = 'forge-review refused the console token (HTTP 401); review reads are stopped until the add-on restarts';
   const feeds = reviewFeeds();
@@ -1370,8 +1565,7 @@ function reviewStub(extra = {}) {
   check('reviews stopped: the page says it is not called and the notice says why, once', stopped.q('[data-reviews=stopped]').length === 1
     && /Code review and security watch failed: .*HTTP 401.*; showing the last reading/.test(notice(stopped)) && !/HTTP 401/.test(stopped.q('#view')[0].textContent)
     && freshOf(stopped, 'reviews')?.state === 'bad' && stub.read.length === 0, notice(stopped) + ' / ' + stopped.q('#view')[0].textContent);
-  await stopped.tab('security-overview');
-  check('reviews stopped: the overview keeps the last reading', stopped.q('[data-review-tile]').length === 4 && stub.read.length === 0);
+  check('reviews stopped: the tiles keep the last reading', stopped.q('#pagetop [data-review-tile]').length === 4 && stub.read.length === 0);
   check('reviews stopped: no script errors', [off, nokey, stopped].every((x) => x.errors.length === 0), stopped.errors.join('\n'));
   stopped.close();
 }
@@ -1437,8 +1631,10 @@ function reviewStub(extra = {}) {
   const shown = fixture.projects.find((project) => project.id === 'decision-oracle').orchestrator.session;
   const answer = (qid, labels, own = null) => sent('answer', { qid, labels, own });
 
-  check('projects: the landing page is the Projects overview', p.q('[data-tab=projects-overview][aria-selected=true]').length === 1
-    && /4 open cards/.test(p.q('[data-jump=projects]')[0]?.textContent) && /open or deferred/.test(p.q('[data-jump=questions]')[0]?.textContent), p.q('#view')[0].textContent.slice(0, 300));
+  check('projects: the landing page is Cards, with its summary line', p.q('[data-tab=projects][aria-selected=true]').length === 1
+    && /4 open cards/.test(p.q('[data-page-summary=projects]')[0]?.textContent), p.q('#pagetop')[0].textContent);
+  await p.tab('questions');
+  check('projects: Questions has its summary line', /open or deferred/.test(p.q('[data-page-summary=questions]')[0]?.textContent), p.q('#pagetop')[0].textContent);
   await p.tab('projects');
   check('projects: Cards show running projects first, then priority within each group', p.q('[data-tab=projects][aria-selected=true]').length === 1 && p.dom.window.location.hash === '#projects/cards' &&
     projects().join() === 'decision-oracle,lab-switch,house-notes,hold');
@@ -1447,13 +1643,13 @@ function reviewStub(extra = {}) {
   const visible = (selector) => p.q(selector).some((node) => !node.closest('[hidden]'));
   const decision = card('decision-oracle');
   const lab = card('lab-switch');
-  const running = p.q(lab + ' [data-project-running-step]')[0];
+  const running = p.q(lab + ' [data-step-chip]')[0];
   const blockedSummary = p.q(lab + ' [data-project-note]')[0];
   check('projects: only running cards show In Progress, with running work above blocked work',
     p.q('[data-project-progress]').map((badge) => badge.closest('[data-project-card]').dataset.projectCard).join() === 'decision-oracle,lab-switch' &&
     p.q('[data-project-progress]').every((badge) => badge.textContent === 'In Progress') &&
     p.q('[data-project-card][data-project-running]').map((card) => card.dataset.projectCard).join() === 'decision-oracle,lab-switch' &&
-    running?.textContent === 'Running · Set up the switch' && blockedSummary &&
+    running?.textContent === 'RunningSet up the switch · working' && blockedSummary &&
     Boolean(running.compareDocumentPosition(blockedSummary) & p.dom.window.Node.DOCUMENT_POSITION_FOLLOWING));
   check('projects: step details default closed but the step bar, counts, burn, questions and controls stay visible',
     toggle('decision-oracle')?.textContent === 'Expand' && toggle('decision-oracle')?.getAttribute('aria-expanded') === 'false' &&
@@ -1528,6 +1724,18 @@ function reviewStub(extra = {}) {
   check('projects: a waiting step is drawn apart from running and pending ones',
     p.q(card('decision-oracle') + ' [data-step=waiting].oracle-step-waiting .dot.warn').length === 1 &&
     p.q(card('decision-oracle') + ' [data-step=running] .dot.blue').length === 1 && p.q('.oracle-step-waiting:not([data-step=waiting])').length === 0);
+  const consolePage = p.q(card('decision-oracle') + ' [data-step=pending]')[0];
+  check('projects: a step with an unmet prerequisite says what it waits for, in the blocked style, and keeps its status',
+    consolePage?.querySelector('[data-step-waiting-for]')?.textContent === 'Waiting for Oracle skill (running)' &&
+    consolePage.classList.contains('oracle-step-blocked') && consolePage.querySelector('[data-step-badge]')?.textContent === 'Pending' &&
+    !consolePage.querySelector('[data-step-after]'), consolePage?.outerHTML);
+  check('projects: a step whose prerequisites are done says what it runs after',
+    p.q(card('lab-switch') + ' [data-step=blocked] [data-step-after]')[0]?.textContent === 'After: Order the console cable' &&
+    p.q('[data-step-after]').length === 1 && p.q('[data-step-waiting-for]').length === 1);
+  check('projects: steps without prerequisites render as before',
+    p.q(card('decision-oracle') + ' [data-step=running]')[0]?.className === 'row' &&
+    p.q(card('decision-oracle') + ' [data-step=waiting]')[0]?.className === 'row oracle-step-waiting' &&
+    p.q(card('lab-switch') + ' [data-step=done]')[0]?.className === 'row');
   check('projects: derived mark and collapsed done list', p.q(card('house-notes') + ' [data-derived]').length === 1 &&
     p.q('[data-done-projects] details:not([open]) [data-done-project=gnome-snip]').length === 1);
   const snip = fixture.done.find((project) => project.id === 'gnome-snip');
@@ -1797,6 +2005,17 @@ function reviewStub(extra = {}) {
   check('projects: a cancel that stopped holding shows on its card with the reason',
     cancelRecord.q(card('house-notes') + ' [data-oracle-outcome=stopped_holding]')[0]?.textContent.startsWith('Cancel stopped holding: ' + stoppedReason),
     cancelRecord.q(card('house-notes'))[0]?.textContent);
+  // A note the oracle found undeliverable that reached its session by hand says so, not as a failure.
+  const handReason = 'to local_f191e0b6-3738-4624-8db6-eadd0a26416d at 2026-11-28T09:00:39Z';
+  const byHand = await open(feeds, 'http://localhost/#projects', false, undefined, undefined, null, {
+    failed: [{ id: 32, op: null, kind: 'control', target: 'house-notes', action: 'note', state: 'queued', step: null,
+      outcome: 'delivered_by_hand', reason: handReason }] });
+  const handRow = byHand.q(card('house-notes') + ' [data-oracle-outcome=delivered_by_hand]')[0];
+  check('projects: a note delivered by hand says to whom and when, not undeliverable',
+    handRow?.textContent.startsWith('Note was delivered by hand ' + handReason) && !handRow.classList.contains('t-bad'),
+    byHand.q(card('house-notes'))[0]?.textContent);
+  check('by-hand page: no script errors', byHand.errors.length === 0, byHand.errors.join('\n'));
+  byHand.close();
   const houseCard = fixture.projects.find((project) => project.id === 'house-notes');
   check('projects: the derived card says which cancel stopped holding and why',
     cancelRecord.q(card('house-notes') + ' [data-released] [data-released-cancel=""]')[0]?.textContent ===
@@ -2466,7 +2685,7 @@ function reviewStub(extra = {}) {
   again.close();
 }
 
-// The navigation: one row of six tabs, each with a row of pages that opens on Overview; every page
+// The navigation: one row of six tabs, each with a row of pages that opens on its first; every page
 // the page had before the tabs were grouped stays on exactly one tab; the URL hash keeps the tab and
 // the page across a reload; the freshness strip shows each feed's state as a dot and an age bar.
 {
@@ -2478,7 +2697,7 @@ function reviewStub(extra = {}) {
     config: { version: '"first"', data: { routing: {}, 'api-keys': { 'openai-compatibility': [] } }, upstreams: ['openai-compatibility'], claude_subscription: false },
     'logs?level=&tail=80': { lines: ['[info ] proxy started'], files: [] },
   } };
-  const feeds = () => ({ ...proxyFeeds(), reviews: reviewFeeds().reviews });
+  const feeds = () => { const r = reviewFeeds().reviews; return { ...proxyFeeds(), reviews: { ...r, data: { ...r.data, advisories: { open: 2, major: 1 } } } }; };
   const visit = (url) => open(feeds(), url, false, ON, undefined, management, {}, reviewStub());
   const p = await visit('http://localhost/');
   const hash = () => p.dom.window.location.hash;
@@ -2486,7 +2705,7 @@ function reviewStub(extra = {}) {
   const mains = p.q('.tabs[aria-label=Views] [data-main]').map((b) => b.textContent);
   check('nav: one row of six tabs', mains.join() === 'Projects,Usage,Proxy,Providers,Security,Health' && p.q('header nav').length === 1, mains.join());
   const rows = p.q('[data-subnav]');
-  check('nav: each tab\'s pages start with Overview', rows.length === 6 && rows.every((r) => r.querySelector('[data-tab]').dataset.slug === 'overview' && r.querySelector('[data-tab]').textContent === 'Overview'));
+  check('nav: no tab has an Overview page', rows.length === 6 && !p.q('[data-subnav] [data-tab]').some((b) => b.dataset.slug === 'overview' || /overview/i.test(b.textContent + b.dataset.tab)));
   check('nav: the pages sit under the tab row, outside the header frame', !p.doc.querySelector('header [data-subnav]') && p.q('#tabhead [data-subnav]').length === 6);
   const pages = p.q('[data-subnav] [data-tab]').map((b) => b.dataset.tab);
   check('nav: every page from before the tabs were grouped is on exactly one tab', OLD_PAGES.every((t) => pages.filter((x) => x === t).length === 1) && new Set(pages).size === pages.length,
@@ -2499,24 +2718,27 @@ function reviewStub(extra = {}) {
     await settle();
     p.q(`[data-main=${main}]`)[0].click();
     await settle();
-    check(`nav: ${main} opens on its Overview, from any page of it`, hash() === `#${main}/overview` && picked('[data-main]') === main && picked(`[data-subnav=${main}] [data-tab]`) === main + '-overview'
+    check(`nav: ${main} opens on its first page, from any page of it`, hash() === `#${main}/${own[0].dataset.slug}` && picked('[data-main]') === main && picked(`[data-subnav=${main}] [data-tab]`) === own[0].dataset.tab
       && rows.filter((r) => !r.hidden).map((r) => r.dataset.subnav).join() === main, hash() + ' ' + picked('[data-main]'));
-    check(`nav: ${main} Overview has a jump card for each other page`, p.q(`[data-overview=${main}] [data-jump]`).map((a) => a.dataset.jump).join() === own.slice(1).map((b) => b.dataset.tab).join()
-      && p.q(`[data-overview=${main}] a[href^="#${main}/"]`).length === own.length - 1);
     check(`nav: ${main} heading names the tab`, p.doc.getElementById('tab-title').textContent === p.q(`[data-main=${main}]`)[0].textContent && p.doc.getElementById('tab-blurb').textContent.length > 10);
   }
-  check('nav: the budget is on Usage, Overview', (await (async () => { p.q('[data-main=usage]')[0].click(); await settle(); return p.q('#view #budget .seg').length === 1; })()));
+  check('nav: the budget is above Usage, Calls and cost', (await (async () => { p.q('[data-main=usage]')[0].click(); await settle(); return p.q('#pagetop #budget .seg').length === 1; })()));
+  const SUMMARIZED = ['projects', 'questions', 'usage', 'plans', 'routes', 'proxy-usage', 'providers', 'quota', 'reviews', 'review-security', 'review-learnings', 'harness', 'drift'];
+  const summaries = new Map();
   for (const b of p.q('[data-subnav] [data-tab]')) {
     b.click();
     await settle();
     await settle();
     const main = b.closest('[data-subnav]').dataset.subnav;
     const view = p.q('#view')[0].textContent.replace(/\s+/g, ' ').trim();
+    summaries.set(b.dataset.tab, p.q('#pagetop [data-page-summary]').map((e) => e.dataset.pageSummary).join());
     check(`nav: ${main}, ${b.textContent} draws and is in the hash`, hash() === `#${main}/${b.dataset.slug}` && b.getAttribute('aria-selected') === 'true'
       && picked('[data-main]') === main && view.length > 20 && !/Loading/.test(view) && p.q('[data-error]').length === 0, hash() + ' ' + view.slice(0, 160));
   }
-  // Every feed a page read while it was open is one its button declares; an Overview reads only
-  // what its tab's pages declare. The strip and the notice's tabs are made from these declarations.
+  const wrongSummary = [...summaries].filter(([t, s]) => s !== (SUMMARIZED.includes(t) ? t : '')).map(([t, s]) => t + ': ' + (s || 'none'));
+  check('nav: each page with a summary shows its own line on top, and only those', summaries.size === pages.length && wrongSummary.length === 0, wrongSummary.join(', '));
+  // Every feed a page read while it was open is one its button declares. The strip and the
+  // notice's tabs are made from these declarations.
   const reads = [...p.dom.window.__reads].map(([t, fs]) => [t, [...fs]]);
   const declared = new Map(p.q('[data-subnav] [data-tab]').map((b) => [b.dataset.tab, b.dataset.feeds === undefined
     ? [...b.closest('[data-subnav]').querySelectorAll('[data-feeds]')].flatMap((x) => x.dataset.feeds.split(' ').filter(Boolean)) : b.dataset.feeds.split(' ').filter(Boolean)]));
@@ -2527,20 +2749,38 @@ function reviewStub(extra = {}) {
     .filter((l) => l.startsWith('| ') && !l.startsWith('| Feed') && !l.startsWith('| ---')).map((l) => l.split(' | ').map((c) => c.replace(/^\| |\s\|$/g, '').trim()));
   const tabsOfFeed = (n) => p.q('[data-subnav]').filter((nav) => [...nav.querySelectorAll('[data-feeds]')].some((b) => b.dataset.feeds.split(' ').includes(n))).map((nav) => nav.dataset.subnav).join(', ');
   const wrongTabs = cadence.filter((c) => tabsOfFeed(c[0]) !== c[6]).map((c) => c[0] + ': docs say ' + c[6] + ', pages declare ' + tabsOfFeed(c[0]));
-  check('nav: the Tabs column of the Cadence table is what the pages declare', cadence.length === 12 && wrongTabs.length === 0, wrongTabs.join('; '));
-  const jump = p.q('[data-main=providers]')[0];
-  jump.click();
+  check('nav: the Tabs column of the Cadence table is what the pages declare', cadence.length === 13 && wrongTabs.length === 0, wrongTabs.join('; '));
+  // A page that draws itself once (Security watch) still follows its feed: the line is redrawn with
+  // each reading. After the feed audit above, since a reading reads the oracle's feed on any tab.
+  p.q('[data-tab=review-security]')[0].click();
   await settle();
-  p.q('[data-jump=quota]')[0].click();
+  const before = p.q('[data-page-summary=review-security]')[0]?.textContent;
+  const next = feeds();
+  next.reviews.data.advisories = { open: 5, major: 0 };
+  p.dom.window.__aiConsole.apply(JSON.stringify({ now: NOW, cliproxy: ON, reviews: REVIEWS_ON, feeds: next }));
+  check('nav: the summary line follows a new feeds reading', before === '2 advisories open, 1 major' && p.q('[data-page-summary=review-security]')[0]?.textContent === '5 advisories open, 0 major',
+    before + ' -> ' + p.q('#pagetop')[0].textContent);
+  p.q('[data-tab=quota]')[0].click();
   await settle();
-  check('nav: a jump card opens its page', hash() === '#providers/quotas' && p.q('[data-cred]').length === 7);
+  check('nav: a page button opens its page', hash() === '#providers/quotas' && p.q('[data-cred]').length === 7);
   const reload = await visit(p.dom.window.location.href);
   check('nav: a reload keeps the tab and the page', reload.dom.window.location.hash === '#providers/quotas' && reload.q('[data-main=providers][aria-selected=true]').length === 1
     && reload.q('[data-tab=quota][aria-selected=true]').length === 1 && reload.q('[data-cred]').length === 7);
   reload.close();
+  const pv = await visit('http://localhost/#providers');
+  await settle();
+  check('nav: Providers lists Quotas first and Model hosts second and opens on Quotas',
+    pv.q('[data-subnav=providers] [data-tab]').map((b) => b.dataset.slug).slice(0, 2).join() === 'quotas,hosts'
+    && pv.dom.window.location.hash === '#providers/quotas' && pv.q('[data-tab=quota][aria-selected=true]').length === 1, pv.dom.window.location.hash);
+  pv.close();
+  const ph = await visit('http://localhost/#providers/hosts');
+  await settle();
+  check('nav: #providers/hosts still opens Model hosts', ph.dom.window.location.hash === '#providers/hosts' && ph.q('[data-tab=providers][aria-selected=true]').length === 1);
+  ph.close();
   for (const [from, to, tab] of [['#security/watch', '#security/watch', 'review-security'], ['#quota', '#providers/quotas', 'quota'], ['#plans', '#usage/plans', 'plans'],
-    ['#health', '#health/overview', 'health-overview'], ['#usage/nope', '#projects/overview', 'projects-overview'], ['#nope', '#projects/overview', 'projects-overview'],
-    ['#%', '#projects/overview', 'projects-overview'], ['#%E0%A4%A', '#projects/overview', 'projects-overview'], ['#usage%2F%', '#projects/overview', 'projects-overview']]) {
+    ['#health', '#health/harness', 'harness'], ['#proxy', '#proxy/routing', 'routes'], ['#security/overview', '#security/pushes', 'reviews'], ['#usage/overview', '#usage/calls', 'usage'],
+    ['#quota/overview', '#projects/cards', 'projects'], ['#usage/nope', '#projects/cards', 'projects'], ['#nope', '#projects/cards', 'projects'],
+    ['#%', '#projects/cards', 'projects'], ['#%E0%A4%A', '#projects/cards', 'projects'], ['#usage%2F%', '#projects/cards', 'projects']]) {
     const q = await visit('http://localhost/' + from);
     await settle();
     check(`nav: the hash ${from} opens ${to}`, q.dom.window.location.hash === to && q.q(`[data-tab=${tab}][aria-selected=true]`).length === 1
@@ -2551,8 +2791,8 @@ function reviewStub(extra = {}) {
   for (const bad of ['%', '%E0%A4%A']) {
     changed.dom.window.location.hash = bad;
     await settle();
-    check(`nav: changing the hash to #${bad} falls back like an unknown hash`, changed.dom.window.location.hash === '#projects/overview'
-      && changed.q('[data-tab=projects-overview][aria-selected=true]').length === 1 && changed.errors.length === 0, changed.dom.window.location.hash + ' ' + changed.errors.join('\n'));
+    check(`nav: changing the hash to #${bad} falls back like an unknown hash`, changed.dom.window.location.hash === '#projects/cards'
+      && changed.q('[data-tab=projects][aria-selected=true]').length === 1 && changed.errors.length === 0, changed.dom.window.location.hash + ' ' + changed.errors.join('\n'));
   }
   changed.close();
   check('nav: no script errors', p.errors.length === 0, p.errors.join('\n'));
@@ -2567,19 +2807,19 @@ function reviewStub(extra = {}) {
   f.proxy_usage = { ...f.proxy_usage, age_s: 0 };
   f.router = { ...f.router, error: 'connection refused' };
   const s = await open(f, 'http://localhost/#usage', false, ON);
-  await s.tab('usage-overview');
+  await s.tab('plans');
   check('fresh: a late feed is amber with a full bar', freshOf(s, 'quota')?.state === 'warn' && freshOf(s, 'quota')?.width === '100%' && freshOf(s, 'quota')?.fill === 'f-warn'
     && s.q('[data-fresh=quota] .dot.warn').length === 1, JSON.stringify(freshOf(s, 'quota')));
   check('fresh: a push 700 s old is on time and fills by its age over its late threshold', freshOf(s, 'meter')?.state === 'ok' && freshOf(s, 'meter')?.width === '58%' && s.q('[data-fresh=meter] .dot.ok').length === 1, JSON.stringify(freshOf(s, 'meter')));
-  check('fresh: the indicator is a dot and a bar, its words only in the tooltip', s.q('[data-fresh] .nm').map((e) => e.textContent).join() === 'Plan usage,Spend' && !/ago/.test(s.doc.getElementById('fresh').textContent));
+  check('fresh: the indicator is a dot and a bar, its words only in the tooltip', s.q('[data-fresh] .nm').map((e) => e.textContent).join() === 'Antigravity,Plan usage,Spend' && !/ago/.test(s.doc.getElementById('fresh').textContent));
   s.doc.querySelector('[data-fresh=quota]').dispatchEvent(new s.dom.window.Event('pointerenter'));
   const tip = s.doc.getElementById('tip');
   check('fresh: the tooltip gives the source, its age, its interval and why it is marked', !tip.hidden && /^Plan usage \(Claude and Codex\)Fromthe workstationLast arrived21m 40s agoDue every10 minLate: more than 20 min/.test(tip.textContent), tip.textContent);
   s.doc.querySelector('[data-fresh=quota]').dispatchEvent(new s.dom.window.Event('pointerleave'));
   check('fresh: the notice names each late or failing source once, with its tab',
     /Plan usage \(Claude and Codex\) last arrived 21m 40s ago, due every 10 min\. On Usage\./.test(notice(s)) && s.q('#notice [data-notice=quota]').length === 1
-    && s.q('#notice [data-notice=router]').length === 1 && /2 of 11 sources late or failing/.test(notice(s)) && s.q('#notice [data-notice]').length === 2, notice(s));
-  await s.tab('proxy-overview');
+    && s.q('#notice [data-notice=router]').length === 1 && /2 of 12 sources late or failing/.test(notice(s)) && s.q('#notice [data-notice]').length === 2, notice(s));
+  await s.tab('proxy-usage');
   check('fresh: a just-read feed shows the least fill, a failed one is red and full', freshOf(s, 'proxy_usage')?.width === '4%' && freshOf(s, 'router')?.state === 'bad'
     && freshOf(s, 'router')?.width === '100%' && s.q('[data-fresh=router] .dot.bad').length === 1);
   check('fresh: no banner repeats the notice on the tabs that use the failed source', s.q('#view .banner').length === 0);
@@ -2631,7 +2871,7 @@ for (const [ageS, late] of [[700, false], [1300, true]]) {
   check('unset: no failure is said for the feeds the option keeps from being called', !/failed/.test(both.doc.getElementById('notice').textContent), both.doc.getElementById('notice').textContent);
   check('unset: the proxy dots are neutral, not red', ['proxy', 'proxy_usage'].every((n) => freshOf(both, n)?.state === 'unset') && both.q('#fresh .dot.bad').length === 0
     && both.q('[data-fresh=proxy] .dot')[0]?.getAttribute('class') === 'dot', JSON.stringify(['proxy', 'proxy_usage'].map((n) => freshOf(both, n))));
-  await both.tab('security-overview');
+  await both.tab('review-scanners');
   check('unset: the reviews dot is neutral too', freshOf(both, 'reviews')?.state === 'unset' && both.q('#fresh .dot.bad').length === 0, JSON.stringify(freshOf(both, 'reviews')));
   check('unset: no script errors', both.errors.length === 0, both.errors.join('\n'));
   both.close();
@@ -2653,11 +2893,10 @@ for (const [ageS, late] of [[700, false], [1300, true]]) {
   labeledBlocked.note = 'Prerequisite diff is recorded in /srv/work/release.lock';
   const feeds = { ...allFeeds(), projects: present(live) };
   const pending = [{ id: 41, op: 'ab'.repeat(16), kind: 'answer', target: syncing, action: 'answer', state: 'answered' }];
-  const p = await open(feeds, 'http://localhost/#projects/overview', false, undefined, undefined, null, { pending });
+  const p = await open(feeds, 'http://localhost/#projects/questions', false, undefined, undefined, null, { pending });
   check('live waiting: the fixture holds 6 open questions', openIds.length === 6, openIds.join());
-  check('live waiting: the Overview says 6 questions open or deferred',
-    p.q('[data-jump=questions] [data-jump-summary]')[0]?.textContent === '6 questions open or deferred', p.q('[data-jump-summary]').map((e) => e.textContent).join(' | '));
-  await p.tab('questions');
+  check('live waiting: the Questions summary line says 6 questions open or deferred',
+    p.q('[data-page-summary=questions]')[0]?.textContent === '6 questions open or deferred', p.q('[data-page-summary]').map((e) => e.textContent).join(' | '));
   const shown = p.q('[data-question]').filter((e) => ['open', 'deferred'].includes(e.dataset.questionState)).map((e) => e.dataset.question).sort();
   check('live waiting: the Questions page shows every open question', shown.join() === openIds.join(), shown.join());
   await p.tab('projects');
@@ -2768,6 +3007,86 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
   const empty = await open({ ...allFeeds(), projects: present(data) }, 'http://localhost/#projects/cards', false, undefined, undefined, null, { display_name });
   check('owner: empty waiting card uses ' + owner, empty.q('[data-waiting]')[0]?.textContent.includes('Nothing waits on ' + owner + '.'));
   empty.close();
+}
+
+// Native Antigravity quota groups remain independent of proxy and Claude/Codex feeds.
+{
+  const native = fx('antigravity.json'); native.at = NOW;
+  for (const tab of ['projects', 'plans', 'quota']) {
+    const p = await open({ ...allFeeds(), antigravity: present(native) });
+    await p.tab(tab);
+    if (tab === 'projects') {
+      const cards = p.q('[data-week^="antigravity/"]');
+      check('native: separate weekly group cards', cards.length === 2);
+      check('native: weekly usage has no invented demand', cards.every((e) => e.textContent.includes('not estimated')));
+      check('native: unknown reset remains unknown on Projects', cards.some((e) => e.textContent.includes('No reset reported')));
+    } else {
+      check('native: four group windows on ' + tab, p.q('[data-window^="antigravity/"]').length === 4);
+      check('native: no epoch reset on ' + tab, p.q('[data-plan="antigravity"]').every((e) => !e.textContent.includes('1970') && e.textContent.includes('No reset reported')));
+      check('native: no API credit fallback on ' + tab, p.q('[data-plan="antigravity"]').some((e) => e.textContent.includes('no API credit fallback')));
+    }
+    check('native: no script errors on ' + tab, p.errors.length === 0, p.errors.join('\n'));
+    p.close();
+  }
+  native.at = new Date(Date.parse(NOW) - 1801 * 1000).toISOString();
+  const stale = await open({ ...allFeeds(), antigravity: present(native) }, 'http://localhost/#projects/cards');
+  check('native: stale weekly reading is marked', stale.q('[data-week^="antigravity/"]').every((e) => e.textContent.includes('Reading is old')));
+  stale.close();
+}
+
+// Back after the app was hidden: the page's own reading is 25 minutes old, and the add-on answers
+// HTTP 401 until Home Assistant renews the ingress session. The gap is the page's, so no source is
+// called late for it; a 401 is retried before the page says the add-on did not answer.
+{
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const feeds = allFeeds();
+  const p = await open(feeds);
+  const w = p.dom.window;
+  const C = w.__aiConsole;
+  const baseline = notice(p);
+  C.S.fetchedAt -= 25 * 60 * 1000;
+  C.tick();
+  check('behind: a reading 25 min old calls no source late and says how old it is', p.q('#notice [data-notice]').length === 0
+    && /Reading the add-on again\. Showing the last reading, from 25m/.test(notice(p)) && !/sources late/.test(notice(p)), notice(p));
+  const real = w.fetch;
+  let refusals = 2;
+  w.fetch = async (u, init) => String(u).includes('api/feeds') && refusals-- > 0 ? { ok: false, status: 401, text: async () => '' } : real(u, init);
+  C.load();
+  await sleep(50);
+  check('resume: the first 401 is retried, not reported', p.q('#notice [data-offline]').length === 0 && C.S.offline === null, notice(p));
+  // The 15 s poll lands while a retry is scheduled: it waits for the retry instead of spending one.
+  C.load();
+  await sleep(20);
+  check('resume: a poll during a scheduled retry sends nothing', refusals === 1, String(refusals));
+  await sleep(3300);
+  check('resume: the retry after the session renews clears the notice', refusals < 0 && C.S.offline === null && notice(p) === baseline, notice(p));
+  refusals = 10;
+  C.S.fetchedAt -= 25 * 60 * 1000;
+  w.document.dispatchEvent(new w.Event('visibilitychange'));
+  await sleep(7400);
+  check('persistent 401: after the retries the page says the add-on did not answer, once, with the reading age', /The add-on did not answer \(HTTP 401\)\. Showing the last reading, from 25m/.test(notice(p))
+    && p.q('#notice [data-notice]').length === 0 && p.q('#notice [data-behind]').length === 0, notice(p));
+  check('behind: no script errors', p.errors.length === 0, p.errors.join('\n'));
+  p.close();
+
+  // A hide shorter than the behind threshold: a 1-minute source read 30 s before the last answer is
+  // not late 100 s later, since the page's wait beyond one poll is not the source's.
+  const short = allFeeds();
+  short.router = { ...short.router, age_s: 30 };
+  const r = await open(short);
+  r.dom.window.__aiConsole.S.fetchedAt -= 100 * 1000;
+  r.dom.window.__aiConsole.tick();
+  check('short hide: the page\'s own wait makes no source late', !r.q('#notice [data-notice]').some((e) => e.dataset.notice === 'router') && freshOf(r, 'router')?.state !== 'warn', notice(r));
+  r.close();
+
+  // A source that was already late when the add-on last answered is still named while the page is behind.
+  const lateFeeds = allFeeds();
+  lateFeeds.projects = { ...lateFeeds.projects, age_s: 2000 };
+  const q = await open(lateFeeds);
+  q.dom.window.__aiConsole.S.fetchedAt -= 25 * 60 * 1000;
+  q.dom.window.__aiConsole.tick();
+  check('behind: a source late at the last answer is still named', q.q('#notice [data-notice]').map((e) => e.dataset.notice).join() === 'projects', notice(q));
+  q.close();
 }
 
 console.log(failures ? `${failures} check(s) failed` : 'all page checks passed');
