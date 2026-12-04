@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.24.1
+
+- A step waiting for a pending or running step is drawn as ordinary order, not in red as blocked. A step waiting for a blocked or cancelled step, which may never start, is drawn blocked and named on its card and under Blocked on the waiting card, so the card and its step list agree.
+
+## 0.24.0
+
+- The theme toggle cycles dark, light and Home Assistant default (airgap-theme 1.3.1). Default shows the console in Home Assistant's colors and body font, following the Home Assistant theme around the ingress panel. Light-mode cyan reaches 4.5:1 contrast.
+
+## 0.23.3
+
+- The project cards flow in two independent columns: each card sits under the card above it in its column at the normal gap, and the next card in priority order goes under the shorter column, so a short card beside a long expanded one no longer leaves a tall gap. The cards stay in priority order for the keyboard, reflow when a card expands, collapses or the window resizes, and stack in one column below 1100 px.
+
+## 0.23.2
+
+- A model chip on a project card is one line like a worker chip: the model and its state never wrap, the role truncates with an ellipsis, and the full model, role and state are the chip's tooltip.
+
+## 0.23.1
+
+- A worker chip on a project card is one line at any width: its kind ("Claude session") never wraps or breaks, the step text truncates with an ellipsis, and the state ("working") stays at the end. The full step title is the chip's tooltip. A model chip's name no longer breaks mid-word either; its role still wraps.
+
+## 0.23.0
+
+- A running step whose worker's own log the oracle read shows "Last activity <n> min ago (<log>)", such as `claude-agent log`, so a step worked for hours without a card update reads as worked rather than stalled. The working pill takes the later of the owner's last touch and that activity against the two-hour stall span, as the oracle does. An oracle that sends no activity shows no line and keeps the touch rule.
+
 ## 0.22.1
 
 - The README's examples match the app: the health reply names the current version and the feed list includes `antigravity`. The screenshots are retaken, and the stale phone images in `docs/` are gone.

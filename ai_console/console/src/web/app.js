@@ -1368,6 +1368,7 @@ function render() {
   content.append(box);
   try { draw(box); } catch (e) { box.replaceChildren(errorCard('This view', e)); }
   if (reconcile) reconcileOracle(view, content);
+  if (oracle) packBoards();
   if (document.scrollingElement) document.scrollingElement.scrollTop = keep;
 }
 

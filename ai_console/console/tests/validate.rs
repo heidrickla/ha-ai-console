@@ -376,6 +376,25 @@ fn worker_state_and_stalled_fields_are_optional_and_closed() {
     assert!(err.contains("stalled"), "{err}");
 }
 
+/// A running step's worker activity is optional, null or an object with a time and its log.
+#[test]
+fn step_activity_is_optional_and_needs_its_time_and_source() {
+    let p = fixture_json("projects.json");
+    let at = "projects.0.steps.1.activity";
+    let seen = json!({"at":"2026-11-27T05:48:00Z","source":"claude-agent log"});
+    for ok in [json!(null), seen.clone()] {
+        assert_eq!(validate(Kind::Projects, &with(p.clone(), at, ok)), Ok(()));
+    }
+    for (bad, field) in [
+        (json!("recent"), "activity"),
+        (json!({"at":"soon","source":"claude-agent log"}), "at"),
+        (json!({"at":"2026-11-27T05:48:00Z"}), "source"),
+    ] {
+        let err = validate(Kind::Projects, &with(p.clone(), at, bad)).unwrap_err();
+        assert!(err.contains(field), "{err}");
+    }
+}
+
 /// The router's own answers, captured from a live router on 2026-11-17 (models trimmed to 25).
 #[test]
 fn the_live_router_answers_are_accepted() {

@@ -248,7 +248,7 @@ function themedBars(name, p) {
 {
   check('theme: css linked before the page style', html.indexOf('href="airgap-theme/theme.css"') > 0 && html.indexOf('href="airgap-theme/theme.css"') < html.indexOf('<style>'));
   check('theme: script linked, relative', html.includes('src="airgap-theme/theme.js"'));
-  for (const f of ['theme.css', 'theme.js']) check(`theme: ${f} carries the airgap-theme 1.2.1 header`, /^\/\* airgap-theme 1\.2\.1\b/.test(readFileSync(join(theme, f), 'utf8')));
+  for (const f of ['theme.css', 'theme.js']) check(`theme: ${f} carries the airgap-theme 1.3.1 header`, /^\/\* airgap-theme 1\.3\.1\b/.test(readFileSync(join(theme, f), 'utf8')));
 }
 
 // Scenario 1: every feed present.
@@ -348,10 +348,9 @@ function themedBars(name, p) {
   check('providers: one model in backoff with time left', p.q('[data-table=backoff] tbody tr').length === 1 && /24m 30s/.test(p.q('[data-table=backoff]')[0].textContent), p.q('[data-table=backoff]')[0]?.textContent + ' / ' + p.q('[data-card=backoff]')[0]?.textContent);
   clean('providers', p);
 
-  p.doc.getElementById('theme').click();
-  check('theme toggle switches to light', p.doc.documentElement.dataset.theme === 'light');
-  p.doc.getElementById('theme').click();
-  check('theme toggle switches back to dark', p.doc.documentElement.dataset.theme === 'dark');
+  const toggle = p.doc.getElementById('theme'), cycle = [];
+  for (let i = 0; i < 3; i++) { toggle.click(); cycle.push(`${p.doc.documentElement.dataset.theme}:${toggle.textContent}`); }
+  check('theme toggle cycles light, Home Assistant default and back to dark, naming the next mode', cycle.join(' ') === 'light:HA default default:Dark theme dark:Light theme' && toggle.title === 'Switch to the light theme' && !toggle.hasAttribute('aria-pressed'));
   check('the theme adds its scan element', p.q('.scan').length === 1);
   check('no script errors', p.errors.length === 0, p.errors.join('\n'));
   p.close();
@@ -906,6 +905,29 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
   p.close();
 }
 
+// A step waiting for a blocked prerequisite may never start, so it is drawn and counted as blocked;
+// waiting for a pending or running one is ordinary order (checked on the decision-oracle card).
+{
+  const feeds = allFeeds();
+  const lab = feeds.projects.data.projects.find((c) => c.id === 'lab-switch');
+  const flash = lab.steps.findIndex((step) => step.title === 'Flash the switch');
+  const waitsOn = { project: 'lab-switch', id: flash, title: 'Flash the switch', status: 'blocked' };
+  const base = feeds.projects.data.projects.find((c) => c.id === 'decision-oracle').steps.find((step) => step.title === 'Console page');
+  lab.steps.push({ ...structuredClone(base), title: 'Mount the switch', depends_on: [waitsOn], blocked_by: [waitsOn] });
+  const p = await open(feeds, 'http://localhost/#projects');
+  const labCard = '[data-project-card="lab-switch"]';
+  const mount = p.q(labCard + ' [data-step=pending]').find((e) => e.textContent.includes('Mount the switch'));
+  check('stuck prerequisite: a step waiting for a blocked step is drawn blocked and keeps its status',
+    mount?.classList.contains('oracle-step-blocked') && mount.querySelector('[data-step-badge]')?.textContent === 'Pending' &&
+    mount.querySelector('[data-step-waiting-for]')?.textContent === 'Waiting for Flash the switch (blocked)', mount?.outerHTML);
+  check('stuck prerequisite: the card and the waiting card name it beside the blocked step',
+    p.q(labCard + ' [data-project-note]').map((e) => e.textContent).includes('Mount the switch: Waiting for Flash the switch (blocked)') &&
+    p.q('[data-waiting]')[0]?.dataset.blockedSteps === '2' &&
+    /Mount the switch \(Waiting for Flash the switch \(blocked\)\)/.test(p.q('[data-blocked-list]')[0]?.textContent ?? ''),
+    p.q(labCard)[0]?.textContent);
+  clean('stuck prerequisite', p);
+}
+
 {
   const feeds = allFeeds();
   const project = feeds.projects.data.projects.find((c) => c.id === 'decision-oracle');
@@ -960,6 +982,62 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
   p.close();
 }
 
+// The board packs each column on its own: a card sits under the card above it in its column at the
+// board's gap, whatever its neighbor's height, and goes under the shortest column (the left on a
+// tie). jsdom has no layout, so the cards' heights and the board's tracks are given; the check reads
+// back where the page put each card and redraws the board through Expand, as a click does.
+{
+  const p = await open(allFeeds(), 'http://localhost/#projects');
+  const w = p.dom.window;
+  const heights = { 'decision-oracle': 1200, 'lab-switch': 300, 'house-notes': 500, hold: 200 };
+  const realRect = w.HTMLElement.prototype.getBoundingClientRect;
+  w.HTMLElement.prototype.getBoundingClientRect = function () {
+    const height = heights[this.dataset.projectCard];
+    return height == null ? realRect.call(this) : { top: 0, left: 0, right: 0, bottom: height, width: 0, height, x: 0, y: 0 };
+  };
+  const realStyle = w.getComputedStyle;
+  let tracks = '600px 600px';
+  w.getComputedStyle = (e, ...rest) => e.matches?.('[data-board]') ? { gridTemplateColumns: tracks, columnGap: '16px' } : realStyle(e, ...rest);
+  const toggle = () => { p.q('[data-project-card="decision-oracle"] [data-step-toggle]')[0]?.click(); return new Promise((r) => setTimeout(r, 10)); };
+  // Where each card sits: its column (by its left), its top and bottom, in DOM order.
+  const placed = () => p.q('[data-project-card]').map((c) => ({ id: c.dataset.projectCard, left: c.style.left, top: parseFloat(c.style.top), bottom: parseFloat(c.style.top) + heights[c.dataset.projectCard] }));
+  // The shortest-column rule replayed from the heights alone: the tops each card should have.
+  const expected = (columns) => {
+    const bottoms = Array(columns).fill(-16);
+    return p.q('[data-project-card]').map((c) => {
+      const column = bottoms.indexOf(Math.min(...bottoms));
+      const top = bottoms[column] + 16;
+      bottoms[column] = top + heights[c.dataset.projectCard];
+      return top;
+    });
+  };
+  const gaps = (cards) => cards.flatMap((c) => {
+    const below = cards.filter((o) => o.left === c.left && o.top > c.top).sort((a, b) => a.top - b.top)[0];
+    return below ? [below.top - c.bottom] : [];
+  });
+  const packed = (columns) => {
+    const cards = placed();
+    const lefts = new Set(cards.map((c) => c.left));
+    return cards.length === 4 && lefts.size === columns && cards.every((c, i) => c.top === expected(columns)[i])
+      && gaps(cards).every((g) => g === 16) && cards.every((c, i) => i === 0 || c.top >= cards[i - 1].top)
+      && p.q('[data-board]')[0]?.style.height === Math.max(...cards.map((c) => c.bottom)) + 'px';
+  };
+  await toggle();
+  check('board: in two columns each card sits at the gap under the card above it, under the shortest column', packed(2), JSON.stringify(placed()));
+  check('board: the cards stay in priority order in the page, so tab order follows the board',
+    p.q('[data-board] > [data-project-card]').map((c) => c.dataset.projectCard).join() === 'decision-oracle,lab-switch,house-notes,hold');
+  heights['decision-oracle'] = 150;
+  await toggle();
+  check('board: a card that shrinks (collapsed) is packed again', packed(2), JSON.stringify(placed()));
+  tracks = '358px';
+  heights['decision-oracle'] = 1200;
+  await toggle();
+  check('board: one column on a narrow screen stacks the cards in order at the gap', packed(1), JSON.stringify(placed()));
+  reconciled('board', p);
+  clean('board', p);
+  p.close();
+}
+
 // A pill shows only for a step an agent is working now: running, its worker not stalled and touched
 // within the oracle's two-hour stall span. Neither an active card, a running control, an assigned
 // worker nor a hand-set "working" model makes one.
@@ -986,26 +1064,79 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
   const decision = chips('decision-oracle');
   check('step pills: two steps worked by different agents show two pills with kind and step, and a stalled one none',
     decision.length === 2 &&
-    text(decision[0]) === 'Claude agent|Oracle skill · working' && text(decision[1]) === 'Codex subagent|Console page · working' &&
+    text(decision[0]) === 'Claude agent|Oracle skill|working' && text(decision[1]) === 'Codex subagent|Console page|working' &&
     decision.every((chip) => chip.classList.contains('ok') && !chip.closest('[hidden]')),
     decision.map(text).join(' / '));
   const lab = chips('lab-switch');
   check('step pills: a running step with no recorded worker says Running without a kind',
-    lab.length === 1 && text(lab[0]) === 'Running|Set up the switch · working', lab.map(text).join(' / '));
+    lab.length === 1 && text(lab[0]) === 'Running|Set up the switch|working', lab.map(text).join(' / '));
   check('step pills: a card with no running step shows none', !chips('house-notes').length && !chips('hold').length);
+  // jsdom has no layout, so the one-line rule is checked in the rules that make it: the chip never wraps, the
+  // kind and the state keep their width, the step truncates, and the full title is the tooltip only.
+  const style = (node) => p.dom.window.getComputedStyle(node);
+  const [kind, step, state] = [...decision[0].children];
+  check('step pills: a chip is one line, its kind and state never shrink or wrap, its step truncates with an ellipsis',
+    style(decision[0]).whiteSpace === 'nowrap' && style(decision[0]).maxWidth === '100%' &&
+    style(kind).flexShrink === '0' && style(state).flexShrink === '0' && style(kind).flexGrow === '0' &&
+    style(step).overflow === 'hidden' && style(step).textOverflow === 'ellipsis' && style(step).minWidth === '0px' && style(step).flexShrink === '1',
+    [decision[0], kind, step, state].map((n) => style(n).whiteSpace + '/' + style(n).flexShrink + '/' + style(n).overflow + '/' + style(n).textOverflow).join(' ; '));
+  check('step pills: the chip text is the kind, the step and the state, and the full step title is in the tooltip',
+    decision[0].title === 'Oracle skill' && kind.textContent === 'Claude agent' && state.textContent === 'working' && !decision[0].textContent.includes('title'));
   const watchModel = p.q('[data-project-card="security-watch-backlog"] [data-model-state]');
   check('step pills: an active, running card with an assigned worker and a "working" model but no running step shows no working pill',
     p.q('[data-project-card="security-watch-backlog"]').length === 1 && !chips('security-watch-backlog').length &&
-    watchModel.length === 1 && watchModel[0].dataset.modelState === 'idle' && text(watchModel[0]) === 'Codex subagent|Remaining Security Watch advisories · idle' &&
+    watchModel.length === 1 && watchModel[0].dataset.modelState === 'idle' && text(watchModel[0]) === 'Codex subagent|Remaining Security Watch advisories|idle' &&
     !p.q('[data-project-card="security-watch-backlog"] .pill.ok').some((n) => /working/i.test(n.textContent)),
     p.q('[data-project-card="security-watch-backlog"]')[0]?.textContent);
+  // A model chip follows the worker chip: one line, the role truncates, the full text is the tooltip.
+  const [mKind, mRole, mState] = [...watchModel[0].children];
+  check('model chips: a chip is one line, its model and state never shrink or wrap, its role truncates with an ellipsis',
+    style(watchModel[0]).whiteSpace === 'nowrap' && style(watchModel[0]).maxWidth === '100%' &&
+    style(mKind).flexShrink === '0' && style(mState).flexShrink === '0' && style(mKind).whiteSpace === 'nowrap' &&
+    style(mRole).overflow === 'hidden' && style(mRole).textOverflow === 'ellipsis' && style(mRole).minWidth === '0px' && style(mRole).flexShrink === '1',
+    [watchModel[0], mKind, mRole, mState].map((n) => style(n).whiteSpace + '/' + style(n).flexShrink + '/' + style(n).overflow + '/' + style(n).textOverflow).join(' ; '));
+  check('model chips: the chip sits in a box that may shrink, and the full model, role and state are the tooltip',
+    style(watchModel[0].closest('.oracle-models-box')).minWidth === '0px' &&
+    watchModel[0].title === 'Codex subagent · Remaining Security Watch advisories · idle' && mRole.textContent === 'Remaining Security Watch advisories' && mState.textContent === 'idle');
   check('step pills: a "working" model stays working on a card with a step being worked',
     p.q('[data-project-card="decision-oracle"] [data-model-state=working]').length === 1);
   Object.assign(project.steps[2], { active_at: minutesAgo(121) });
   p.dom.window.__aiConsole.apply(JSON.stringify({ now: NOW, feeds }));
   check('step pills: a step untouched past the stall span loses its pill though the feed still says running',
-    chips('decision-oracle').map(text).join() === 'Codex subagent|Console page · working', chips('decision-oracle').map(text).join(' / '));
+    chips('decision-oracle').map(text).join() === 'Codex subagent|Console page|working', chips('decision-oracle').map(text).join(' / '));
   clean('step pills', p);
+  p.close();
+}
+
+// A running step's worker activity keeps it worked though its owner has not touched it, and the row
+// says when the worker's log was last written and which log; the client takes the later of the two.
+{
+  const feeds = allFeeds();
+  const minutesAgo = (m) => new Date(Date.parse(NOW) - m * 60000).toISOString();
+  const project = feeds.projects.data.projects.find((c) => c.id === 'decision-oracle');
+  const step = project.steps[2];
+  Object.assign(step, { worker_state: 'running', active_at: minutesAgo(180), activity: { at: minutesAgo(10), source: 'claude-agent log' } });
+  const p = await open(feeds, 'http://localhost/#projects');
+  const card = '[data-project-card="decision-oracle"]';
+  const line = () => p.q(card + ' [data-step-activity]');
+  const chip = () => p.q(card + ' [data-step-chip]');
+  check('activity: a running step untouched for 3 h whose log was written 10 min ago shows the line and stays worked',
+    line().length === 1 && line()[0].textContent === 'Last activity 10 min ago (claude-agent log)' &&
+    line()[0].closest('[data-step]') && chip().length === 1, line()[0]?.textContent);
+  step.activity.at = minutesAgo(180);
+  p.dom.window.__aiConsole.apply(JSON.stringify({ now: NOW, feeds }));
+  check('activity: a log as old as the touch lets the step go idle past the stall span',
+    !chip().length && line()[0]?.textContent === 'Last activity 180 min ago (claude-agent log)', line()[0]?.textContent);
+  step.activity = null;
+  step.active_at = minutesAgo(10);
+  p.dom.window.__aiConsole.apply(JSON.stringify({ now: NOW, feeds }));
+  check('activity: with no worker log the touch alone decides and no line shows',
+    !line().length && chip().length === 1);
+  step.status = 'waiting';
+  step.activity = { at: minutesAgo(1), source: 'claude-agent log' };
+  p.dom.window.__aiConsole.apply(JSON.stringify({ now: NOW, feeds }));
+  check('activity: a step that is not running shows no activity line', !line().length);
+  clean('activity', p);
   p.close();
 }
 
@@ -1649,7 +1780,7 @@ function reviewStub(extra = {}) {
     p.q('[data-project-progress]').map((badge) => badge.closest('[data-project-card]').dataset.projectCard).join() === 'decision-oracle,lab-switch' &&
     p.q('[data-project-progress]').every((badge) => badge.textContent === 'In Progress') &&
     p.q('[data-project-card][data-project-running]').map((card) => card.dataset.projectCard).join() === 'decision-oracle,lab-switch' &&
-    running?.textContent === 'RunningSet up the switch · working' && blockedSummary &&
+    running?.textContent === 'RunningSet up the switchworking' && blockedSummary &&
     Boolean(running.compareDocumentPosition(blockedSummary) & p.dom.window.Node.DOCUMENT_POSITION_FOLLOWING));
   check('projects: step details default closed but the step bar, counts, burn, questions and controls stay visible',
     toggle('decision-oracle')?.textContent === 'Expand' && toggle('decision-oracle')?.getAttribute('aria-expanded') === 'false' &&
@@ -1725,10 +1856,10 @@ function reviewStub(extra = {}) {
     p.q(card('decision-oracle') + ' [data-step=waiting].oracle-step-waiting .dot.warn').length === 1 &&
     p.q(card('decision-oracle') + ' [data-step=running] .dot.blue').length === 1 && p.q('.oracle-step-waiting:not([data-step=waiting])').length === 0);
   const consolePage = p.q(card('decision-oracle') + ' [data-step=pending]')[0];
-  check('projects: a step with an unmet prerequisite says what it waits for, in the blocked style, and keeps its status',
+  check('projects: a step waiting for a running prerequisite says so, keeps its status and is not drawn or counted as blocked',
     consolePage?.querySelector('[data-step-waiting-for]')?.textContent === 'Waiting for Oracle skill (running)' &&
-    consolePage.classList.contains('oracle-step-blocked') && consolePage.querySelector('[data-step-badge]')?.textContent === 'Pending' &&
-    !consolePage.querySelector('[data-step-after]'), consolePage?.outerHTML);
+    !consolePage.classList.contains('oracle-step-blocked') && consolePage.querySelector('[data-step-badge]')?.textContent === 'Pending' &&
+    !consolePage.querySelector('[data-step-after]') && p.q(card('decision-oracle') + ' [data-project-note]').length === 0, consolePage?.outerHTML);
   check('projects: a step whose prerequisites are done says what it runs after',
     p.q(card('lab-switch') + ' [data-step=blocked] [data-step-after]')[0]?.textContent === 'After: Order the console cable' &&
     p.q('[data-step-after]').length === 1 && p.q('[data-step-waiting-for]').length === 1);

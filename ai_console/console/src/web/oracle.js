@@ -445,7 +445,22 @@ function workerStateMark(step) {
   return h('span', { class: 'sub', 'data-step-worker-state': step.worker_state, 'data-oracle-key': 'worker-state' }, 'Worker ' + state.toLowerCase());
 }
 const runningStep = (step) => step.status === 'running';
+// Why a running step is not stalled: when its worker's log was last written and which log it was.
+function activityLine(step) {
+  const at = runningStep(step) ? tms(step.activity?.at) : NaN;
+  if (!isNum(at)) return null;
+  const mins = Math.max(0, Math.round((nowMs() - at) / 60000));
+  return h('span', { class: 'sub', 'data-step-activity': step.activity.source, 'data-oracle-key': 'activity' },
+    'Last activity ' + mins + ' min ago (' + step.activity.source + ')');
+}
 const stepLabel = (step) => step.label || step.title;
+// A step is stuck when its own status is blocked, or a step it waits for is blocked or cancelled and so may not finish.
+// Waiting for a pending or running step is ordinary order and is not drawn as blocked.
+const stuckDeps = (step) => (step.blocked_by || []).filter((d) => d.status === 'blocked' || d.status === 'cancelled');
+const isStuck = (step) => stepKind(step.status) === 'blocked' || stuckDeps(step).length > 0;
+const ownNote = (step) => stepKind(step.status) === 'blocked';
+const stuckNote = (step) => ownNote(step) ? step.note
+  : 'Waiting for ' + stuckDeps(step).map((d) => (d.label || d.title) + ' (' + d.status + ')').join(', ');
 // A step's prerequisites: what it waits for while any is not done, else what it runs after.
 function dependencyLine(step) {
   const name = (d) => d.label || d.title;
@@ -495,6 +510,7 @@ function stepList(project, cancel) {
               h('p', { 'data-oracle-key': 'title', 'data-step-original-title': '' }, step.title), step.label ? note : null) : null),
           h('span', { class: 'sub', 'data-step-badge': '', 'data-oracle-key': 'badge' }, label),
           workerStateMark(step),
+          activityLine(step),
           worker ? h('span', { class: 'sub', 'data-step-worker': '', 'data-oracle-key': 'worker' }, worker + ' · ' + step.worker.id) : null,
           cancel(step, index)];
         if (kind === 'cancelled') {
@@ -503,33 +519,44 @@ function stepList(project, cancel) {
         }
         const after = dependencyLine(step);
         if (kind !== 'blocked' && !after) return h('li', { class: 'row' + (kind === 'waiting' ? ' oracle-step-waiting' : ''), 'data-step': kind, 'data-oracle-key': key }, line);
-        const tone = kind === 'blocked' || step.blocked_by?.length ? ' oracle-step-blocked' : kind === 'waiting' ? ' oracle-step-waiting' : '';
+        const tone = isStuck(step) ? ' oracle-step-blocked' : kind === 'waiting' ? ' oracle-step-waiting' : '';
         return h('li', { class: 'stack' + tone, 'data-step': kind, 'data-oracle-key': key }, h('div', { class: 'row', 'data-oracle-key': 'line' }, line),
           kind === 'blocked' && !step.label ? note : null, after);
       })), stepCancelConfirm(project)) : h('p', { class: 'sub', 'data-oracle-key': 'none' }, 'No steps listed.'));
 }
 
-// The oracle's STALL_AFTER: a running step untouched this long is stalled even if the feed that
-// says otherwise was pushed before the spell ran out.
+// The oracle's STALL_AFTER: a running step with neither a touch nor worker activity this long is
+// stalled even if the feed that says otherwise was pushed before the spell ran out.
 const STALL_MS = 2 * 3600 * 1000;
-// A step an agent is working now: running, its worker not stalled, and touched within the stall
+// When a running step last showed life, as the oracle reads it: the later of its owner's touch and
+// its worker's log. Null when the feed gives neither.
+function lastActiveMs(step) {
+  const times = [step.active_at, step.activity?.at].map(tms).filter(isNum);
+  return times.length ? Math.max(...times) : null;
+}
+// A step an agent is working now: running, its worker not stalled, and active within the stall
 // span when the feed says when. A feed from before worker states has only the status.
-const workedNow = (step) => runningStep(step) && (step.worker_state ?? 'running') === 'running' &&
-  !(step.active_at && nowMs() - tms(step.active_at) > STALL_MS);
+function workedNow(step) {
+  const last = lastActiveMs(step);
+  return runningStep(step) && (step.worker_state ?? 'running') === 'running' && !(last != null && nowMs() - last > STALL_MS);
+}
 
 // The pill of a step being worked now: who works it (Running when no worker is recorded) and the step.
-const stepChip = (step) => pill([workerLabel(step.worker) || 'Running', h('span', { class: 'dim' }, stepLabel(step) + ' · working')],
-  'ok', { 'data-step-chip': step.worker?.kind || '' });
+// One line at any width: the step truncates, and its full title is the tooltip.
+const stepChip = (step) => pill([h('span', { class: 'chip-kind' }, workerLabel(step.worker) || 'Running'), h('span', { class: 'dim chip-text' }, stepLabel(step)), h('span', { class: 'dim chip-state' }, 'working')],
+  'ok', { 'data-step-chip': step.worker?.kind || '', title: stepLabel(step) });
 
+// One line like a worker chip: the role truncates, and the full model, role and state are the tooltip.
 // A model's state is set by hand and nothing clears "working", so on a card with no step being
 // worked now it reads idle.
 function modelChips(models, worked) {
   if (!models.length) return null;
   const status = { working: 'ok', idle: 'unk', done: 'ok' };
-  return h('div', null, h('h3', { class: 'oracle-label' }, 'Models'),
+  return h('div', { class: 'oracle-models-box' }, h('h3', { class: 'oracle-label' }, 'Models'),
     h('div', { class: 'row oracle-models' }, models.map((m) => {
       const state = m.state === 'working' && !worked ? 'idle' : m.state;
-      return pill([m.model, h('span', { class: 'dim' }, m.role + ' · ' + state)], status[state], { 'data-model-state': state });
+      return pill([h('span', { class: 'chip-kind' }, m.model), h('span', { class: 'dim chip-text' }, m.role), h('span', { class: 'dim chip-state' }, state)],
+        status[state], { 'data-model-state': state, title: m.model + ' · ' + m.role + ' · ' + state });
     })));
 }
 
@@ -735,7 +762,7 @@ function waitingGroups(board, data) {
 
 function waitingCard(groups, board, answers) {
   const count = groups.reduce((sum, group) => sum + group.questions.length, 0);
-  const blocked = board.flatMap((p) => p.steps.filter((step) => stepKind(step.status) === 'blocked').map((step) => ({ p, step })));
+  const blocked = board.flatMap((p) => p.steps.filter(isStuck).map((step) => ({ p, step })));
   return h('section', { class: 'card s12 stack oracle-waiting' + (count ? ' on' : ''), 'data-oracle-key': 'waiting', 'data-waiting': count, 'data-blocked-steps': blocked.length },
     head(waitingLabel(), count ? pill(count + ' waiting', 'warn') : null, blocked.length ? pill(blocked.length + ' blocked', 'bad') : null),
     count ? h('ul', { class: 'oracle-list', 'data-oracle-key': 'list' }, groups.map((group) => h('li', { class: 'stack', 'data-oracle-key': 'group:' + group.id, 'data-waiting-project': group.id },
@@ -750,7 +777,7 @@ function waitingCard(groups, board, answers) {
       h('p', { class: 'sub' }, 'Nothing waits on ' + ownerName() + '.'),
     blocked.length ? oracleDetails('waiting-blocked', 'Blocked (' + blocked.length + ')',
       h('ul', { class: 'oracle-list', 'data-oracle-key': 'blocked', 'data-blocked-list': '' }, blocked.map(({ p, step }, i) =>
-        h('li', { class: 'sub', 'data-oracle-key': 'blocked:' + i, 'data-blocked': p.id }, p.title + ' · ' + stepLabel(step) + (step.label ? '' : ' (' + step.note + ')'))))) : null);
+        h('li', { class: 'sub', 'data-oracle-key': 'blocked:' + i, 'data-blocked': p.id }, p.title + ' · ' + stepLabel(step) + (step.label && ownNote(step) ? '' : ' (' + stuckNote(step) + ')'))))) : null);
 }
 
 function projectsView(view) {
@@ -768,16 +795,17 @@ function projectsView(view) {
   else oracleAccess(view);
   if (ordered.length || groups.length) put(view, waitingCard(groups, ordered, answers));
   const open = openQuestions(data);
-  put(view, ordered.map((p) => {
+  // The cards sit in one board in priority order, which packBoards lays out in columns.
+  if (ordered.length) put(view, h('div', { class: 'oracle-board', 'data-oracle-key': 'board', 'data-board': '' }, ordered.map((p) => {
     const count = open.filter((q) => q.project === p.id).length;
     const state = projectKind(p.state);
     const reason = typeof p.state_reason === 'string' && p.state_reason.trim();
     const running = p.steps.filter(runningStep);
     const worked = p.steps.filter(workedNow);
-    const blocked = p.steps.filter((step) => stepKind(step.status) === 'blocked');
+    const blocked = p.steps.filter(isStuck);
     const workers = [...new Set(p.steps.filter((step) => step.status !== 'done' && step.status !== 'cancelled')
       .map((step) => workerLabel(step.worker)).filter(Boolean))];
-    return h('article', { class: 'card s6 stack oracle-card', 'data-oracle-key': 'project:' + p.id, 'data-project-card': p.id, 'data-project-state': state, 'data-project-running': running.length > 0 },
+    return h('article', { class: 'card stack oracle-card', 'data-oracle-key': 'project:' + p.id, 'data-project-card': p.id, 'data-project-state': state, 'data-project-running': running.length > 0 },
       head(p.title, p.source === 'derived' ? pill('Derived', 'unk', { 'data-derived': '' }) : null,
         running.length ? pill('In Progress', 'ok', { 'data-project-progress': '', 'data-project-badge': state === 'active' ? state : null }) : null,
         !running.length || state !== 'active' ? pill(projectStyle[state][0], projectStyle[state][1], { 'data-project-badge': state }) : null,
@@ -785,13 +813,13 @@ function projectsView(view) {
       reason ? h('p', { class: 'sub', 'data-oracle-key': 'state-reason', 'data-project-state-reason': '' }, reason) : null,
       workers.length ? h('p', { class: 'sub', 'data-oracle-key': 'workers', 'data-project-workers': '' }, 'Workers: ' + workers.join(', ')) : null,
       worked.length ? h('div', { class: 'row oracle-models', 'data-oracle-key': 'running' }, worked.map(stepChip)) : null,
-      blocked.length ? h('div', { class: 'oracle-blocked', 'data-oracle-key': 'blocked' }, blocked.map((step) => h('p', { class: 't-bad', 'data-project-note': '' }, stepLabel(step) + (step.label ? '' : ': ' + step.note)))) : null,
+      blocked.length ? h('div', { class: 'oracle-blocked', 'data-oracle-key': 'blocked' }, blocked.map((step) => h('p', { class: 't-bad', 'data-project-note': '' }, stepLabel(step) + (step.label && ownNote(step) ? '' : ': ' + stuckNote(step))))) : null,
       stepList(p, stepCancel(p, controls.filter((item) => item.target === p.id), canCancel)),
       releasedNotes(p.released, p.steps), unrecognizedNote(p.unrecognized),
       modelChips(p.models, worked.length > 0), projectBurn(p.burn_to_finish),
       h('div', { 'data-oracle-key': 'questions' }, oracleLink(count + ' open ' + (count === 1 ? 'question' : 'questions'), p.id, { 'data-oracle-key': 'link', 'data-questions-link': p.id })),
       projectControls(p, controls.filter((item) => item.target === p.id), canCancel));
-  }));
+  })));
   if (data.done.length) {
     // Finished work and cancelled work are listed apart; a row from a CLI before outcomes is finished.
     const cancelled = data.done.filter((p) => p.outcome === 'cancelled');
@@ -803,6 +831,55 @@ function projectsView(view) {
       oracleDetails('done-projects', 'Done (' + data.done.length + ')',
         list('Finished', finished, { 'data-done-finished': '' }), list('Cancelled', cancelled, { 'data-done-cancelled': '' }))));
   }
+}
+
+// A board's cards flow down their own columns: each card goes under the shortest column, the
+// leftmost on a tie, so a short card never waits on a tall neighbor's row. The DOM (and so the tab
+// order) stays in priority order, and no card's top sits above the card before it.
+// A resize packs in the next frame: packing there can change the scrollbar and so the cards'
+// widths, which inside the observer's own callback would end its loop with an error.
+const boardCards = new Set();
+let boardFrame = 0;
+const boardObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+  boardFrame ||= requestAnimationFrame(() => { boardFrame = 0; packBoards(); });
+}) : null;
+
+function packBoards() {
+  for (const card of boardCards) {
+    if (card.isConnected) continue;
+    boardObserver?.unobserve(card);
+    boardCards.delete(card);
+  }
+  for (const board of document.querySelectorAll('[data-board]')) packBoard(board);
+}
+
+// The board's CSS grid gives the column count and gap; the cards are then placed absolutely, with
+// widths in percent so a width change resizes them and the observer packs again.
+function packBoard(board) {
+  const cards = [...board.children];
+  const style = getComputedStyle(board);
+  const columns = style.gridTemplateColumns.split(' ').filter(Boolean).length;
+  const gap = parseFloat(style.columnGap) || 0;
+  const heights = cards.map((card) => card.getBoundingClientRect().height);
+  for (const card of cards) {
+    if (boardCards.has(card)) continue;
+    boardCards.add(card);
+    boardObserver?.observe(card);
+  }
+  // Not laid out (a hidden page): the plain grid stands until the observer sees the cards' sizes.
+  if (!columns || !heights.length || heights.some((height) => !height)) return;
+  const bottoms = Array(columns).fill(-gap);
+  const width = '(100% - ' + gap * (columns - 1) + 'px) / ' + columns;
+  cards.forEach((card, i) => {
+    const column = bottoms.indexOf(Math.min(...bottoms));
+    const top = bottoms[column] + gap;
+    card.style.top = top + 'px';
+    card.style.left = 'calc((' + width + ') * ' + column + ' + ' + gap * column + 'px)';
+    card.style.width = 'calc(' + width + ')';
+    bottoms[column] = top + heights[i];
+  });
+  board.style.height = Math.max(...bottoms) + 'px';
+  board.classList.add('packed');
 }
 
 // The cancels a card held that a later plan call undid: never silent, each says what it was and why.

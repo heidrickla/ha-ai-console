@@ -692,6 +692,15 @@ fn project(v: &Value, path: &str, has_outcomes: bool) -> R {
             choice(r, p, "worker_state", WORKER_STATES)?;
         }
         time(r, p, "active_at", false)?;
+        // When the worker's own log was last written and which log; a CLI before it sends none.
+        if let Some(activity) = present(r, p, "activity")? {
+            let path = join(p, "activity");
+            if !activity.is_object() {
+                return Err(bad(p, "activity", "expected an object"));
+            }
+            time(activity, &path, "at", true)?;
+            name(activity, &path, "source", true)?;
+        }
         if let Some(stalled) = present(r, p, "stalled")? {
             let path = join(p, "stalled");
             if !stalled.is_object() {

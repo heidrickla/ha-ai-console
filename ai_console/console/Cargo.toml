@@ -1,6 +1,6 @@
 [package]
 name = "ai-console"
-version = "0.22.1"
+version = "0.24.1"
 edition = "2024"
 license = "MIT"
 description = "AI usage, plans, routes and providers in one page, served from a Home Assistant add-on"

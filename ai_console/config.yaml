@@ -1,5 +1,5 @@
 name: AI Console
-version: "0.22.1"
+version: "0.24.1"
 slug: ai_console
 description: AI usage, plan limits, routes and providers on one page
 url: https://github.com/heidrickla/ha-ai-console

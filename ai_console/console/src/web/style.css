@@ -1,7 +1,10 @@
 /* Layout and what is specific to this add-on; the look comes from airgap-theme/theme.css. */
 :root {
   --h0: var(--track); --h1: rgba(var(--cyan-rgb), .25); --h2: rgba(var(--cyan-rgb), .45); --h3: rgba(var(--cyan-rgb), .7); --h4: var(--cyan);
+  --data: var(--mono);
 }
+/* Home Assistant default mode: figures and labels in HA's body font. */
+[data-theme="default"] { --data: var(--sans); }
 /* A sideways swipe moves between a tab's pages (app.js), so the browser does not take it as back or forward. */
 html { overscroll-behavior-x: none; }
 .top { position: sticky; top: 0; z-index: 5; background: var(--raised); border-bottom: 1px solid var(--line); }
@@ -9,7 +12,7 @@ html { overscroll-behavior-x: none; }
 .top .header { margin-bottom: var(--sp-2); }
 .top h1 { margin: 0; }
 .top .tabs { margin-bottom: 0; border-bottom: 0; }
-.budget { margin: 6px 0 0; font: var(--fs-md) var(--mono); color: var(--dim); }
+.budget { margin: 6px 0 0; font: var(--fs-md) var(--data); color: var(--dim); }
 .budget .line { display: flex; flex-wrap: wrap; gap: 2px 14px; }
 /* The header notice: shown only while a source is late or failing, naming it and its tab. */
 .notice { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 var(--sp-2); font-size: var(--fs-md); }
@@ -36,7 +39,7 @@ main.wrap { padding-top: var(--sp-4); }
 /* Above the page: its summary line of live figures, then the cards that stand at the top of it. */
 .pagetop { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); padding-top: var(--sp-4); padding-bottom: 0; }
 .pagetop[hidden] { display: none; }
-.pagetop .page-summary { margin: 0; color: var(--cyan); font: var(--fs-md) var(--mono); }
+.pagetop .page-summary { margin: 0; color: var(--cyan); font: var(--fs-md) var(--data); }
 main { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--sp-4); }
 .card > h2:has(.r) { flex-wrap: wrap; }
 .card > h2 .r { display: flex; align-items: center; gap: var(--sp-3); }
@@ -99,14 +102,14 @@ details summary { cursor: pointer; color: var(--dim); font-size: var(--fs-md); m
 .cred { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: 14px 18px; align-items: start; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--raised); min-width: 0; }
 .cred.bad { border-color: rgba(var(--bad-rgb), .4); }
 .cred.warn { border-color: rgba(var(--warn-rgb), .4); }
-.cred .who b { font: 600 13px var(--mono); display: block; overflow-wrap: anywhere; }
+.cred .who b { font: 600 13px var(--data); display: block; overflow-wrap: anywhere; }
 .cred .plan { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.cred .age { font: var(--fs-sm) var(--mono); color: var(--faint); margin-top: 6px; overflow-wrap: anywhere; }
+.cred .age { font: var(--fs-sm) var(--data); color: var(--faint); margin-top: 6px; overflow-wrap: anywhere; }
 .cred .pwin, .cred .aff, .cred .cool { min-width: 0; }
-.cred .aff { display: grid; gap: 3px; font: var(--fs-md) var(--mono); color: var(--dim); }
+.cred .aff { display: grid; gap: 3px; font: var(--fs-md) var(--data); color: var(--dim); }
 .cred .aff b { color: var(--text); font-weight: 500; }
 .cred .cool { display: grid; gap: 6px; font-size: var(--fs-md); overflow-wrap: anywhere; }
-.cred .models { grid-column: 1 / -1; min-width: 0; font: var(--fs-md) var(--mono); color: var(--dim); }
+.cred .models { grid-column: 1 / -1; min-width: 0; font: var(--fs-md) var(--data); color: var(--dim); }
 .cred .models b { color: var(--text); font-weight: 500; }
 .cred .models b.t-warn { color: var(--warn); }
 .cred .models ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 3px; overflow-wrap: anywhere; }
@@ -124,7 +127,7 @@ details summary { cursor: pointer; color: var(--dim); font-size: var(--fs-md); m
 .manage-actions { display:flex; flex-wrap:wrap; align-items:end; gap:var(--sp-2); }
 .manage-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr)); gap:var(--sp-3); }
 .manage-field { display:grid; align-items:start; gap:5px; min-width:0; }
-.manage-field > span { color:var(--dim); font:600 var(--fs-xs) var(--mono); }
+.manage-field > span { color:var(--dim); font:600 var(--fs-xs) var(--data); }
 .manage-field input:not([type=checkbox]), .manage-field select, .manage-field textarea {
   box-sizing:border-box; width:100%; min-width:0; border:1px solid var(--line2); border-radius:var(--r-md);
   background:var(--sunken); color:var(--text); font:var(--fs-sm)/1.5 var(--mono); padding:7px 9px;
@@ -157,20 +160,25 @@ details summary { cursor: pointer; color: var(--dim); font-size: var(--fs-md); m
 .review-find:first-of-type { border-top:0; }
 .review-find h4 { margin:0 0 4px; font:600 13px var(--sans); display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
 .review-sev { min-width:58px; justify-content:center; text-align:center; }
-.review-src { font:var(--fs-sm) var(--mono); color:var(--faint); overflow-wrap:anywhere; }
+.review-src { font:var(--fs-sm) var(--data); color:var(--faint); overflow-wrap:anywhere; }
 .review-tri { font-size:var(--fs-md); color:var(--dim); border-left:2px solid var(--violet); padding-left:8px; margin:6px 0; }
 .review-pills { display:inline-flex; flex-wrap:wrap; gap:6px; }
 [data-review-page] tr.on td { background:var(--hover); }
 [data-review-page] td { white-space:normal; overflow-wrap:anywhere; }
-button.linkish { padding:0; border:0; background:none; box-shadow:none; color:var(--text); font:600 var(--fs-md) var(--mono); letter-spacing:0; text-transform:none; }
+button.linkish { padding:0; border:0; background:none; box-shadow:none; color:var(--text); font:600 var(--fs-md) var(--data); letter-spacing:0; text-transform:none; }
 button.linkish[aria-pressed="true"] { color:var(--cyan); }
 
 /* Projects and questions */
 .oracle-tiles { grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); }
+/* The project board: two columns, one below 1100px as the theme's half-width cards. Once packBoards
+   (oracle.js) has measured the cards it places each one absolutely, under the shortest column. */
+.oracle-board { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); align-items: start; }
+.oracle-board.packed > * { position: absolute; margin: 0; }
+@media (max-width: 1100px) { .oracle-board { grid-template-columns: minmax(0, 1fr); } }
 .oracle-week, .oracle-card { align-content: start; overflow-wrap: anywhere; }
 .oracle-week > h2, .oracle-card > h2 { margin-bottom: 0; }
 .oracle-week-totals { justify-content: space-between; }
-.oracle-reading { color: var(--text); font: 600 var(--fs-xl) var(--mono); }
+.oracle-reading { color: var(--text); font: 600 var(--fs-xl) var(--data); }
 .oracle-label { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: baseline; margin: 0; color: var(--text); font-size: var(--fs-md); }
 .oracle-label .sub { font-weight: 400; }
 .oracle-card .seg { margin-top: var(--sp-2); }
@@ -225,8 +233,13 @@ button.linkish[aria-pressed="true"] { color:var(--cyan); }
 .oracle-steps .oracle-step-cancelled [data-step-cancel], .oracle-archive [data-done-cancel], .oracle-archive [data-done-unreached] { margin: 0; }
 .oracle-steps [data-step-cancel-button] { margin-left: var(--sp-2); }
 .oracle-list li + li { border-top: 1px solid var(--line-soft); }
+.oracle-models, .oracle-models-box { min-width: 0; }
 .oracle-models { margin-top: var(--sp-2); }
-.oracle-models .pill { white-space: normal; }
+/* A worker chip and a model chip are one line: the kind (or model) and the state keep their width, the step
+   (or role) takes what is left and truncates. The full text is the chip's tooltip. */
+.oracle-models .pill { max-width: 100%; min-width: 0; white-space: nowrap; }
+.oracle-models .chip-kind, .oracle-models .chip-state { flex: none; white-space: nowrap; }
+.oracle-models .chip-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .oracle-controls, .oracle-decision { border-top: 1px solid var(--line-soft); padding-top: var(--sp-3); }
 .oracle-controls summary, .oracle-decision summary, .oracle-card fieldset summary, .oracle-archive summary { margin-top: 0; }
 .oracle-card fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }

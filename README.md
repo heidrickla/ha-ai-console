@@ -23,7 +23,7 @@ curl -fsS http://homeassistant.local:8096/health
 Expected result:
 
 ```json
-{"ready":true,"schema":null,"version":"0.22.1"}
+{"ready":true,"schema":null,"version":"0.24.0"}
 ```
 
 If controls are read-only, open the app through Home Assistant's sidebar or Open Web UI; direct LAN access is read-only. If a producer receives HTTP 403, add its sending address to `push_sources` in the app options and save. See [configuration](ai_console/DOCS.md), [feed formats](docs/feeds.md), [development guide](docs/development.md) and the [MIT license](LICENSE).
@@ -41,7 +41,7 @@ One row of six tabs: Projects, Usage, Proxy, Providers, Security and Health. Und
 
 The pages:
 
-- Cards: weekly Claude and Codex usage, daily burn and the work needed before reset. Cards show project priority, steps, models, burn to finish and open question counts, with a pill for each step an agent is working now (running, not stalled, touched within two hours) naming the worker's kind and the step; a blocked step shows its note, and a finished project its completion summary. Step prerequisites show as "After" when met or "Waiting for" with their status when unmet, while the step keeps its own status badge. Waiting headings and badges use your Home Assistant display name through ingress, or "you" without a name. Waiting steps appear under the open question their feed reference names, with title matching for older feeds. Use Home Assistant ingress to change priority, pause, resume, send a note or cancel a project or one of its steps; Done lists finished and cancelled work apart.
+- Cards: weekly Claude and Codex usage, daily burn and the work needed before reset. Cards show project priority, steps, models, burn to finish and open question counts, with a pill for each step an agent is working now (running, not stalled, and touched or with worker log activity within two hours) naming the worker's kind and the step; a running step shows when its worker's log was last written and which log; a blocked step shows its note, and a finished project its completion summary. Step prerequisites show as "After" when met or "Waiting for" with their status when unmet, while the step keeps its own status badge. Waiting headings and badges use your Home Assistant display name through ingress, or "you" without a name. Waiting steps appear under the open question their feed reference names, with title matching for older feeds. Use Home Assistant ingress to change priority, pause, resume, send a note or cancel a project or one of its steps; Done lists finished and cancelled work apart.
 - Questions shows the morning summary, questions by project, the oracle's decisions and reasons, and the latest blind profile score. Follow a project's question count or open `?project=<id>#questions` to filter. Use ingress to answer or correct a question.
 - Usage: tiles for requests (success rate, failed count), tokens (input, output, cache read, cache write), cost and median latency, each against the previous window with a sparkline; tokens by model over 7 days (day or hour); cost by model; request records with model, label and status filters, collapsed to the newest 10 until you expand the list; a year heatmap of daily tokens. The cycle budget (spent, reserved for running jobs, left, budget) is at the top of Usage, Calls and cost.
 - Plan windows: one card per plan with a bar per window, percent used, time to reset and, for weekly windows, the pace (percent used over percent of the window elapsed, a warning above 1.0). Stale readings carry their age.
@@ -73,6 +73,6 @@ cd tools && npm ci && node page-check.mjs
 /path/to/theme-sync check ai_console/console/src/web/airgap-theme
 ```
 
-The page wears the shared airgap theme (`ai_console/console/src/web/airgap-theme`, vendored with `theme-sync copy` and served by the add-on beside the page).
+The page wears the shared airgap theme (`ai_console/console/src/web/airgap-theme`, vendored with `theme-sync copy` and served by the add-on beside the page). The header's toggle cycles dark (the first-visit mode), light and Home Assistant default, and the browser remembers the choice.
 
 `tools/page-check.mjs` loads the page in jsdom with the fixtures behind a stubbed fetch and checks every view and every no-data state. `tools/local-demo.mjs` serves a mock router, Home Assistant and model proxy and seeds synthetic history for a local run; set `AI_CONSOLE_EXTRA_PUSH_SOURCES=127.0.0.1` and `AI_CONSOLE_HA_URL` for it.
