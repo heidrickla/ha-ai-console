@@ -1,7 +1,7 @@
 // Local runs only. `mock <port>` serves what the add-on pulls (the router's /routes, /cloud and /health,
 // Home Assistant's /template and /states, the model proxy's management API under /v8/management, and
 // forge-review's API under /api, both taking any bearer key) from the fixtures with their times moved to now.
-// `seed <addon-url>` pushes quota, meter and routes with synthetic history to a running add-on, for screenshots.
+// `seed <addon-url>` pushes quota, meter and routes with synthetic history, and the procedure fixtures, to a running add-on, for screenshots.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -138,6 +138,8 @@ if (mode === 'mock') {
   const quota = shift(fx('quota.json'), now - FIXTURE_NOW);
   const projects = fx('projects.json');
   const feeds = { projects: shift(projects, now - Date.parse(projects.at)), quota, meter: synthetic(now), routes: { v: 1, at: iso(now), source: 'workstation', events: events(now).filter((e) => e.caller === 'delegate').map((e) => ({ id: e.id, t: e.t, caller: 'delegate', route: e.route, model: e.model, ok: e.ok, tool_calls: 10 + Math.floor(rnd() * 80) })) } };
+  // The procedure canvas's feeds, their stamps moved to now.
+  for (const name of ['procedures', 'procedure-runs']) { const doc = fx(name + '.json'); feeds[name] = shift(doc, now - Date.parse(doc.at)); }
   for (const [name, doc] of Object.entries(feeds)) {
     const r = await fetch(`${base}/api/feed/${name}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(doc) });
     console.log(name, r.status, r.status === 204 ? '' : await r.text());

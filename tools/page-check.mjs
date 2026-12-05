@@ -12,15 +12,21 @@ const fx = (n) => JSON.parse(read(`fixtures/${n}`));
 const theme = join(web, 'airgap-theme');
 const html = readFileSync(join(web, 'index.html'), 'utf8');
 // The theme script is served beside the page in the add-on; jsdom has no server, so it is inlined here.
+// The build the page is served as; the stub console serves it in api/feeds unless a test names another.
+const BUILD = 'build-1';
 const page = html
+  .replace('/*BUILD*/', BUILD)
   .replace('/*STYLE*/', () => readFileSync(join(web, 'style.css'), 'utf8'))
   .replace('<script src="airgap-theme/theme.js"></script>', () => `<script>${readFileSync(join(theme, 'theme.js'), 'utf8')}</script>`)
   .replace('/*SCRIPT*/', () => readFileSync(join(web, 'app.js'), 'utf8')
     .replace('/*MANAGEMENT*/', () => readFileSync(join(web, 'management.js'), 'utf8'))
     .replace('/*REVIEWS*/', () => readFileSync(join(web, 'reviews.js'), 'utf8'))
     .replace('/*ORACLE*/', () => readFileSync(join(web, 'oracle.js'), 'utf8'))
+    .replace('/*PROCEDURE*/', () => readFileSync(join(web, 'procedure.js'), 'utf8'))
     // Every feed read a page makes is noted under the tab open, for the declaration check.
-    .replace('function feedOf(name) { return S.feeds[name]; }', () => 'function feedOf(name) { const r = window.__reads; if (!r.has(S.tab)) r.set(S.tab, new Set()); r.get(S.tab).add(name); return S.feeds[name]; }'));
+    .replace('function feedOf(name) { return S.feeds[name]; }', () => 'function feedOf(name) { const r = window.__reads; if (!r.has(S.tab)) r.set(S.tab, new Set()); r.get(S.tab).add(name); return S.feeds[name]; }')
+    // jsdom cannot navigate, so a reload is counted instead.
+    .replace('function reloadPage() { location.reload(); }', () => 'function reloadPage() { window.__reloads = (window.__reloads ?? 0) + 1; }'));
 if (!page.includes('window.__reads')) throw new Error('feedOf is not where the declaration check expects it');
 
 const NOW = '2026-11-17T08:00:30Z';
@@ -72,7 +78,7 @@ const itemStatus = ({ id, op, kind, qid, project, action, step, step_index }) =>
 let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + extra}`); };
 
-async function open(feeds, url = 'http://localhost/', blockStorage = false, cliproxy = { configured: false, key_set: false, stopped: null }, refreshAnswer = { status: 200, body: { ok: true } }, management = null, oracle = {}, review = null) {
+async function open(feeds, url = 'http://localhost/', blockStorage = false, cliproxy = { configured: false, key_set: false, stopped: null }, refreshAnswer = { status: 200, body: { ok: true } }, management = null, oracle = {}, review = null, procedure = {}) {
   const errors = [], fetched = [], posted = [], dialogs = [];
   const vc = new VirtualConsole();
   vc.on('jsdomError', (e) => errors.push(String(e.stack || e)));
@@ -135,6 +141,29 @@ async function open(feeds, url = 'http://localhost/', blockStorage = false, clip
           }
           return answer(201, saved.get(body.op));
         }
+        // The stub console's procedure routes: an act is recorded with the next seq, a layout is kept and
+        // served back in api/feeds, and a run's events come from the test's own `run(id, after)`.
+        if (path.includes('/api/procedure/')) {
+          const route = path.split('/api/procedure/')[1];
+          if (route === 'run') {
+            fetched.push(path + url.search);
+            const run = procedure.run?.(url.searchParams.get('id'), Number(url.searchParams.get('after')));
+            return run ? answer(200, run) : answer(404, { error: 'no such run' });
+          }
+          const body = JSON.parse(init.body);
+          posted.push({ path, type: init.headers['content-type'], body });
+          if (procedure.refusal) return answer(403, { error: procedure.refusal });
+          if (route === 'layout') {
+            procedure.layouts ??= { schema_version: 1, procedures: {} };
+            const entry = { ...procedure.layouts.procedures[body.procedure], mode: body.mode, [body.direction]: body.positions, at: NOW };
+            procedure.layouts.procedures[body.procedure] = entry;
+            return answer(200, entry);
+          }
+          procedure.acts ??= [];
+          const known = procedure.acts.find((a) => a.key === body.key);
+          if (!known) procedure.acts.push({ ...body, seq: 415 + procedure.acts.length, t: NOW, ha_user: 'owner' });
+          return answer(201, known ?? procedure.acts.at(-1));
+        }
         if (path.includes('/api/reviews/')) {
           const route = path.split('/api/reviews/')[1] + url.search;
           const method = init.method || 'GET';
@@ -157,8 +186,8 @@ async function open(feeds, url = 'http://localhost/', blockStorage = false, clip
         // The stub console serves the items it recorded from posts as pending, unless the test
         // gives its pending items or its whole state.
         const recorded = [...(oracle.receipts?.values() ?? [])].map(itemStatus);
-        return { ok: true, text: async () => JSON.stringify(oracle.served ? { cliproxy, ...oracle.served } : { now: NOW, cliproxy, reviews: review?.status, feeds,
-          oracle: consoleRecord(oracle.pending ?? recorded, oracle.failed) }) };
+        return { ok: true, text: async () => JSON.stringify(oracle.served ? { cliproxy, ...oracle.served } : { now: NOW, build: oracle.build ?? BUILD, cliproxy, reviews: review?.status, feeds,
+          oracle: consoleRecord(oracle.pending ?? recorded, oracle.failed), procedure: { layouts: procedure.layouts ?? { schema_version: 1, procedures: {} } } }) };
       };
       w.addEventListener('unhandledrejection', (e) => errors.push('unhandled rejection: ' + e.reason));
     },
@@ -258,7 +287,7 @@ function themedBars(name, p) {
     && p.q('[data-subnav=projects] [aria-selected=true]').map((b) => b.textContent).join() === 'Cards' && p.q('[data-overview]').length === 0);
   check('landing: the Cards summary line sits above the page, in cyan', p.q('#pagetop [data-page-summary=projects]').map((e) => e.textContent).join() === '4 open cards, 3 done'
     && p.q('#pagetop [data-page-summary]')[0]?.classList.contains('page-summary') && !p.doc.getElementById('pagetop').hidden, p.q('#pagetop')[0]?.textContent);
-  check('landing: the Projects freshness strip shows cards and native quota', p.q('[data-fresh]').map((e) => e.dataset.fresh).join() === 'projects,antigravity');
+  check('landing: the Projects freshness strip shows cards, native quota and the procedure feeds', p.q('[data-fresh]').map((e) => e.dataset.fresh).join() === 'projects,antigravity,procedures,procedure-runs');
   await p.tab('usage');
   check('budget: above Calls and cost, under its summary line', p.q('#pagetop > *').map((e) => e.dataset.pageSummary || e.dataset.card).join() === 'usage,budget', p.q('#pagetop')[0]?.textContent);
   check('budget strip shows spent and budget', /spent \$20\.43/.test(p.text()) && /budget \$170/.test(p.text()), p.text().slice(0, 300));
@@ -485,7 +514,7 @@ function themedBars(name, p) {
   await p.tab('routes');
   check('failure: the notice names the router, its reason, its last reading and its tabs',
     /Router calls failed: connection refused; showing the last reading, 30s old\. On Proxy and Providers\./.test(notice(p)) && /Model hosts failed: connection refused; nothing read yet\. On Proxy and Providers\./.test(notice(p)), notice(p));
-  check('failure: the notice counts what is wrong', /4 of 10 sources late or failing/.test(notice(p)) && p.q('#notice [data-notice]').length === 4, notice(p));
+  check('failure: the notice counts what is wrong', /4 of 12 sources late or failing/.test(notice(p)) && p.q('#notice [data-notice]').length === 4, notice(p));
   check('failure: the router failure is said once, not again above the view', p.q('#view .banner').length === 0 && !/connection refused/.test(p.q('#view')[0].textContent), p.q('#view')[0].textContent.slice(0, 200));
   check('failure: the router indicator is failed and full', freshOf(p, 'router')?.state === 'bad' && freshOf(p, 'router')?.width === '100%' && freshOf(p, 'router')?.fill === 'f-bad');
   check('failure: the missing pushed feed is noted and the chart still draws', p.q('[data-nodata=routes]').length === 1 && p.q('[data-flow]').length >= 1);
@@ -550,7 +579,7 @@ function themedBars(name, p) {
   await p.tab('providers');
   check('shapes: providers does not blank', p.q('[data-error], [data-card]').length >= 1);
   await p.tab('usage');
-  check('shapes: the header and tabs survive', p.q('[data-fresh]').length === 3 && p.q('.tabs[aria-label=Views] [data-main]').length === 6 && p.q('[data-subnav] [data-tab]').length === 21);
+  check('shapes: the header and tabs survive', p.q('[data-fresh]').length === 3 && p.q('.tabs[aria-label=Views] [data-main]').length === 6 && p.q('[data-subnav] [data-tab]').length === 22);
   check('shapes: no script errors', p.errors.length === 0, p.errors.join('\n'));
   p.close();
 }
@@ -2880,7 +2909,7 @@ function reviewStub(extra = {}) {
     .filter((l) => l.startsWith('| ') && !l.startsWith('| Feed') && !l.startsWith('| ---')).map((l) => l.split(' | ').map((c) => c.replace(/^\| |\s\|$/g, '').trim()));
   const tabsOfFeed = (n) => p.q('[data-subnav]').filter((nav) => [...nav.querySelectorAll('[data-feeds]')].some((b) => b.dataset.feeds.split(' ').includes(n))).map((nav) => nav.dataset.subnav).join(', ');
   const wrongTabs = cadence.filter((c) => tabsOfFeed(c[0]) !== c[6]).map((c) => c[0] + ': docs say ' + c[6] + ', pages declare ' + tabsOfFeed(c[0]));
-  check('nav: the Tabs column of the Cadence table is what the pages declare', cadence.length === 13 && wrongTabs.length === 0, wrongTabs.join('; '));
+  check('nav: the Tabs column of the Cadence table is what the pages declare', cadence.length === 15 && wrongTabs.length === 0, wrongTabs.join('; '));
   // A page that draws itself once (Security watch) still follows its feed: the line is redrawn with
   // each reading. After the feed audit above, since a reading reads the oracle's feed on any tab.
   p.q('[data-tab=review-security]')[0].click();
@@ -2949,7 +2978,7 @@ function reviewStub(extra = {}) {
   s.doc.querySelector('[data-fresh=quota]').dispatchEvent(new s.dom.window.Event('pointerleave'));
   check('fresh: the notice names each late or failing source once, with its tab',
     /Plan usage \(Claude and Codex\) last arrived 21m 40s ago, due every 10 min\. On Usage\./.test(notice(s)) && s.q('#notice [data-notice=quota]').length === 1
-    && s.q('#notice [data-notice=router]').length === 1 && /2 of 12 sources late or failing/.test(notice(s)) && s.q('#notice [data-notice]').length === 2, notice(s));
+    && s.q('#notice [data-notice=router]').length === 1 && /2 of 14 sources late or failing/.test(notice(s)) && s.q('#notice [data-notice]').length === 2, notice(s));
   await s.tab('proxy-usage');
   check('fresh: a just-read feed shows the least fill, a failed one is red and full', freshOf(s, 'proxy_usage')?.width === '4%' && freshOf(s, 'router')?.state === 'bad'
     && freshOf(s, 'router')?.width === '100%' && s.q('[data-fresh=router] .dot.bad').length === 1);
@@ -3163,6 +3192,328 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
   const stale = await open({ ...allFeeds(), antigravity: present(native) }, 'http://localhost/#projects/cards');
   check('native: stale weekly reading is marked', stale.q('[data-week^="antigravity/"]').every((e) => e.textContent.includes('Reading is old')));
   stale.close();
+}
+
+// The procedure canvas (Projects, Procedures) on the procedure fixtures: a click is an act carrying the
+// hash the block shows, pending until the feed's results name its seq; a run's events animate the
+// blocks to done; Auto turns vertical when the stages overflow the canvas at 80%; a dragged layout is
+// saved in the console and reloads.
+{
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (ok, ms = 8000) => { const end = Date.now() + ms; while (!ok() && Date.now() < end) await sleep(40); return ok(); };
+  const fixtureRuns = fx('procedure-runs.json');
+  const procFeeds = (procedures = fx('procedures.json'), runs = fixtureRuns) => ({ ...allFeeds(), procedures: present(procedures), 'procedure-runs': present(runs) });
+  const URL_ = 'http://localhost/#projects/procedures';
+  const block = (p, id) => p.doc.querySelector(`.pc-node[data-step="${id}"]`);
+  const scan = fx('procedures.json').procedures[0];
+
+  // Acts: the lock click, the pending mark, and the results that clear it.
+  {
+    const stub = {};
+    const p = await open(procFeeds(), URL_, false, undefined, undefined, null, {}, null, stub);
+    await sleep(40);
+    check('procedures: the page draws one block per node with its edges', p.q('.pc-node').length === scan.nodes.length
+      && p.q('.pc-lines path').length === scan.edges.filter((e) => !(e.from === e.to && e.when === 'fail-stops')).length
+      && /2 of 5 locked/.test(p.q('[data-lock-count]')[0]?.textContent) && block(p, 'review')?.classList.contains('changed'), p.text().slice(0, 300));
+    block(p, 'hosts').querySelector('[data-a=lock]').click();
+    await sleep(40);
+    const act = p.posted.find((x) => x.path.endsWith('/api/procedure/act'))?.body;
+    check('procedures: a lock click posts an act with the hash the block shows', act?.op === 'lock' && act.procedure === 'estate-scan' && act.step === 'hosts'
+      && act.base === scan.nodes[0].hash && /^[0-9a-f]{32}$/.test(act.key), JSON.stringify(act));
+    check('procedures: the locked block is pending until the watcher reports', block(p, 'hosts').classList.contains('pending') && !!block(p, 'hosts').querySelector('[data-pending]')
+      && block(p, 'hosts').querySelector('[data-a=lock]').disabled, block(p, 'hosts').outerHTML.slice(0, 300));
+    block(p, 'review').querySelector('[data-a=relock]').click();
+    await sleep(40);
+    const relock = p.posted.filter((x) => x.path.endsWith('/api/procedure/act')).at(-1)?.body;
+    check('procedures: Relock on a changed block locks the hash it shows now', relock?.op === 'lock' && relock.step === 'review' && relock.base === scan.nodes[3].hash, JSON.stringify(relock));
+    block(p, 'publish').querySelector('[data-a=disable]').click();
+    await sleep(40);
+    const C = p.dom.window.__aiConsole;
+    const reading = (results, lockHosts) => {
+      const doc = fx('procedures.json');
+      doc.results = { ...doc.results, ...results };
+      if (lockHosts) doc.procedures[0].nodes[0].lock = { locked: true, by: 'lewis', at: '2026-11-17T08:00:10Z', act: 415, changed: false };
+      C.apply(JSON.stringify({ now: NOW, feeds: procFeeds(doc), procedure: { layouts: { schema_version: 1, procedures: {} } } }));
+    };
+    reading({}, false);
+    await sleep(20);
+    check('procedures: a reading without the result keeps the block pending', block(p, 'hosts').classList.contains('pending') && block(p, 'publish').classList.contains('pending'));
+    reading({ 415: { status: 'applied', reason: null, at: '2026-11-17T08:00:10Z' }, 416: { status: 'applied', reason: null, at: '2026-11-17T08:00:11Z' }, 417: { status: 'refused', reason: 'changed since you looked', at: '2026-11-17T08:00:12Z' } }, true);
+    await sleep(20);
+    check('procedures: a result in the feed clears pending', !block(p, 'hosts').classList.contains('pending') && block(p, 'hosts').querySelector('[data-a=unlock]')?.textContent === 'Locked'
+      && !block(p, 'publish').classList.contains('pending') && block(p, 'publish').classList.contains('refused'), block(p, 'hosts').outerHTML.slice(0, 300));
+    check('procedures: each act was posted once', p.posted.filter((x) => x.path.endsWith('/api/procedure/act')).length === 3);
+    // The paused fixture run waits on its gate: the Approval card answers through the oracle's path.
+    check('procedures: the paused run shows its gate waiting', block(p, 'review').classList.contains('waiting') && p.q('[data-gate=review]').length === 1, p.text().slice(0, 400));
+    p.q('[data-gate-answer=Approve]')[0]?.click();
+    await sleep(40);
+    const answer = p.posted.find((x) => x.path.endsWith('/api/oracle/answer'))?.body;
+    check('procedures: Approve posts the gate answer to api/oracle/answer', answer?.qid === 'q-4c1e' && answer.labels.join() === 'Approve', JSON.stringify(answer));
+    check('procedures: acts: no script errors', p.errors.length === 0, p.errors.join('\n'));
+    p.close();
+  }
+
+  // A run opened mid-way replays its first events, then animates the rest from api/procedure/run to done.
+  {
+    const base = fixtureRuns.runs[0];
+    const tail = [
+      { seq: 10, t: '2026-11-17T08:00:31.000Z', event: 'step-end', step: 'review', stage: 4, stages: 5, source: 'gate', status: 'ok', input: {}, outputs: {}, exit: null, duration_ms: 500, stderr: '', edge: { to: 'publish', when: 'ok' } },
+      { seq: 11, t: '2026-11-17T08:00:31.100Z', event: 'step-start', step: 'publish', stage: 5, stages: 5, expected_ms: 300 },
+      { seq: 12, t: '2026-11-17T08:00:31.400Z', event: 'step-end', step: 'publish', stage: 5, stages: 5, source: 'faked', status: 'ok', input: { run: 'publish report' }, outputs: {}, exit: 0, duration_ms: 300, stderr: '', edge: { to: 'done', when: 'ok' } },
+      { seq: 13, t: '2026-11-17T08:00:31.500Z', event: 'run-end', status: 'done' },
+    ];
+    const events = [...base.events, ...tail];
+    const run = { ...base, id: 'test-estate-scan-anim', status: 'running', current: 'hosts', started_at: '2026-11-17T08:00:00Z', events: events.slice(0, 2) };
+    let polls = 0;
+    const stub = { run: (id, after) => {
+      if (id !== run.id) return null;
+      polls++;
+      return { ...run, status: 'done', current: 'done', last_seq: 13, events: events.filter((e) => e.seq > after) };
+    } };
+    const p = await open(procFeeds(undefined, { ...fixtureRuns, runs: [run, ...fixtureRuns.runs.slice(1)] }), URL_, false, undefined, undefined, null, {}, null, stub);
+    await sleep(40);
+    check('procedures: a run opened mid-way replays its events at once', block(p, 'hosts')?.dataset.state === 'run' && polls === 0, block(p, 'hosts')?.outerHTML.slice(0, 200));
+    let packets = 0;
+    const state = () => p.q('[data-run-state]')[0]?.dataset.runState;
+    const done = await until(() => { packets = Math.max(packets, p.q('.pc-pkt').length); return state() === 'done'; });
+    const states = Object.fromEntries(p.q('.pc-node').map((e) => [e.dataset.step, e.dataset.state]));
+    check('procedures: a fixture run\'s events animate to done', done && polls >= 1 && packets >= 1
+      && states.hosts === 'ok' && states.unifi === 'skip' && states.merge === 'ok' && states.review === 'ok' && states.publish === 'ok' && p.q('[data-gate]').length === 0,
+      JSON.stringify({ done, polls, packets, states }));
+    check('procedures: the inspection panel shows the selected block\'s last run', (() => { block(p, 'merge').dispatchEvent(new p.dom.window.PointerEvent('pointerdown', { bubbles: true })); return /warning: one host skipped/.test(p.text()) && /report\.md/.test(p.text()); })(), p.text().slice(-600));
+    check('procedures: a finished run stops polling', polls === (await (async () => { const n = polls; await sleep(1300); return n; })()));
+    check('procedures: animation: no script errors', p.errors.length === 0, p.errors.join('\n'));
+    p.close();
+  }
+
+  // Auto: horizontal while the stages fit the canvas at 80%, vertical once they do not.
+  {
+    const p = await open(procFeeds(), URL_, false, undefined, undefined, null, {}, null, {});
+    await sleep(40);
+    const canvas = p.q('[data-canvas]')[0];
+    const widen = async (w) => {
+      Object.defineProperty(canvas, 'clientWidth', { configurable: true, get: () => w });
+      p.dom.window.dispatchEvent(new p.dom.window.Event('resize'));
+      await sleep(220);
+    };
+    // Six stages need 6 * 260 + 180 = 1740 px, which fits 1600 px at 80% (2000) and not 1000 px (1250).
+    await widen(1600);
+    const wide = !canvas.classList.contains('vert') && /Auto: horizontal/.test(p.q('[data-dir-why]')[0].textContent);
+    await widen(1000);
+    check('procedures: Auto turns vertical when the fixture\'s stages overflow at 80%', wide && canvas.classList.contains('vert')
+      && /Auto: vertical, 6 stages too wide/.test(p.q('[data-dir-why]')[0].textContent) && p.q('.pc-stage.v').length === 1, p.q('[data-dir-why]')[0].textContent);
+    p.q('[data-dir=h]')[0].click();
+    await sleep(20);
+    check('procedures: Horizontal overrides Auto', !canvas.classList.contains('vert') && p.q('[data-dir-why]')[0].textContent === '');
+    p.close();
+  }
+
+  // A dragged block's place is saved in the console a second after the drag and reloads on another page.
+  {
+    const stub = {};
+    const p = await open(procFeeds(), URL_, false, undefined, undefined, null, {}, null, stub);
+    await sleep(40);
+    const w = p.dom.window;
+    const at = (el) => [parseFloat(el.style.left), parseFloat(el.style.top)];
+    const [x0, y0] = at(block(p, 'publish'));
+    block(p, 'publish').querySelector('.pc-nh').dispatchEvent(new w.PointerEvent('pointerdown', { bubbles: true, clientX: 0, clientY: 0, pointerId: 1 }));
+    w.dispatchEvent(new w.PointerEvent('pointermove', { clientX: 47, clientY: 306, pointerId: 1 }));
+    w.dispatchEvent(new w.PointerEvent('pointerup', { clientX: 47, clientY: 306, pointerId: 1 }));
+    const moved = at(block(p, 'publish'));
+    check('procedures: a drag moves the block on the 20 px grid', moved[0] === x0 + 40 && moved[1] === y0 + 300, JSON.stringify([x0, y0, moved]));
+    await sleep(1200);
+    const saved = p.posted.find((x) => x.path.endsWith('/api/procedure/layout'))?.body;
+    check('procedures: the layout is saved a second after the drag', saved?.procedure === 'estate-scan' && saved.mode === 'auto' && saved.direction === 'h'
+      && saved.positions.publish?.join() === moved.join(), JSON.stringify(saved));
+    p.close();
+    const again = await open(procFeeds(), URL_, false, undefined, undefined, null, {}, null, { layouts: stub.layouts });
+    await sleep(40);
+    check('procedures: a saved layout reloads', at(block(again, 'publish')).join() === moved.join(), JSON.stringify(at(block(again, 'publish'))));
+    check('procedures: layout: no script errors', again.errors.length === 0, again.errors.join('\n'));
+    again.close();
+  }
+
+  // On a phone a block's header drags the block: a touch gesture that starts there is no tab swipe,
+  // while one that starts elsewhere on the page still is.
+  {
+    const p = await open(procFeeds(), URL_, false, undefined, undefined, null, {}, null, {});
+    await sleep(40);
+    const w = p.dom.window;
+    const swipe = async (target, dx) => {
+      for (const [type, x, n] of [['touchstart', 200, 1], ['touchend', 200 + dx, 0]]) {
+        const e = new w.Event(type, { bubbles: true });
+        const point = { clientX: x, clientY: 300, target };
+        Object.defineProperties(e, { touches: { value: Array(n).fill(point) }, changedTouches: { value: [point] } });
+        target.dispatchEvent(e);
+      }
+      await sleep(20);
+    };
+    const head = block(p, 'publish').querySelector('.pc-nh');
+    await swipe(head, 120);
+    const onHead = w.location.hash;
+    await p.tab('procedures');
+    await swipe(block(p, 'merge').querySelector('.pc-nb'), 120);
+    check('procedures: a touch drag on a block changes no tab', onHead === '#projects/procedures' && w.location.hash === '#projects/procedures', onHead + ' ' + w.location.hash);
+    check('procedures: a block header and the stretch bar take touch moves themselves', /\.pc-nh \{[^}]*touch-action: none/.test(readFileSync(join(web, 'style.css'), 'utf8'))
+      && /\.pc-grow \{[^}]*touch-action: none/.test(readFileSync(join(web, 'style.css'), 'utf8')));
+    await swipe(p.q('.pc-side')[0], 120);
+    check('procedures: a swipe that starts off the canvas still changes tab', w.location.hash !== '#projects/procedures' && w.location.hash.startsWith('#projects/'), w.location.hash);
+    check('procedures: swipe: no script errors', p.errors.length === 0, p.errors.join('\n'));
+    p.close();
+  }
+
+  // A test of a procedure that takes args asks for them first, prefilled from its newest run, and
+  // sends them beside the mode; one that takes none starts at once.
+  {
+    const idle = { ...fixtureRuns, runs: [] };
+    const acts = (p) => p.posted.filter((x) => x.path.endsWith('/api/procedure/act')).map((x) => x.body);
+    const p = await open(procFeeds(undefined, idle), URL_, false, undefined, undefined, null, {}, null, {});
+    await sleep(40);
+    const w = p.dom.window;
+    p.q('[data-run-test]')[0].click();
+    await sleep(20);
+    let form = p.q('[data-test-args]')[0];
+    const input = form?.querySelector('input[data-arg=scope]');
+    check('procedures: a test of a procedure with args asks for them, prefilled from the newest run', acts(p).length === 0 && input?.value === 'all'
+      && /every host/.test(form.textContent) && !form.querySelector('[data-test-start]').disabled, form?.outerHTML.slice(0, 400) ?? p.text().slice(0, 300));
+    input.focus();
+    input.value = 'lan';
+    input.dispatchEvent(new w.Event('input', { bubbles: true }));
+    w.__aiConsole.apply(JSON.stringify({ now: NOW, feeds: procFeeds(undefined, idle), procedure: { layouts: { schema_version: 1, procedures: {} } } }));
+    await sleep(20);
+    check('procedures: a feed reading keeps the args form and what was typed', p.q('[data-test-args] input[data-arg=scope]')[0] === input && input.value === 'lan'
+      && p.doc.activeElement === input);
+    p.q('[data-test-args] [data-test-start]')[0].click();
+    await sleep(40);
+    const sent = acts(p).at(-1);
+    check('procedures: Start test sends the args beside the mode', sent?.op === 'test' && sent.procedure === 'estate-scan' && !('step' in sent)
+      && JSON.stringify(sent.args) === '{"mode":"full","scope":"lan"}' && p.q('[data-test-args]').length === 0, JSON.stringify(sent));
+    p.close();
+
+    // No run with args: the form starts empty and Start waits for every arg; Cancel sends nothing.
+    const doc = fx('procedures.json');
+    doc.procedures[0].runs = [];
+    const q = await open(procFeeds(doc, idle), URL_, false, undefined, undefined, null, {}, null, {});
+    await sleep(40);
+    const scrolled = [];
+    q.dom.window.Element.prototype.scrollIntoView = function () { scrolled.push(this); };
+    block(q, 'merge').dispatchEvent(new q.dom.window.PointerEvent('pointerdown', { bubbles: true }));
+    q.q('[data-test=to]')[0].click();
+    await sleep(20);
+    form = q.q('[data-test-args]')[0];
+    const empty = form?.querySelector('input[data-arg=scope]');
+    check('procedures: with no run to copy, the args form starts empty and Start waits', empty?.value === '' && form.querySelector('[data-test-start]').disabled
+      && /merge/.test(form.textContent), form?.outerHTML.slice(0, 400));
+    check('procedures: the args form scrolls into view and takes the cursor in its empty field', scrolled.some((e) => e.contains(form))
+      && q.doc.activeElement === empty, scrolled.map((e) => e.className).join(',') + ' active=' + q.doc.activeElement?.outerHTML.slice(0, 80));
+    form.querySelector('[data-test-cancel]').click();
+    await sleep(20);
+    check('procedures: Cancel closes the args form and sends nothing', q.q('[data-test-args]').length === 0 && acts(q).length === 0);
+    q.q('[data-test=to]')[0].click();
+    await sleep(20);
+    const field = q.q('[data-test-args] input[data-arg=scope]')[0];
+    field.value = 'all';
+    field.dispatchEvent(new q.dom.window.Event('input', { bubbles: true }));
+    const start = q.q('[data-test-args] [data-test-start]')[0];
+    check('procedures: Start is enabled once every arg is filled', !start.disabled);
+    start.click();
+    await sleep(40);
+    const to = acts(q).at(-1);
+    check('procedures: a block test sends its step, mode and args', to?.step === 'merge' && JSON.stringify(to.args) === '{"mode":"to","scope":"all"}', JSON.stringify(to));
+    q.close();
+
+    // A procedure that declares no args starts its test at once.
+    const bare = fx('procedures.json');
+    bare.procedures[1].args = {};
+    const r = await open(procFeeds(bare, idle), URL_, false, undefined, undefined, null, {}, null, {});
+    await sleep(40);
+    const pick = r.q('[data-procedure-pick]')[0];
+    pick.value = 'hacs-submit';
+    pick.dispatchEvent(new r.dom.window.Event('change', { bubbles: true }));
+    await sleep(20);
+    r.q('[data-run-test]')[0].click();
+    await sleep(40);
+    const now = acts(r).at(-1);
+    check('procedures: a procedure with no args starts its test at once', now?.procedure === 'hacs-submit' && JSON.stringify(now.args) === '{"mode":"full"}'
+      && r.q('[data-test-args]').length === 0, JSON.stringify(now));
+    check('procedures: test args: no script errors', [p, q, r].every((x) => x.errors.length === 0), [p, q, r].flatMap((x) => x.errors).join('\n'));
+    r.close();
+
+    // An arg with choices is a select: the newest run's value is chosen when it is listed, else an
+    // empty first option is, and Start waits for a pick.
+    const listed = fx('procedures.json');
+    listed.procedures[0].args.scope.choices = ['all', 'lan'];
+    const c = await open(procFeeds(listed, idle), URL_, false, undefined, undefined, null, {}, null, {});
+    await sleep(40);
+    c.q('[data-run-test]')[0].click();
+    await sleep(20);
+    let sel = c.q('[data-test-args] select[data-arg=scope]')[0];
+    check('procedures: an arg with choices is a select, preselected from the newest run', sel?.value === 'all'
+      && [...sel.options].map((o) => o.value).join() === 'all,lan' && c.q('[data-test-args] input[data-arg=scope]').length === 0
+      && !c.q('[data-test-args] [data-test-start]')[0].disabled, c.q('[data-test-args]')[0]?.outerHTML.slice(0, 400));
+    sel.value = 'lan';
+    sel.dispatchEvent(new c.dom.window.Event('change', { bubbles: true }));
+    c.q('[data-test-args] [data-test-start]')[0].click();
+    await sleep(40);
+    const picked = acts(c).at(-1);
+    check('procedures: Start sends the picked choice', JSON.stringify(picked?.args) === '{"mode":"full","scope":"lan"}', JSON.stringify(picked));
+    c.close();
+    const stale = fx('procedures.json');
+    stale.procedures[0].args.scope.choices = ['lan', 'none'];
+    const e = await open(procFeeds(stale, idle), URL_, false, undefined, undefined, null, {}, null, {});
+    await sleep(40);
+    e.q('[data-run-test]')[0].click();
+    await sleep(20);
+    sel = e.q('[data-test-args] select[data-arg=scope]')[0];
+    const go = e.q('[data-test-args] [data-test-start]')[0];
+    check('procedures: a newest-run value outside the choices is not preselected and Start waits', sel?.value === ''
+      && [...sel.options].map((o) => o.value).join() === ',lan,none' && go.disabled, sel?.outerHTML.slice(0, 300));
+    sel.value = 'none';
+    sel.dispatchEvent(new e.dom.window.Event('change', { bubbles: true }));
+    check('procedures: picking a choice enables Start', !go.disabled);
+    check('procedures: arg choices: no script errors', [c, e].every((x) => x.errors.length === 0), [c, e].flatMap((x) => x.errors).join('\n'));
+    e.close();
+  }
+
+  // A deploy while the page is open: a poll that names another build reloads the page, once per
+  // build; while the args form is open the page keeps what was typed, says a new version is live,
+  // and reloads on the first poll after the form is gone.
+  {
+    const live = (p) => { const e = p.q('[data-build-notice]')[0]; return e && !e.hidden ? e.textContent : ''; };
+    const poll = async (p) => { await p.dom.window.__aiConsole.load(); await sleep(20); };
+    const p = await open(allFeeds());
+    await poll(p);
+    check('build: a poll naming the page\'s own build does not reload', !p.dom.window.__reloads && live(p) === '', live(p));
+    p.stub.build = 'build-2';
+    await poll(p);
+    check('build: a poll naming a new build reloads the page', p.dom.window.__reloads === 1, String(p.dom.window.__reloads));
+    await poll(p);
+    check('build: one reload per new build; still served the old one, the page offers Reload', p.dom.window.__reloads === 1
+      && /A new version is live/.test(live(p)) && !!p.q('[data-build-notice] button')[0], live(p) + ' reloads=' + p.dom.window.__reloads);
+    p.q('[data-build-notice] button')[0]?.click();
+    check('build: Reload reloads', p.dom.window.__reloads === 2, String(p.dom.window.__reloads));
+    check('build: no script errors', p.errors.length === 0, p.errors.join('\n'));
+    p.close();
+
+    const q = await open(procFeeds(undefined, { ...fixtureRuns, runs: [] }), URL_, false, undefined, undefined, null, {}, null, {});
+    await sleep(40);
+    q.q('[data-run-test]')[0].click();
+    await sleep(20);
+    const input = q.q('[data-test-args] input[data-arg=scope]')[0];
+    input.value = 'lan';
+    input.dispatchEvent(new q.dom.window.Event('input', { bubbles: true }));
+    input.blur();
+    q.stub.build = 'build-2';
+    await poll(q);
+    check('build: mid-input, a new build shows the notice and does not reload', !q.dom.window.__reloads && /A new version is live/.test(live(q))
+      && q.q('[data-test-args] input[data-arg=scope]')[0] === input && input.value === 'lan', live(q) + ' reloads=' + q.dom.window.__reloads);
+    q.q('[data-test-args] [data-test-cancel]')[0].click();
+    await sleep(20);
+    await poll(q);
+    check('build: once the input is gone, the next poll reloads', q.dom.window.__reloads === 1, String(q.dom.window.__reloads));
+    check('build: mid-input: no script errors', q.errors.length === 0, q.errors.join('\n'));
+    q.close();
+  }
 }
 
 // Back after the app was hidden: the page's own reading is 25 minutes old, and the add-on answers

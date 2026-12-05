@@ -44,6 +44,11 @@ pub struct Options {
     pub review_url: String,
     /// The console's own forge-review bearer token.
     pub review_token: Secret,
+    /// The Home Assistant user id of the owner, the only user who may change procedures; empty
+    /// allows no one.
+    pub owner_user_id: String,
+    /// Home Assistant user ids that may send procedure test acts and nothing else; empty by default.
+    pub check_user_ids: Vec<String>,
 }
 
 fn address(entry: &str, origin: &str) -> Result<IpAddr, String> {
@@ -86,6 +91,33 @@ fn secret(opts: &Value, name: &str) -> Result<Secret, String> {
     }
 }
 
+/// An optional Home Assistant user id: one word, with no control character.
+fn user_id(opts: &Value, name: &str) -> Result<String, String> {
+    match opts.get(name) {
+        None | Some(Value::Null) => Ok(String::new()),
+        Some(v) => one_id(v).ok_or_else(|| format!("{name} must be one Home Assistant user id")),
+    }
+}
+
+/// An optional list of Home Assistant user ids, each one non-empty word.
+fn user_ids(opts: &Value, name: &str) -> Result<Vec<String>, String> {
+    let refuse = || format!("{name} must be a list of Home Assistant user ids");
+    match opts.get(name) {
+        None | Some(Value::Null) => Ok(Vec::new()),
+        Some(Value::Array(ids)) => ids
+            .iter()
+            .map(|id| one_id(id).filter(|id| !id.is_empty()).ok_or_else(refuse))
+            .collect(),
+        Some(_) => Err(refuse()),
+    }
+}
+
+/// A string holding one word, trimmed; None for any other value.
+fn one_id(v: &Value) -> Option<String> {
+    let id = v.as_str()?.trim();
+    (!id.chars().any(|c| c.is_control() || c.is_whitespace())).then(|| id.to_string())
+}
+
 /// `text` is options.json when it exists; `extra` is the local-run list from the environment.
 pub fn parse(text: Option<&str>, extra: &str) -> Result<Options, String> {
     let opts: Value = match text {
@@ -117,5 +149,7 @@ pub fn parse(text: Option<&str>, extra: &str) -> Result<Options, String> {
         cliproxy_management_key: secret(&opts, "cliproxy_management_key")?,
         review_url: base_url(&opts, "review_url")?,
         review_token: secret(&opts, "review_token")?,
+        owner_user_id: user_id(&opts, "owner_user_id")?,
+        check_user_ids: user_ids(&opts, "check_user_ids")?,
     })
 }

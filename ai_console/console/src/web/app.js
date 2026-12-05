@@ -1,7 +1,7 @@
 (function () {
 'use strict';
 const NS = 'http://www.w3.org/2000/svg';
-const FEED_LABEL = { projects: 'projects', antigravity: 'Antigravity', quota: 'quota', meter: 'meter', routes: 'routes', router: 'router', cloud: 'cloud', health: 'hosts', harness: 'harness', drift: 'drift', proxy: 'proxy', proxy_usage: 'proxy usage', reviews: 'reviews' };
+const FEED_LABEL = { projects: 'projects', antigravity: 'Antigravity', quota: 'quota', meter: 'meter', routes: 'routes', router: 'router', cloud: 'cloud', health: 'hosts', harness: 'harness', drift: 'drift', proxy: 'proxy', proxy_usage: 'proxy usage', reviews: 'reviews', procedures: 'procedures', 'procedure-runs': 'procedure runs' };
 const CALLERS = ['voice', 'background', 'delegate'];
 const WINDOWS = { '5m': 300, '1h': 3600, '24h': 86400 };
 const POLL_MS = 15000;
@@ -15,7 +15,7 @@ const DAY = 86400000;
 const S = {
   feeds: {}, raw: '', skew: 0, fetchedAt: 0, tab: 'projects', win: '1h', trend: 'day',
   filters: { model: '', label: '', status: '' }, offline: null, loaded: false, rendered: false,
-  cliproxy: { configured: false }, reviews: { configured: false }, showEmails: false, proxyTab: 'all', proxyWin: 'hour', closed: new Set(), openModels: new Set(), notes: new Map(),
+  cliproxy: { configured: false }, reviews: { configured: false }, procedure: {}, showEmails: false, proxyTab: 'all', proxyWin: 'hour', closed: new Set(), openModels: new Set(), notes: new Map(),
 };
 const MANAGE_TABS = ['accounts', 'client-keys', 'config', 'api-keys', 'logs', 'request-tester'];
 const ORACLE_TABS = ['projects', 'questions'];
@@ -43,6 +43,8 @@ const SOURCES = {
   reviews: { name: 'Code review and security watch', short: 'Reviews', from: 'forge-review', every: 60, late: 120, reading: null, error: 'source' },
   harness: { name: 'Agent harness pass rates', short: 'Harness', from: 'Home Assistant', every: 300, late: 600, reading: null, error: 'source' },
   drift: { name: 'Training-data drift check', short: 'Drift', from: 'tracegen', every: 600, late: 3600, reading: 93600, error: 'source' },
+  procedures: { name: 'Procedure graphs and locks', short: 'Procedures', from: 'the procedure watcher', every: 60, late: 180, reading: null, error: 'save' },
+  'procedure-runs': { name: 'Procedure test runs', short: 'Runs', from: 'the procedure watcher', every: 60, late: 180, reading: null, error: 'save' },
 };
 
 /* The six tabs and their pages, read from the page's own navigation: one main tab, then its
@@ -1265,6 +1267,7 @@ function proxyUsageView(view) {
 /*MANAGEMENT*/
 /*REVIEWS*/
 /*ORACLE*/
+/*PROCEDURE*/
 
 /* ---------- page top: the summary line and the cards above a page ---------- */
 /* One line of live figures per page, at the top of the page; null when its feed has not arrived. */
@@ -1300,6 +1303,13 @@ const SUMMARY = {
   },
   reviews: () => { const t = feedData('reviews')?.totals; return t ? plural(t.blocking || 0, 'blocking finding', 'blocking findings') + ' open' : null; },
   'review-security': () => { const w = feedData('reviews')?.advisories; return w ? plural(w.open || 0, 'advisory', 'advisories') + ' open, ' + (w.major || 0) + ' major' : null; },
+  procedures: () => {
+    const d = feedData('procedures');
+    if (!d) return null;
+    const blocks = d.procedures.flatMap((p) => p.nodes.filter((n) => n.kind !== 'done'));
+    const open = d.procedures.flatMap((p) => p.proposals ?? []).filter((x) => !x.status || x.status === 'open').length;
+    return plural(d.procedures.length, 'procedure', 'procedures') + ', ' + blocks.filter((n) => n.lock?.locked).length + ' of ' + plural(blocks.length, 'block', 'blocks') + ' locked, ' + plural(open, 'proposal', 'proposals') + ' waiting';
+  },
   'review-learnings': () => { const l = feedData('reviews')?.learnings; return l ? plural(l.candidates || 0, 'candidate', 'candidates') + ' to approve' : null; },
   harness: () => { const hd = feedData('harness'); return hd && plural(hd.agents.filter((a) => a.regressed === 'on').length, 'agent', 'agents') + ' regressed of ' + hd.agents.length; },
   drift: () => { const d = feedData('drift'); if (!d) return null; const st = driftState(d); return st.badge.replace(/^\W+\s*/, '') + ': ' + st.reason; },
@@ -1357,6 +1367,14 @@ function render() {
     if (view.dataset.current !== S.tab) openReviews(view, S.tab);
     return;
   }
+  // The canvas is built once and redrawn in place, so a reading keeps a drag and a run's animation.
+  if (S.loaded && S.tab === 'procedures') {
+    try {
+      if (view.dataset.current !== S.tab) openProcedures(view);
+      else pcUpdate();
+    } catch (e) { view.replaceChildren(errorCard('The procedure canvas', e)); }
+    return;
+  }
   const oracle = S.loaded && ORACLE_TABS.includes(S.tab);
   const reconcile = oracle && view.dataset.current === S.tab;
   const content = reconcile ? document.createDocumentFragment() : view;
@@ -1405,6 +1423,7 @@ function apply(text) {
   readOracleRecord(data.oracle);
   S.cliproxy = data.cliproxy && typeof data.cliproxy === 'object' ? data.cliproxy : { configured: false };
   S.reviews = data.reviews && typeof data.reviews === 'object' ? data.reviews : { configured: false };
+  S.procedure = data.procedure && typeof data.procedure === 'object' ? data.procedure : {};
   S.loaded = true;
   if (ingressAccess?.retry && (S.tab === 'quota' || ORACLE_TABS.includes(S.tab))) readIngressAccess();
   const stable = text.replace(/"now":"[^"]*"/, '');
@@ -1413,6 +1432,7 @@ function apply(text) {
   else { guard('The header', renderHeader); guard('The page top', renderPageTop); }
   S.rendered = true;
   S.raw = stable;
+  checkBuild(data.build);
 }
 
 /* One request at a time, each with a deadline; a load asked for while one runs follows it. */
@@ -1458,6 +1478,37 @@ async function load() {
   }
 }
 
+/* A deploy while the page is open: a poll that names another build than the page's own reloads it,
+   once per build (the build tried is kept for the tab, so a reload still served the old page does
+   not loop). Mid-input the page keeps what was typed, says so, and reloads on the next poll after. */
+const BUILD = document.documentElement.dataset.build;
+const RELOADED_FOR = 'ai-console.reloaded-for';
+function reloadPage() { location.reload(); }
+const TEXT_ENTRY = /^(?!checkbox$|radio$|button$|submit$|reset$|hidden$|range$|color$|file$|image$)/;
+function midInput() {
+  if (PC.ask) return true;
+  if (document.activeElement?.matches('input, textarea, select')) return true;
+  return [...document.querySelectorAll('input, textarea')].some((e) => TEXT_ENTRY.test(e.type) && e.value !== e.defaultValue);
+}
+/* True the first time this tab sees the build; false after, or when storage is blocked (no record,
+   so no reload that could repeat every poll). */
+function firstReloadFor(build) {
+  try {
+    if (sessionStorage.getItem(RELOADED_FOR) === build) return false;
+    sessionStorage.setItem(RELOADED_FOR, build);
+    return true;
+  } catch (e) { return false; }
+}
+function checkBuild(live) {
+  const notice = $('build-notice');
+  if (typeof live !== 'string' || !live || live === BUILD) { notice.hidden = true; return; }
+  if (!midInput() && firstReloadFor(live)) return reloadPage();
+  if (notice.hidden) {
+    notice.replaceChildren('A new version is live', h('button', { type: 'button', class: 'primary', onclick: reloadPage }, 'Reload'));
+    notice.hidden = false;
+  }
+}
+
 const filteredProject = () => new URLSearchParams(location.search).get('project');
 
 /* A page's place in the URL hash: its tab and its slug, so a reload opens the same tab and page. */
@@ -1500,9 +1551,10 @@ function readTab() {
 
 /* A one-finger sideways swipe opens the open tab's next page (finger right to left) or its previous
    one, as a tap on that page's button would. Touch events only, so a mouse drag or text selection is
-   unchanged; a gesture that starts where the finger already means something else is left alone. */
+   unchanged; a gesture that starts where the finger already means something else (a field, a
+   sideways scroller, or an element marked data-no-swipe that takes pointer moves itself) is left alone. */
 const SWIPE_PX = 60;
-const NO_SWIPE = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
+const NO_SWIPE = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [data-no-swipe]';
 function swipeBlocked(el) {
   for (let n = el instanceof Element ? el : null; n; n = n.parentElement) {
     if (n.matches(NO_SWIPE)) return true;

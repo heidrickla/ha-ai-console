@@ -23,6 +23,18 @@ configuration:
     description: >-
       Optional. The base URL of forge-review, the code review service, such as http://192.0.2.20:8789.
       The Reviews pages read it from the add-on's server. Leave empty to turn those pages off.
+  owner_user_id:
+    name: Owner user ID
+    description: >-
+      The Home Assistant user ID of the one user who may change procedures from the console: lock, test and
+      accept blocks, and save layouts. Home Assistant sends it as X-Remote-User-Id on every ingress request.
+      Empty by default, which allows no one.
+  check_user_ids:
+    name: Check user IDs
+    description: >-
+      Home Assistant user IDs that may run procedure tests from the console
+      and change nothing else, such as the user a live check signs in as.
+      Every other change from them gets 403. Empty by default.
   review_token:
     name: forge-review token
     description: >-

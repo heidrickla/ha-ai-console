@@ -9,6 +9,7 @@ mod management;
 pub mod options;
 mod oracle;
 pub mod page;
+mod procedure;
 pub mod pull;
 pub mod reviews;
 pub mod server;

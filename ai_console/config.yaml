@@ -1,5 +1,5 @@
 name: AI Console
-version: "0.24.1"
+version: "0.27.0"
 slug: ai_console
 description: AI usage, plan limits, routes and providers on one page
 url: https://github.com/heidrickla/ha-ai-console
@@ -16,6 +16,7 @@ panel_icon: mdi:chart-timeline-variant
 panel_title: AI Console
 options:
   push_sources: []
+  check_user_ids: []
 schema:
   push_sources:
     - match(^[0-9a-fA-F.:]{3,45}$)
@@ -24,3 +25,6 @@ schema:
   cliproxy_management_key: password?
   review_url: str?
   review_token: password?
+  owner_user_id: str?
+  check_user_ids:
+    - match(^\S+$)

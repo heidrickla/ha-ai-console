@@ -254,7 +254,8 @@ async function post(key) {
     }
   } finally {
     posting.delete(entry.op);
-    if (ORACLE_TABS.includes(S.tab)) render();
+    // The procedure canvas answers its approval gates here too.
+    if (ORACLE_TABS.includes(S.tab) || S.tab === 'procedures') render();
   }
 }
 

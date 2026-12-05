@@ -2,6 +2,9 @@
   "name": "ai-console-tools",
   "private": true,
   "type": "module",
+  "scripts": {
+    "live-check": "node live-check.mjs"
+  },
   "devDependencies": {
     "jsdom": "31.0.1"
   }

@@ -1,5 +1,5 @@
 mod common;
-use ai_console::page::{page, theme_asset};
+use ai_console::page::{ASSETS, build_id, build_of, page, theme_asset};
 use common::*;
 
 #[test]
@@ -135,7 +135,7 @@ type Cadence = (String, String, u64, u64, Option<u64>, String);
 /// The page's SOURCES table, one line per feed.
 fn page_cadence(p: &str) -> Vec<Cadence> {
     let line = regex::Regex::new(
-        r"(?m)^  (\w+): \{ name: '[^']+', short: '[^']+', from: '([^']+)', every: (\d+), late: (\d+), reading: (\d+|null), error: '(\w+)' \},$",
+        r"(?m)^  '?([\w-]+)'?: \{ name: '[^']+', short: '[^']+', from: '([^']+)', every: (\d+), late: (\d+), reading: (\d+|null), error: '(\w+)' \},$",
     )
     .unwrap();
     line.captures_iter(p)
@@ -303,5 +303,31 @@ fn the_page_cadence_table_is_the_one_in_feeds_md_and_covers_every_served_feed() 
             "{feed}: a reading is stale no sooner than its feed is late"
         );
         assert!(error == "source" || error == "save", "{feed}: {error}");
+    }
+}
+
+#[test]
+fn the_page_and_the_feeds_name_one_build_that_follows_every_asset() {
+    let id = build_id();
+    assert!(
+        id.len() == 12 && id.bytes().all(|b| b.is_ascii_hexdigit()),
+        "a short hex id: {id}"
+    );
+    assert!(
+        page().contains(&format!("data-build=\"{id}\"")),
+        "the page carries its own build"
+    );
+    let r = rig("build");
+    assert_eq!(
+        json(&get(&r, "/api/feeds"))["build"],
+        id,
+        "the feeds name it"
+    );
+    assert_eq!(build_of(&ASSETS), id, "the id is the embedded assets' hash");
+    for i in 0..ASSETS.len() {
+        let edited = format!("{} ", ASSETS[i]);
+        let mut changed = ASSETS;
+        changed[i] = &edited;
+        assert_ne!(build_of(&changed), id, "asset {i} changes the build");
     }
 }

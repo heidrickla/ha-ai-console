@@ -45,7 +45,7 @@ fn failed(view: &Value) -> Value {
         .collect()
 }
 
-struct Data(PathBuf);
+pub(super) struct Data(pub(super) PathBuf);
 
 impl Drop for Data {
     fn drop(&mut self) {
@@ -53,13 +53,13 @@ impl Drop for Data {
     }
 }
 
-struct Wire {
+pub(super) struct Wire {
     runtime: tokio::runtime::Runtime,
     app: Arc<App>,
 }
 
 impl Wire {
-    fn new(app: Arc<App>) -> Self {
+    pub(super) fn new(app: Arc<App>) -> Self {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .enable_all()
@@ -68,7 +68,26 @@ impl Wire {
         Self { runtime, app }
     }
 
-    fn request(&self, remote: Ipv4Addr, method: &str, path: &str, body: &str) -> (u16, Value) {
+    pub(super) fn request(
+        &self,
+        remote: Ipv4Addr,
+        method: &str,
+        path: &str,
+        body: &str,
+    ) -> (u16, Value) {
+        self.request_as(remote, method, path, None, body)
+    }
+
+    /// A request carrying Home Assistant's `X-Remote-User-Id` when `user` is given.
+    pub(super) fn request_as(
+        &self,
+        remote: Ipv4Addr,
+        method: &str,
+        path: &str,
+        user: Option<&str>,
+        body: &str,
+    ) -> (u16, Value) {
+        let user = user.map_or(String::new(), |u| format!("X-Remote-User-Id: {u}\r\n"));
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         listener.set_nonblocking(true).unwrap();
         let address = listener.local_addr().unwrap();
@@ -84,7 +103,7 @@ impl Wire {
             .unwrap();
         write!(
             stream,
-            "{method} {path} HTTP/1.1\r\nHost: test.invalid\r\nX-Ingress-Path: /api/hassio_ingress/example\r\nX-Forwarded-For: 192.0.2.20\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+            "{method} {path} HTTP/1.1\r\nHost: test.invalid\r\nX-Ingress-Path: /api/hassio_ingress/example\r\nX-Forwarded-For: 192.0.2.20\r\n{user}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
             body.len()
         )
         .unwrap();

@@ -121,3 +121,36 @@ fn forge_review_is_off_by_default_and_its_token_is_kept_as_a_secret() {
         assert!(e.contains("review_token"), "{bad}: {e}");
     }
 }
+
+#[test]
+fn the_owner_user_id_is_one_word_and_empty_allows_no_one() {
+    assert!(parse(None, "").unwrap().owner_user_id.is_empty());
+    let o = parse(
+        Some(r#"{"owner_user_id":" 54c53af602444673918c7963330a0c87 "}"#),
+        "",
+    )
+    .unwrap();
+    assert_eq!(o.owner_user_id, "54c53af602444673918c7963330a0c87");
+    for bad in [r#""two words""#, r#""a\nb""#, "5"] {
+        let e = parse(Some(&format!(r#"{{"owner_user_id":{bad}}}"#)), "").unwrap_err();
+        assert!(e.contains("owner_user_id"), "{bad}: {e}");
+    }
+}
+
+#[test]
+fn check_user_ids_are_a_list_of_one_word_ids_and_default_to_none() {
+    assert!(parse(None, "").unwrap().check_user_ids.is_empty());
+    let o = parse(
+        Some(r#"{"check_user_ids":[" c4ec0000000000000000000000000001 ","0f0e"]}"#),
+        "",
+    )
+    .unwrap();
+    assert_eq!(
+        o.check_user_ids,
+        ["c4ec0000000000000000000000000001", "0f0e"]
+    );
+    for bad in [r#""one""#, r#"["two words"]"#, "[5]", r#"[""]"#] {
+        let e = parse(Some(&format!(r#"{{"check_user_ids":{bad}}}"#)), "").unwrap_err();
+        assert!(e.contains("check_user_ids"), "{bad}: {e}");
+    }
+}

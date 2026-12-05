@@ -27,7 +27,7 @@ fn with(mut v: Value, path: &str, new: Value) -> Value {
     v
 }
 
-const FIXTURES: [(&str, Kind); 8] = [
+const FIXTURES: [(&str, Kind); 10] = [
     ("projects.json", Kind::Projects),
     ("projects-waiting.json", Kind::Projects),
     ("quota.json", Kind::Quota),
@@ -36,6 +36,8 @@ const FIXTURES: [(&str, Kind); 8] = [
     ("router.json", Kind::Router),
     ("cloud.json", Kind::Cloud),
     ("health.json", Kind::Health),
+    ("procedures.json", Kind::Procedures),
+    ("procedure-runs.json", Kind::ProcedureRuns),
 ];
 
 #[test]
@@ -813,4 +815,139 @@ fn step_dependencies_are_optional_rows_naming_their_step() {
         &with(projects, "projects.0.steps.3.depends_on", json!({})),
         "projects[0].steps[3].depends_on",
     );
+}
+
+#[test]
+fn procedure_feeds_name_the_field_that_breaks_their_contract() {
+    let p = fixture_json("procedures.json");
+    for (path, value, error) in [
+        ("schema_version", json!(1), "schema_version"),
+        ("at", json!("yesterday"), "at"),
+        ("watcher.version", json!(null), "watcher.version"),
+        (
+            "results",
+            json!({"x": {"status": "applied", "at": "2026-11-17T07:58:00Z"}}),
+            "results.x",
+        ),
+        (
+            "results",
+            json!({"410": {"status": "done", "at": "2026-11-17T07:58:00Z"}}),
+            "results.410.status",
+        ),
+        (
+            "procedures.0.nodes.0.hash",
+            json!(null),
+            "procedures[0].nodes[0].hash",
+        ),
+        (
+            "procedures.0.nodes.1.disabled",
+            json!("no"),
+            "procedures[0].nodes[1].disabled",
+        ),
+        (
+            "procedures.0.nodes.1.pin.stale",
+            json!(null),
+            "procedures[0].nodes[1].pin.stale",
+        ),
+        (
+            "procedures.0.nodes.2.lock.locked",
+            json!(1),
+            "procedures[0].nodes[2].lock.locked",
+        ),
+        (
+            "procedures.0.proposals.0.touches_locked",
+            json!("merge"),
+            "procedures[0].proposals[0].touches_locked",
+        ),
+        (
+            "procedures.0.edges.0.when",
+            json!(null),
+            "procedures[0].edges[0].when",
+        ),
+        ("procedures.0.args", json!([]), "procedures[0].args"),
+        (
+            "procedures.0.args.scope.type",
+            json!(null),
+            "procedures[0].args.scope.type",
+        ),
+        (
+            "procedures.0.args.scope.help",
+            json!(7),
+            "procedures[0].args.scope.help",
+        ),
+        (
+            "procedures.0.args.scope.choices",
+            json!("all"),
+            "procedures[0].args.scope.choices",
+        ),
+        (
+            "procedures.0.args.scope.choices",
+            json!([]),
+            "procedures[0].args.scope.choices",
+        ),
+        (
+            "procedures.0.args.scope.choices",
+            json!(["all", 7]),
+            "procedures[0].args.scope.choices[1]",
+        ),
+        (
+            "procedures.0.args.scope.choices",
+            json!(["all", ""]),
+            "procedures[0].args.scope.choices[1]",
+        ),
+    ] {
+        let e = validate(Kind::Procedures, &with(p.clone(), path, value)).expect_err(path);
+        assert!(e.contains(error), "{path}: {e}");
+    }
+    let chosen = with(
+        p.clone(),
+        "procedures.0.args.scope.choices",
+        json!(["all", "lan"]),
+    );
+    validate(Kind::Procedures, &chosen).expect("an arg's choices are a list of names");
+    names_field(Kind::Procedures, &without(p, "watcher"), "watcher");
+
+    let r = fixture_json("procedure-runs.json");
+    for (path, value, error) in [
+        ("runs.0.mode", json!("dry"), "runs[0].mode"),
+        (
+            "runs.0.events.1.step",
+            json!(null),
+            "runs[0].events[1].step",
+        ),
+        (
+            "runs.0.events.2.source",
+            json!("guessed"),
+            "runs[0].events[2].source",
+        ),
+        (
+            "runs.0.events.2.duration_ms",
+            json!("slow"),
+            "runs[0].events[2].duration_ms",
+        ),
+        (
+            "runs.0.events.2.edge.to",
+            json!(null),
+            "runs[0].events[2].edge.to",
+        ),
+        ("runs.0.events.3.seq", json!(2), "runs[0].events[3].seq"),
+        (
+            "runs.0.events.2.outputs.out",
+            json!("x".repeat(4097)),
+            "runs[0].events[2].outputs.out",
+        ),
+        (
+            "runs.0.events.6.stderr",
+            json!("x\n".repeat(81)),
+            "runs[0].events[6].stderr",
+        ),
+        (
+            "runs.0.events.8.question",
+            json!(null),
+            "runs[0].events[8].question",
+        ),
+    ] {
+        let e = validate(Kind::ProcedureRuns, &with(r.clone(), path, value)).expect_err(path);
+        assert!(e.contains(error), "{path}: {e}");
+    }
 }

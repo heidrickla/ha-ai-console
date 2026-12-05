@@ -22,9 +22,10 @@ use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::TcpStream;
 use tokio::sync::Semaphore;
 
-use crate::app::{App, MAX_BODY, Reply};
+use crate::app::{App, CHECK_USER_TESTS_ONLY, MAX_BODY, Reply};
 use crate::management;
 use crate::oracle::{self, Action as OracleAction};
+use crate::procedure::{self, Action as ProcedureAction};
 use crate::reviews;
 
 const CSP: &str = "default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'";
@@ -240,6 +241,18 @@ fn ingress_display_name(remote: IpAddr, headers: &HeaderMap) -> Option<String> {
         .map(str::to_owned)
 }
 
+const OWNER_REQUIRED: &str = "Only the owner can change procedures. Set owner_user_id in the add-on options to your Home Assistant user id.";
+
+/// The Home Assistant user behind an ingress request. Trusted only on a request that passed
+/// `ingress`, which the callers check first: any other peer can send the header.
+fn ingress_user_id(headers: &HeaderMap) -> Option<&str> {
+    headers
+        .get("x-remote-user-id")?
+        .to_str()
+        .ok()
+        .map(str::trim)
+}
+
 fn ingress_write_head(limit: usize, writable: bool, headers: &HeaderMap) -> Result<(), Reply> {
     if !writable {
         return Err(Reply::json(403, &json!({"error": INGRESS_REQUIRED})));
@@ -282,18 +295,30 @@ async fn answer(
         .to_string();
     let writable = ingress(remote, req.headers());
     let display_name = ingress_display_name(remote, req.headers());
+    let ha_user = ingress_user_id(req.headers()).map(str::to_owned);
     let route = management::route(&method, req.uri().path());
     let oracle = OracleAction::route(&method, req.uri().path());
     let review = reviews::route(&method, req.uri().path());
+    let procedure = ProcedureAction::route(&method, req.uri().path());
     let route_limit = route
         .map(|r| r.body_limit)
         .or(oracle.map(|_| oracle::BODY_LIMIT))
-        .or(review.map(|r| r.body_limit));
+        .or(review.map(|r| r.body_limit))
+        .or(procedure.map(|_| procedure::BODY_LIMIT));
     if let Some(limit) = route_limit {
         if limit > 0
             && let Err(refusal) = ingress_write_head(limit, writable, req.headers())
         {
             return response(refusal);
+        }
+        let user = ingress_user_id(req.headers());
+        if limit > 0 && app.is_check_user(user) {
+            // The op of an act is in its body, so procedure_write refuses a check user's other ops.
+            if !matches!(procedure, Some(ProcedureAction::Act)) {
+                return response(Reply::json(403, &json!({"error": CHECK_USER_TESTS_ONLY})));
+            }
+        } else if procedure.is_some() && !app.is_owner(user) {
+            return response(Reply::json(403, &json!({"error": OWNER_REQUIRED})));
         }
     } else {
         let length = if method == "POST" {
@@ -341,6 +366,8 @@ async fn answer(
             )
         } else if let Some(action) = oracle {
             app.oracle_write(action, &body)
+        } else if let Some(action) = procedure {
+            app.procedure_write(action, ha_user.as_deref().unwrap_or_default(), &body)
         } else if let Some(review) = review {
             reviews::handle(&app, review, &target, &body)
         } else {
@@ -503,3 +530,6 @@ mod tests {
 
 #[cfg(test)]
 mod oracle_tests;
+
+#[cfg(test)]
+mod procedure_tests;

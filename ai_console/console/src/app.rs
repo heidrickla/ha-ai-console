@@ -14,10 +14,11 @@ use crate::cliproxy;
 use crate::clock::{format_rfc3339, parse_rfc3339};
 use crate::options::Secret;
 use crate::oracle::{Action as OracleAction, Inbox, Outcomes};
-use crate::page::{page, theme_asset};
+use crate::page::{build_id, page, theme_asset};
+use crate::procedure::{self, Action as ProcedureAction, Book};
 use crate::reviews;
 use crate::upstream::Upstream;
-use crate::validate::{Kind, validate, validate_fresh};
+use crate::validate::{self, Kind, validate, validate_fresh};
 
 /// Wall-clock unix seconds, for the times in feeds.
 pub type Clock = Arc<dyn Fn() -> i64 + Send + Sync>;
@@ -28,7 +29,7 @@ pub const MAX_BODY: usize = 4 * 1024 * 1024;
 const KEEP_S: i64 = 24 * 3600;
 const PAGE_ACTIVE_S: u64 = 120;
 const SKEW_SHOWN_S: i64 = 60;
-const FEEDS: [&str; 13] = [
+const FEEDS: [&str; 15] = [
     "projects",
     "drift",
     "quota",
@@ -42,6 +43,8 @@ const FEEDS: [&str; 13] = [
     cliproxy::CREDENTIALS,
     cliproxy::USAGE,
     reviews::FEED,
+    "procedures",
+    "procedure-runs",
 ];
 const REFRESH_EVERY_S: u64 = 10;
 
@@ -55,6 +58,10 @@ pub struct Config {
     /// forge-review's base URL; empty turns the Reviews pages off.
     pub review_url: String,
     pub review_token: Secret,
+    /// The Home Assistant user id allowed to change procedures; empty allows no one.
+    pub owner_user_id: String,
+    /// Home Assistant user ids that may send procedure test acts and no other write.
+    pub check_user_ids: Vec<String>,
     /// Most events kept in each of the routes and router stores.
     pub max_events: usize,
     /// Most events one `/api/feeds` reply carries per event feed, the newest.
@@ -71,11 +78,16 @@ impl Config {
             cliproxy_key: Secret::default(),
             review_url: String::new(),
             review_token: Secret::default(),
+            owner_user_id: String::new(),
+            check_user_ids: Vec::new(),
             max_events: 20_000,
             page_events: 5_000,
         }
     }
 }
+
+/// The refusal of any write but a procedure test act from a check user.
+pub(crate) const CHECK_USER_TESTS_ONLY: &str = "This Home Assistant user is a check user (check_user_ids): it may send procedure test acts only. Every other change needs the owner.";
 
 pub struct Reply {
     pub status: u16,
@@ -118,6 +130,8 @@ fn kind_of(name: &str) -> Option<Kind> {
         "health" => Kind::Health,
         "projects" => Kind::Projects,
         "drift" => Kind::Drift,
+        "procedures" => Kind::Procedures,
+        "procedure-runs" => Kind::ProcedureRuns,
         _ => return None,
     })
 }
@@ -157,6 +171,8 @@ pub struct App {
     /// Serializes file writes, so the file always holds the newest snapshot.
     io: Mutex<()>,
     oracle: Mutex<Oracle>,
+    /// The owner's procedure acts and the saved layouts, or why they cannot be read.
+    procedure: Mutex<Result<Book, String>>,
     /// Monotonic second of the last `/api/feeds` read, plus one; 0 means never.
     last_poll: AtomicU64,
     discarded: Vec<String>,
@@ -248,6 +264,10 @@ impl App {
         {
             eprintln!("ai-console: cannot record oracle outcomes: {e}");
         }
+        let procedure = Book::load(&cfg.data_dir.join("procedure")).map_err(|e| {
+            eprintln!("ai-console: cannot load the procedure acts: {e}");
+            "Cannot load the procedure acts".to_string()
+        });
         let proxy = Upstream::new(
             "the proxy",
             ("cliproxy_url", cfg.cliproxy_url.clone()),
@@ -268,6 +288,7 @@ impl App {
                 inbox,
                 generation: 0,
             }),
+            procedure: Mutex::new(procedure),
             last_poll: AtomicU64::new(0),
             discarded,
             proxy,
@@ -553,6 +574,123 @@ impl App {
         }
     }
 
+    /// Whether this Home Assistant user id, from ingress, is the owner. With no owner set, no one is.
+    pub(crate) fn is_owner(&self, user: Option<&str>) -> bool {
+        !self.cfg.owner_user_id.is_empty() && user == Some(self.cfg.owner_user_id.as_str())
+    }
+
+    /// Whether this Home Assistant user id is a check user (check_user_ids) and not the owner: it
+    /// may send procedure test acts and no other write.
+    pub(crate) fn is_check_user(&self, user: Option<&str>) -> bool {
+        !self.is_owner(user) && user.is_some_and(|u| self.cfg.check_user_ids.iter().any(|c| c == u))
+    }
+
+    /// An act or a layout from the owner's page or a check user's test, already past the ingress
+    /// and owner checks.
+    pub(crate) fn procedure_write(
+        &self,
+        action: ProcedureAction,
+        ha_user: &str,
+        body: &[u8],
+    ) -> Reply {
+        let _io = lock(&self.io);
+        let feed = lock(&self.store).docs.get("procedures").cloned();
+        let feed = feed.as_deref().unwrap_or(&Value::Null);
+        let value = match serde_json::from_slice::<Value>(body) {
+            Ok(v) => v,
+            Err(_) => return Reply::json(400, &json!({"error": "Request body must be JSON"})),
+        };
+        let dir = self.cfg.data_dir.join("procedure");
+        let mut book = lock(&self.procedure);
+        let book = match book.as_mut() {
+            Ok(book) => book,
+            Err(e) => return Reply::json(500, &json!({"error": e})),
+        };
+        let saved = match action {
+            ProcedureAction::Act => {
+                let entry = match validate::procedure_act(&value) {
+                    Ok(entry) => entry,
+                    Err(e) => return Reply::json(400, &json!({"error": e})),
+                };
+                if entry["op"] != "test" && self.is_check_user(Some(ha_user)) {
+                    return Reply::json(403, &json!({"error": CHECK_USER_TESTS_ONLY}));
+                }
+                match book.replay(&entry) {
+                    Ok(Some(act)) => return Reply::json(201, act),
+                    Ok(None) => (),
+                    Err(e) => return Reply::json(409, &json!({"error": e})),
+                }
+                if let Err(e) = validate::procedure_act_in_feed(&entry, feed) {
+                    return Reply::json(400, &json!({"error": e}));
+                }
+                book.push(&dir, self.now(), ha_user, entry)
+                    .map(|act| (201, act))
+            }
+            ProcedureAction::Layout => {
+                let layout = match validate::procedure_layout(&value) {
+                    Ok(layout) => layout,
+                    Err(e) => return Reply::json(400, &json!({"error": e})),
+                };
+                let nodes = feed["procedures"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .find(|p| p["name"] == layout["procedure"]);
+                let Some(nodes) = nodes else {
+                    return Reply::json(
+                        400,
+                        &json!({"error": "field `procedure`: not in the current procedures feed"}),
+                    );
+                };
+                let steps = nodes["nodes"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|n| n["id"].as_str())
+                    .collect();
+                book.save_layout(&dir, self.now(), &layout, &steps)
+                    .map(|saved| (200, saved))
+            }
+        };
+        match saved {
+            Ok((status, doc)) => Reply::json(status, &doc),
+            Err(e) => {
+                eprintln!("ai-console: cannot save the procedure state: {e}");
+                Reply::json(500, &json!({"error": "Cannot save the procedure state"}))
+            }
+        }
+    }
+
+    fn procedure_inbox_reply(&self, url: &str) -> Reply {
+        let after = match procedure::number_param(url, "after") {
+            Ok(after) => after.unwrap_or(0),
+            Err(e) => return Reply::json(400, &json!({"error": e})),
+        };
+        match lock(&self.procedure).as_ref() {
+            Ok(book) => Reply::json(200, &json!({"v": 1, "items": book.after(after)})),
+            Err(e) => Reply::json(500, &json!({"error": e})),
+        }
+    }
+
+    /// One run's newer events, from the stored `procedure-runs` feed.
+    fn procedure_run_reply(&self, url: &str) -> Reply {
+        let after = match procedure::number_param(url, "after") {
+            Ok(after) => after.unwrap_or(0),
+            Err(e) => return Reply::json(400, &json!({"error": e})),
+        };
+        let Some(id) = procedure::text_param(url, "id").filter(|id| !id.is_empty()) else {
+            return Reply::json(400, &json!({"error": "id is required"}));
+        };
+        let runs = lock(&self.store).docs.get("procedure-runs").cloned();
+        let run = runs
+            .as_deref()
+            .and_then(|d| d["runs"].as_array()?.iter().find(|r| r["id"] == id));
+        match run {
+            Some(run) => Reply::json(200, &procedure::run_view(run, after)),
+            None => Reply::json(404, &json!({"error": "no such run"})),
+        }
+    }
+
     fn inbox_reply(&self, url: &str) -> Reply {
         let after = match url.split_once('?') {
             None => 0,
@@ -674,10 +812,15 @@ impl App {
             }
             Err(e) => json!({"error": e}),
         };
+        let procedure = match lock(&self.procedure).as_ref() {
+            Ok(book) => json!({"layouts": book.layouts()}),
+            Err(e) => json!({"error": e}),
+        };
         Reply::json(
             200,
-            &json!({"now": format_rfc3339(now), "cliproxy": self.proxy.status(),
-                "reviews": self.reviews.status(), "feeds": feeds, "oracle": oracle}),
+            &json!({"now": format_rfc3339(now), "build": build_id(), "cliproxy": self.proxy.status(),
+                "reviews": self.reviews.status(), "feeds": feeds, "oracle": oracle,
+                "procedure": procedure}),
         )
     }
 
@@ -691,7 +834,9 @@ impl App {
         content_length: Option<usize>,
     ) -> Option<Reply> {
         let path = url.split('?').next().unwrap_or("");
-        if path == "/api/oracle/inbox" && matches!(method, "GET" | "HEAD") {
+        if matches!(path, "/api/oracle/inbox" | "/api/procedure/inbox")
+            && matches!(method, "GET" | "HEAD")
+        {
             return if self.is_push_source(remote) {
                 None
             } else {
@@ -707,7 +852,14 @@ impl App {
             }
             if !matches!(
                 name,
-                "quota" | "antigravity" | "meter" | "routes" | "projects" | "drift"
+                "quota"
+                    | "antigravity"
+                    | "meter"
+                    | "routes"
+                    | "projects"
+                    | "drift"
+                    | "procedures"
+                    | "procedure-runs"
             ) {
                 return Some(Reply::json(404, &json!({"error": "unknown feed"})));
             }
@@ -731,7 +883,10 @@ impl App {
             };
         }
         match (method, path) {
-            ("GET" | "HEAD", "/" | "/healthz" | "/health" | "/api/feeds") => None,
+            (
+                "GET" | "HEAD",
+                "/" | "/healthz" | "/health" | "/api/feeds" | "/api/procedure/run",
+            ) => None,
             ("GET" | "HEAD", p) if theme_asset(p).is_some() => None,
             ("GET" | "HEAD", _) => Some(Reply::text(404, "not found")),
             _ => Some(Reply::json(405, &json!({"error": "method not allowed"}))),
@@ -792,6 +947,8 @@ impl App {
             ),
             "/api/feeds" => self.feeds_reply(),
             "/api/oracle/inbox" => self.inbox_reply(url),
+            "/api/procedure/inbox" => self.procedure_inbox_reply(url),
+            "/api/procedure/run" => self.procedure_run_reply(url),
             p => self.push(&p["/api/feed/".len()..], remote, body),
         }
     }

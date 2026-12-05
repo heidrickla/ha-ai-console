@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "at": "2026-11-17T08:00:00Z",
+  "runs": [
+    {
+      "id": "test-estate-scan-20261117T075900Z", "procedure": "estate-scan", "mode": "test",
+      "status": "paused", "current": "review", "args": {"scope": "all"},
+      "started_at": "2026-11-17T07:59:00Z", "updated_at": "2026-11-17T07:59:20Z",
+      "events": [
+        {"seq": 1, "t": "2026-11-17T07:59:00.100Z", "event": "run-start", "stages": 5},
+        {"seq": 2, "t": "2026-11-17T07:59:00.200Z", "event": "step-start", "step": "hosts", "stage": 1, "stages": 5, "expected_ms": 1800},
+        {"seq": 3, "t": "2026-11-17T07:59:02.100Z", "event": "step-end", "step": "hosts", "stage": 1, "stages": 5,
+         "source": "live", "status": "ok", "input": {"run": "hosts --json"}, "outputs": {"out": "3 hosts"},
+         "exit": 0, "duration_ms": 1900, "stderr": "", "edge": {"to": "unifi", "when": "ok"}},
+        {"seq": 4, "t": "2026-11-17T07:59:02.200Z", "event": "step-start", "step": "unifi", "stage": 2, "stages": 5, "expected_ms": null},
+        {"seq": 5, "t": "2026-11-17T07:59:02.250Z", "event": "step-end", "step": "unifi", "stage": 2, "stages": 5,
+         "source": "disabled", "status": "skip", "input": {}, "outputs": {}, "exit": null, "duration_ms": 0, "stderr": "",
+         "edge": {"to": "merge", "when": "ok"}},
+        {"seq": 6, "t": "2026-11-17T07:59:02.300Z", "event": "step-start", "step": "merge", "stage": 3, "stages": 5, "expected_ms": 400},
+        {"seq": 7, "t": "2026-11-17T07:59:02.700Z", "event": "step-end", "step": "merge", "stage": 3, "stages": 5,
+         "source": "faked", "status": "ok", "input": {"run": "merge 3 hosts"}, "outputs": {"report": "report.md"},
+         "exit": 0, "duration_ms": 400, "stderr": "warning: one host skipped\n", "edge": {"to": "review", "when": "ok"}},
+        {"seq": 8, "t": "2026-11-17T07:59:02.800Z", "event": "step-start", "step": "review", "stage": 4, "stages": 5, "expected_ms": null},
+        {"seq": 9, "t": "2026-11-17T07:59:02.900Z", "event": "gate-wait", "step": "review", "question": "q-4c1e"}
+      ]
+    },
+    {
+      "id": "test-estate-scan-20261117T075500Z", "procedure": "estate-scan", "mode": "test",
+      "status": "done", "current": "done", "args": {"scope": "all"},
+      "started_at": "2026-11-17T07:55:00Z", "updated_at": "2026-11-17T07:55:10Z",
+      "events": [
+        {"seq": 1, "t": "2026-11-17T07:55:00.100Z", "event": "run-start", "stages": 1},
+        {"seq": 2, "t": "2026-11-17T07:55:00.200Z", "event": "step-start", "step": "hosts", "stage": 1, "stages": 1, "expected_ms": null},
+        {"seq": 3, "t": "2026-11-17T07:55:02.040Z", "event": "step-end", "step": "hosts", "stage": 1, "stages": 1,
+         "source": "live", "status": "fail", "input": {"run": "hosts --json"}, "outputs": {},
+         "exit": 2, "duration_ms": 1840, "stderr": "hosts: ssh timeout\n", "edge": null},
+        {"seq": 4, "t": "2026-11-17T07:55:02.100Z", "event": "run-end", "status": "failed"}
+      ]
+    },
+    {
+      "id": "estate-scan-20261117T075950Z", "procedure": "estate-scan", "mode": "real",
+      "status": "running", "current": "merge", "args": {"scope": "all"},
+      "started_at": "2026-11-17T07:59:50Z", "updated_at": "2026-11-17T07:59:55Z",
+      "events": []
+    }
+  ]
+}

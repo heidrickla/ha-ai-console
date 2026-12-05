@@ -1,0 +1,135 @@
+{
+  "schema_version": 2,
+  "at": "2026-11-17T08:00:00Z",
+  "watcher": {"version": "0.1.0", "seen_at": "2026-11-17T08:00:00Z"},
+  "results": {
+    "410": {"status": "applied", "reason": null, "at": "2026-11-17T07:58:00Z"},
+    "411": {"status": "refused", "reason": "changed since you looked", "at": "2026-11-17T07:59:00Z"}
+  },
+  "procedures": [
+    {
+      "name": "estate-scan",
+      "title": "Estate scan",
+      "description": "Read every host and the network, merge the findings, and publish the report.",
+      "path": "tools/procedure/procedures/estate-scan.toml",
+      "sha256": "5f1c0d7a2b9e4c8d3a6f1e0b7c4d9a2e8f3b6c1d0a7e4f9b2c5d8a1e6f3b0c7d",
+      "args": {"scope": {"type": "string", "owner": null, "help": "all: every host; lan: the LAN only"}},
+      "first": "hosts",
+      "lock": {"locked": false},
+      "proposals": [
+        {
+          "id": "p-0007",
+          "reason": "Route a merge failure to the review step",
+          "by": "agent:codex",
+          "at": "2026-11-17T06:30:00Z",
+          "base_sha256": "5f1c0d7a2b9e4c8d3a6f1e0b7c4d9a2e8f3b6c1d0a7e4f9b2c5d8a1e6f3b0c7d",
+          "new_sha256": "a0b1c2d3e4f5061728394a5b6c7d8e9f00112233445566778899aabbccddeeff",
+          "diff": "-on_fail = \"stop\"\n+on_fail = \"review\"\n",
+          "path": "tools/procedure/procedures/estate-scan.toml",
+          "touches_locked": ["merge"]
+        }
+      ],
+      "nodes": [
+        {
+          "id": "hosts", "index": 0, "title": "Read the hosts", "kind": "read", "step_kind": "command",
+          "line": 12, "sha256": "11aa", "hash": "c1f0a9d8e7b6a5948372615f4e3d2c1b0a99887766554433221100ffeeddccbb",
+          "toml": "[[steps]]\nid = \"hosts\"\nkind = \"command\"\nrun = \"hosts --json\"\n",
+          "reads": ["hosts"], "changes": [],
+          "lock": {"locked": false, "by": null, "at": null, "act": null, "changed": false},
+          "disabled": false, "pin": null,
+          "last": {"run": "test-estate-scan-20261117T075500Z", "status": "ok", "exit": 0, "duration_ms": 1840, "at": "2026-11-17T07:55:02Z"}
+        },
+        {
+          "id": "unifi", "index": 1, "title": "Read the network", "kind": "read", "step_kind": "command",
+          "line": 20, "sha256": "22bb", "hash": "d2e1b0a9f8c7b6a5948372615f4e3d2c1b0a99887766554433221100ffeeddccbb",
+          "toml": "[[steps]]\nid = \"unifi\"\nkind = \"command\"\nrun = \"unifi --json\"\n",
+          "reads": ["unifi"], "changes": [],
+          "lock": {"locked": false, "by": null, "at": null, "act": null, "changed": false},
+          "disabled": true,
+          "pin": {"at": "2026-11-16T20:00:00Z", "from_run": "test-estate-scan-20261116T195900Z", "stale": true},
+          "last": null
+        },
+        {
+          "id": "merge", "index": 2, "title": "Merge the findings", "kind": "write", "step_kind": "command",
+          "line": 28, "sha256": "33cc", "hash": "e3f2c1b0a9d8c7b6a5948372615f4e3d2c1b0a99887766554433221100ffeeddcc",
+          "toml": "[[steps]]\nid = \"merge\"\nkind = \"command\"\nrun = \"merge ${hosts.out} ${unifi.out}\"\n",
+          "reads": ["hosts", "unifi"], "changes": ["report"],
+          "lock": {"locked": true, "by": "lewis", "at": "2026-11-16T18:00:00Z", "act": 412, "changed": false},
+          "disabled": false, "pin": null,
+          "last": {"run": "test-estate-scan-20261117T075500Z", "status": "ok", "exit": 0, "duration_ms": 420, "at": "2026-11-17T07:55:04Z"}
+        },
+        {
+          "id": "review", "index": 3, "title": "Approve the report", "kind": "await-lewis", "step_kind": "approve",
+          "line": 36, "sha256": "44dd", "hash": "f4a3d2c1b0e9d8c7b6a5948372615f4e3d2c1b0a99887766554433221100ffeedd",
+          "toml": "[[steps]]\nid = \"review\"\nkind = \"approve\"\nquestion = \"Publish the estate report?\"\n",
+          "reads": [], "changes": [],
+          "lock": {"locked": true, "by": "lewis", "at": "2026-11-16T18:01:00Z", "act": 413, "changed": true},
+          "disabled": false, "pin": null, "last": null
+        },
+        {
+          "id": "publish", "index": 4, "title": "Publish the report", "kind": "write", "step_kind": "command",
+          "line": 44, "sha256": "55ee", "hash": "05b4e3d2c1a0e9d8c7b6a5948372615f4e3d2c1b0a99887766554433221100ffee",
+          "toml": "[[steps]]\nid = \"publish\"\nkind = \"command\"\nrun = \"publish report\"\n",
+          "reads": ["report"], "changes": ["bookstack"],
+          "lock": {"locked": false, "by": null, "at": null, "act": null, "changed": false},
+          "disabled": false, "pin": null, "last": null
+        },
+        {
+          "id": "done", "index": null, "title": "Done", "kind": "done", "step_kind": null, "hash": null,
+          "reads": [], "changes": [], "lock": null, "disabled": false, "pin": null, "last": null
+        }
+      ],
+      "edges": [
+        {"from": "hosts", "to": "unifi", "when": "ok"},
+        {"from": "hosts", "to": "hosts", "when": "fail-stops"},
+        {"from": "unifi", "to": "merge", "when": "ok"},
+        {"from": "unifi", "to": "unifi", "when": "fail-stops"},
+        {"from": "merge", "to": "review", "when": "ok"},
+        {"from": "merge", "to": "merge", "when": "fail-stops"},
+        {"from": "review", "to": "publish", "when": "ok"},
+        {"from": "review", "to": "done", "when": "rejected"},
+        {"from": "publish", "to": "done", "when": "ok"},
+        {"from": "publish", "to": "publish", "when": "fail-stops"}
+      ],
+      "runs": [
+        {
+          "id": "estate-scan-20261117T070000Z", "key": "nightly", "args": {"scope": "all"},
+          "status": "done", "parent": null, "current": "done", "failure": null, "awaiting_card": null,
+          "definition_sha256": "5f1c0d7a2b9e4c8d3a6f1e0b7c4d9a2e8f3b6c1d0a7e4f9b2c5d8a1e6f3b0c7d",
+          "updated_at": "2026-11-17T07:05:00Z",
+          "outcomes": {"hosts": "ok", "unifi": "skip", "merge": "ok", "review": "ok", "publish": "ok"}
+        }
+      ]
+    },
+    {
+      "name": "hacs-submit",
+      "title": "HACS submit",
+      "description": "Open the default-repository pull request for an integration.",
+      "path": "tools/procedure/procedures/hacs-submit.toml",
+      "sha256": "9a8b7c6d5e4f30211203f4e5d6c7b8a99a8b7c6d5e4f30211203f4e5d6c7b8a9",
+      "args": {"repo": {"type": "github-repo", "owner": "heidrickla", "help": "The integration's GitHub repository, heidrickla/<repo>"}},
+      "first": "check",
+      "lock": {"locked": false},
+      "proposals": [],
+      "nodes": [
+        {
+          "id": "check", "index": 0, "title": "Check the repository", "kind": "read", "step_kind": "command",
+          "line": 5, "sha256": "66ff", "hash": "16c5f4e3d2b1f0e9d8c7b6a5948372615f4e3d2c1b0a99887766554433221100ff",
+          "toml": "[[steps]]\nid = \"check\"\nkind = \"command\"\nrun = \"hacs-check\"\n",
+          "reads": [], "changes": [],
+          "lock": {"locked": false, "by": null, "at": null, "act": null, "changed": false},
+          "disabled": false, "pin": null, "last": null
+        },
+        {
+          "id": "done", "index": null, "title": "Done", "kind": "done", "step_kind": null, "hash": null,
+          "reads": [], "changes": [], "lock": null, "disabled": false, "pin": null, "last": null
+        }
+      ],
+      "edges": [
+        {"from": "check", "to": "done", "when": "ok"},
+        {"from": "check", "to": "check", "when": "fail-stops"}
+      ],
+      "runs": []
+    }
+  ]
+}

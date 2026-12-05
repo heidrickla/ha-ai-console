@@ -5,6 +5,11 @@ use serde_json::Value;
 
 use crate::clock::parse_rfc3339;
 
+mod procedure;
+pub(crate) use procedure::{
+    act as procedure_act, act_in_feed as procedure_act_in_feed, layout as procedure_layout,
+};
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
     Quota,
@@ -16,6 +21,8 @@ pub enum Kind {
     Health,
     Projects,
     Drift,
+    Procedures,
+    ProcedureRuns,
 }
 
 type R = Result<(), String>;
@@ -1229,6 +1236,8 @@ pub fn validate(kind: Kind, v: &Value) -> Result<(), String> {
         Kind::Health => health(v),
         Kind::Projects => envelope(v).and_then(|_| projects(v)),
         Kind::Drift => envelope(v).and_then(|_| drift(v)),
+        Kind::Procedures => procedure::procedures(v),
+        Kind::ProcedureRuns => procedure::runs(v),
     }
 }
 

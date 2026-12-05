@@ -59,13 +59,19 @@ fn serve(args: &[String]) -> i32 {
     };
     let set = |s: &options::Secret| if s.is_empty() { "not set" } else { "set" };
     eprintln!(
-        "ai-console: push_sources {:?}, router {}, model proxy {} (management key {}), forge-review {} (token {}), data {}",
+        "ai-console: push_sources {:?}, router {}, model proxy {} (management key {}), forge-review {} (token {}), owner {}, check users {}, data {}",
         opts.push_sources,
         shown(&opts.router_url),
         shown(&opts.cliproxy_url),
         set(&opts.cliproxy_management_key),
         shown(&opts.review_url),
         set(&opts.review_token),
+        if opts.owner_user_id.is_empty() {
+            "not set"
+        } else {
+            "set"
+        },
+        opts.check_user_ids.len(),
         data.display()
     );
     let listener = match TcpListener::bind(format!("0.0.0.0:{port}")) {
@@ -80,6 +86,8 @@ fn serve(args: &[String]) -> i32 {
     cfg.cliproxy_key = opts.cliproxy_management_key;
     cfg.review_url = opts.review_url;
     cfg.review_token = opts.review_token;
+    cfg.owner_user_id = opts.owner_user_id;
+    cfg.check_user_ids = opts.check_user_ids;
     let app = Arc::new(App::new(cfg, Arc::new(now_unix)));
     let puller = app.clone();
     std::thread::spawn(move || ai_console::pull::run(puller));

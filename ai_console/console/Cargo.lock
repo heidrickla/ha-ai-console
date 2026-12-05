@@ -13,7 +13,7 @@ dependencies = [
 
 [[package]]
 name = "ai-console"
-version = "0.24.1"
+version = "0.27.0"
 dependencies = [
  "bytes",
  "http-body-util",

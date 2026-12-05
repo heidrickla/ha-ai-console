@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="dark" data-build="/*BUILD*/">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -32,9 +32,10 @@
   <div class="tabtitle"><h2 id="tab-title"></h2><span id="tab-blurb" class="sub"></span></div>
   <div id="fresh" class="fresh" role="list" aria-label="Data on this tab"></div>
   <nav class="subtabs" role="tablist" aria-label="Projects pages" data-subnav="projects" hidden
-    data-blurb="Every project card and every question waiting for your answer.">
+    data-blurb="Every project card, every question waiting for your answer, and the procedures' step graphs.">
     <button role="tab" type="button" data-tab="projects" data-slug="cards" data-feeds="projects antigravity">Cards</button>
     <button role="tab" type="button" data-tab="questions" data-slug="questions" data-feeds="projects">Questions</button>
+    <button role="tab" type="button" data-tab="procedures" data-slug="procedures" data-feeds="procedures procedure-runs">Procedures</button>
   </nav>
   <nav class="subtabs" role="tablist" aria-label="Usage pages" data-subnav="usage" hidden
     data-blurb="What the models were used for and what it cost.">
@@ -74,6 +75,7 @@
 <section id="pagetop" class="wrap pagetop" hidden></section>
 <main id="view" class="wrap"></main>
 <div id="tip" class="tip" role="status" hidden></div>
+<div id="build-notice" class="build-notice" role="status" data-build-notice hidden></div>
 <script>/*SCRIPT*/</script>
 </body>
 </html>
