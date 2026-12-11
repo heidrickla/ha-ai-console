@@ -2,9 +2,9 @@
 
 A Home Assistant app for tracking AI projects, questions, procedures, usage, plan limits, routes and providers.
 
-![AI Console project cards with synthetic data](docs/screenshots/projects-1280.png)
+![AI Console overview with navigation, model capacity, pending questions and example projects](docs/screenshots/projects-1280.png)
 
-The demo uses synthetic project data and an example user named Alex. [Phone view](docs/screenshots/projects-390.png).
+The preview shows synthetic projects and usage data. [Phone view](docs/screenshots/projects-390.png).
 
 ## Install
 
