@@ -52,7 +52,7 @@ Every page and its data are described in [docs/feeds.md](docs/feeds.md#views).
 
 Producers on your network push `projects`, `quota`, `antigravity`, `meter`, `routes`, `drift`, `procedures` and `procedure-runs` to `POST /api/feed/<name>` from the addresses in `push_sources`. The app pulls the rest: the optional model router (`router_url`) every 60 seconds, or every 15 while the console is open; the model proxy (`cliproxy_url`, `cliproxy_management_key`); forge-review (`review_url`, `review_token`); and Home Assistant's own tracker entities every five minutes. A page whose source is not configured says so instead of failing.
 
-The oracle CLI polls `GET /api/oracle/inbox` for answers and controls sent from the Projects pages, and the procedure watcher polls `GET /api/procedure/inbox` for procedure acts. Only the Home Assistant user named in `owner_user_id` may change procedures; users in `check_user_ids` may only start procedure tests, so an automated check can sign in without the right to change anything else.
+The oracle CLI polls `GET /api/oracle/inbox` for answers and controls sent from the Projects pages and for service asks (`POST /api/oracle/ask`, a fixed template by a token from `service_tokens`), and the procedure watcher polls `GET /api/procedure/inbox` for procedure acts. Only the Home Assistant user named in `owner_user_id` may change procedures; users in `check_user_ids` may only start procedure tests, so an automated check can sign in without the right to change anything else.
 
 ## Documentation
 

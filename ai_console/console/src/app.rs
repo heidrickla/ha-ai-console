@@ -12,8 +12,8 @@ use serde_json::{Value, json};
 
 use crate::cliproxy;
 use crate::clock::{format_rfc3339, parse_rfc3339};
-use crate::options::Secret;
-use crate::oracle::{Action as OracleAction, Inbox, Outcomes};
+use crate::options::{Secret, ServiceTokens};
+use crate::oracle::{Action as OracleAction, Inbox, Outcomes, Sender as OracleSender};
 use crate::page::{build_id, page, theme_asset};
 use crate::procedure::{self, Action as ProcedureAction, Book};
 use crate::reviews;
@@ -62,6 +62,8 @@ pub struct Config {
     pub owner_user_id: String,
     /// Home Assistant user ids that may send procedure test acts and no other write.
     pub check_user_ids: Vec<String>,
+    /// Services that may open a question from a template, by their tokens.
+    pub service_tokens: ServiceTokens,
     /// Most events kept in each of the routes and router stores.
     pub max_events: usize,
     /// Most events one `/api/feeds` reply carries per event feed, the newest.
@@ -80,6 +82,7 @@ impl Config {
             review_token: Secret::default(),
             owner_user_id: String::new(),
             check_user_ids: Vec::new(),
+            service_tokens: ServiceTokens::default(),
             max_events: 20_000,
             page_events: 5_000,
         }
@@ -536,13 +539,23 @@ impl App {
         }
     }
 
-    pub(crate) fn oracle_write(&self, action: OracleAction, body: &[u8]) -> Reply {
+    /// The service an `Authorization` header's token names, from `service_tokens`.
+    pub(crate) fn service(&self, authorization: Option<&str>) -> Option<&str> {
+        self.cfg.service_tokens.service(authorization)
+    }
+
+    pub(crate) fn oracle_write(
+        &self,
+        action: OracleAction,
+        sender: OracleSender<'_>,
+        body: &[u8],
+    ) -> Reply {
         let _io = lock(&self.io);
         let feed = lock(&self.store).docs.get("projects").cloned();
         let feed = feed.as_deref().unwrap_or(&Value::Null);
         let result = serde_json::from_slice::<Value>(body)
             .map_err(|_| "Request body must be JSON".to_string())
-            .and_then(|value| action.submission(&value));
+            .and_then(|value| action.submission(&value, sender));
         let entry = match result {
             Ok(entry) => entry,
             Err(e) => return Reply::json(400, &json!({"error": e})),
@@ -552,13 +565,20 @@ impl App {
             Ok(inbox) => inbox,
             Err(e) => return Reply::json(500, &json!({"error": e})),
         };
+        let reply = |item: &Value| {
+            let (status, body) = action.saved(item);
+            Reply::json(status, &body)
+        };
         match inbox.replay(&entry) {
-            Ok(Some(item)) => return Reply::json(201, item),
+            Ok(Some(item)) => return reply(item),
             Ok(None) => (),
             Err(e) => return Reply::json(409, &json!({"error": e})),
         }
         if let Err(e) = action.admit(&entry, feed) {
             return Reply::json(400, &json!({"error": e}));
+        }
+        if let Err(e) = inbox.ask_room(&entry) {
+            return Reply::json(429, &json!({"error": e}));
         }
         match inbox.push(
             &self.cfg.data_dir.join("oracle"),
@@ -566,7 +586,7 @@ impl App {
             Outcomes::from_feed(feed).max_id(),
             entry,
         ) {
-            Ok(item) => Reply::json(201, &item),
+            Ok(item) => reply(&item),
             Err(e) => {
                 eprintln!("ai-console: cannot save oracle inbox: {e}");
                 Reply::json(500, &json!({"error": "Cannot save the oracle inbox"}))
@@ -648,8 +668,12 @@ impl App {
                     .flatten()
                     .filter_map(|n| n["id"].as_str())
                     .collect();
-                book.save_layout(&dir, self.now(), &layout, &steps)
-                    .map(|saved| (200, saved))
+                match book.save_layout(&dir, self.now(), &layout, &steps) {
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                        return Reply::json(409, &json!({"error": e.to_string()}));
+                    }
+                    saved => saved.map(|saved| (200, saved)),
+                }
             }
         };
         match saved {

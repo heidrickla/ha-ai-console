@@ -114,7 +114,8 @@ async function open(feeds, url = 'http://localhost/', blockStorage = false, clip
             oracle.accessFailures -= 1;
             return answer(503, { error: 'Access check unavailable' });
           }
-          return answer(200, { writable: oracle.writable ?? management?.writable ?? review?.writable ?? true, display_name: oracle.display_name ?? null });
+          const writable = oracle.writable ?? management?.writable ?? review?.writable ?? true;
+          return answer(200, { writable, display_name: oracle.display_name ?? null, procedure_owner: writable && (procedure.owner ?? true) });
         }
         if (path.includes('/api/oracle/')) {
           const body = JSON.parse(init.body);
@@ -155,7 +156,11 @@ async function open(feeds, url = 'http://localhost/', blockStorage = false, clip
           if (procedure.refusal) return answer(403, { error: procedure.refusal });
           if (route === 'layout') {
             procedure.layouts ??= { schema_version: 1, procedures: {} };
-            const entry = { ...procedure.layouts.procedures[body.procedure], mode: body.mode, [body.direction]: body.positions, at: NOW };
+            const before = procedure.layouts.procedures[body.procedure];
+            const revision = before?.revision ?? 0;
+            if (body.base_revision != null && body.base_revision !== revision) return answer(409, { error: 'The saved layout has changed.' });
+            const entry = { ...before, mode: body.mode, [body.direction]: body.positions,
+              notes: body.notes ?? before?.notes ?? {}, revision: revision + 1, at: NOW };
             procedure.layouts.procedures[body.procedure] = entry;
             return answer(200, entry);
           }
@@ -1387,13 +1392,16 @@ function reviewStub(extra = {}) {
   fixture['/api/advisories'] = [
     { id: 5, advisory: 'RUSTSEC-2026-0187', repo: 'forge-review', package: 'hyper', version: '1.6.0', severity: 'major', state: 'fix-requested', first_seen: '2026-11-17T02:10:00Z' },
     { id: 4, advisory: 'PYSEC-2026-412', repo: 'ha-management', package: 'aiohttp', version: '3.12.1', severity: 'minor', state: 'open', first_seen: '2026-11-16T02:10:00Z' },
-    { id: 3, advisory: 'GHSA-xxxx-2026', repo: 'forge-queue', package: 'tokio', version: '1.44.0', severity: 'minor', state: 'open', first_seen: '2026-11-15T02:10:00Z' }];
+    { id: 3, advisory: 'GHSA-xxxx-2026', repo: 'forge-queue', package: 'tokio', version: '1.44.0', severity: 'minor', state: 'open', first_seen: '2026-11-15T02:10:00Z' },
+    { id: 2, advisory: 'TEST-0002', repo: 'fixture', package: 'example', version: '1.0.0', severity: 'major', state: 'fixed', first_seen: '2026-11-14T02:10:00Z' },
+    { id: 1, advisory: 'TEST-0001', repo: 'fixture', package: 'example', version: '1.0.0', severity: 'major', state: 'historical', first_seen: '2026-11-14T02:10:00Z', historical_sha256: 'a'.repeat(64) }];
   return { status: REVIEWS_ON, writable: true, fixture, answers: {}, read: [], ...extra };
 }
 
 // Scenario R1: configured and opened through ingress.
 {
   const stub = reviewStub();
+  stub.answers['advisories?state=open'] = stub.fixture['/api/advisories'].filter((row) => row.state === 'open');
   const p = await open(reviewFeeds(), 'http://localhost/#reviews', false, undefined, undefined, null, {}, stub);
   await settle();
   check('reviews: the Security strip shows the reviews feed', p.q('[data-fresh]').map((e) => e.dataset.fresh).join() === 'reviews' && freshOf(p, 'reviews')?.state === 'ok');
@@ -1563,7 +1571,27 @@ function reviewStub(extra = {}) {
 
   await p.tab('review-security');
   await settle();
-  check('security: advisories read by state', stub.read.some((r) => r.route === 'advisories?state=open') && p.q('[data-advisory]').length === 3);
+  const advisoryState = () => p.q('[data-card=review-security] select')[0];
+  const selectAdvisoryState = async (state) => {
+    const pick = advisoryState();
+    pick.value = state;
+    pick.dispatchEvent(new p.dom.window.Event('change'));
+    await settle();
+  };
+  const advisoryIds = () => p.q('[data-advisory]').map((row) => row.dataset.advisory).join();
+  const historicalLabel = () => p.q('[data-advisory="1"] [data-l=State]')[0]?.textContent;
+  check('security: advisories read by state', stub.read.at(-1)?.route === 'advisories?state=open' && advisoryIds() === '4,3');
+  await selectAdvisoryState('historical');
+  check('security: Historical shows only historical advisories', advisoryState()?.value === 'historical' &&
+    advisoryIds() === '1' && historicalLabel() === 'Historical');
+  await selectAdvisoryState('');
+  check('security: All includes historical advisories', advisoryState()?.value === '' &&
+    advisoryIds() === '5,4,3,2,1' && historicalLabel() === 'Historical');
+  stub.fixture['/api/advisories'] = stub.fixture['/api/advisories'].filter((row) => row.state !== 'historical');
+  await selectAdvisoryState('historical');
+  check('security: Historical is empty when the backend only has the original states',
+    advisoryState()?.value === 'historical' && advisoryIds() === '' && /No advisories in this state/.test(p.text()));
+  await selectAdvisoryState('open');
   buttonIn(p.q('[data-card=review-security]')[0], 'Run watch now').click();
   await settle();
   check('security: Run watch now posts', !!sent(p, 'POST', 'watch/run'));
@@ -3207,6 +3235,69 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
   const block = (p, id) => p.doc.querySelector(`.pc-node[data-step="${id}"]`);
   const scan = fx('procedures.json').procedures[0];
 
+  {
+    const branchDoc = fx('procedure-branches.json');
+    const runs = { ...fixtureRuns, runs: [{
+      id: 'test-branch-demo', procedure: 'branch-demo', mode: 'test', status: 'running', current: 'choose',
+      started_at: NOW, updated_at: NOW, events: [
+        { seq: 1, t: NOW, event: 'run-start', stages: 4 },
+        { seq: 2, t: NOW, event: 'step-start', step: 'compare', stage: 1, stages: 4 },
+        { seq: 3, t: NOW, event: 'step-end', step: 'compare', status: 'ok', source: 'live', outputs: { case: 'false' },
+          edge: { to: 'choose', when: 'false' } },
+      ],
+    }] };
+    const p = await open(procFeeds(branchDoc, runs), URL_);
+    const labels = (id) => [...block(p, id).querySelectorAll('[data-branch-when]')].map((el) => el.textContent);
+    const edge = (when) => p.q('.pc-lines [data-when="' + when + '"]')[0];
+    const origin = (when) => edge(when)?.getAttribute('d').split(' C')[0];
+    check('procedures: if and switch show one labeled handle per ordered route', labels('compare').join() === 'true,false'
+      && labels('choose').join() === 'case-hold,case-report,default'
+      && !block(p, 'compare').querySelector('.pc-hd.out') && !!block(p, 'choose').querySelector('.pc-hd.out')
+      && !block(p, 'hold').querySelector('.pc-branch-path'));
+    check('procedures: two routes to the same next block start at different handles', origin('true') !== origin('false')
+      && edge('true')?.dataset.edge === edge('false')?.dataset.edge);
+    check('procedures: a replay highlights only the selected condition edge', edge('false').classList.contains('flow')
+      && !edge('true').classList.contains('flow') && p.q('[data-branch-output]')[0]?.textContent === 'Output case (string)'
+      && p.text().includes('case: false'));
+    p.q('[data-dir=h]')[0].click();
+    check('procedures: horizontal branch edges still start at separate handles', origin('true') !== origin('false') && p.errors.length === 0);
+    p.close();
+  }
+
+  {
+    const docs = fx('procedure-children.json');
+    const emptyRuns = { ...fixtureRuns, runs: [] };
+    const p = await open(procFeeds(docs, emptyRuns), URL_, false, undefined, undefined, null, { writable: false });
+    const graphNames = () => p.q('[data-child-preview]').map((el) => el.dataset.childPreview);
+    const view = (id) => block(p, id).querySelector('[data-view-child]').click();
+    const toggle = () => p.q('[data-child-toggle]')[0];
+    check('procedures: child graph is collapsed until opened', toggle()?.getAttribute('aria-expanded') === 'false' && !graphNames().length);
+    view('call');
+    check('procedures: a read-only viewer can expand a child without switching procedures',
+      graphNames().join() === 'sample-child' && p.q('[data-procedure-pick]')[0].value === 'sample-root'
+      && p.q('[data-child-preview=sample-child] path').length === 2 && p.q('[data-child-step]').length === 3);
+    p.q('[data-child-step=next]')[0].click();
+    check('procedures: a nested start block shows its own child inline', graphNames().join() === 'sample-child,sample-nested');
+    const update = () => p.dom.window.__aiConsole.apply(JSON.stringify({ now: NOW, feeds: procFeeds(docs, emptyRuns) }));
+    update();
+    check('procedures: child previews stay expanded across a feed read', graphNames().join() === 'sample-child,sample-nested');
+    p.q('[data-child-step=back]')[0].click();
+    check('procedures: repeating an ancestor stops expansion', graphNames().join() === 'sample-child'
+      && /This path already shows sample-root/.test(p.q('[data-child-preview=sample-child]')[0].textContent));
+    toggle().click();
+    check('procedures: collapsing removes the complete child view', !graphNames().length && toggle().getAttribute('aria-expanded') === 'false');
+    for (const [id, message] of [['dynamic', 'chosen during the run'], ['missing', 'is unavailable'], ['legacy', 'did not provide this child target']]) {
+      view(id);
+      check('procedures: child preview explains ' + id + ' targets', !graphNames().length && p.text().includes(message));
+    }
+    docs.procedures.push({ ...docs.procedures[2], name: 'absent-sample' });
+    view('missing');
+    update();
+    check('procedures: an expanded unavailable child appears when its graph arrives', graphNames().join() === 'absent-sample');
+    check('procedures: inspecting children sends no acts or layout writes', p.posted.length === 0 && p.errors.length === 0, p.errors.join('\n'));
+    p.close();
+  }
+
   // Acts: the lock click, the pending mark, and the results that clear it.
   {
     const stub = {};
@@ -3286,6 +3377,33 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
     p.close();
   }
 
+  // Loading a finished real run shows its recorded path on the current definition.
+  {
+    const archived = { id: 'archived-sample', procedure: 'estate-scan', mode: 'real', status: 'done', events: [],
+      definition_sha256: 'previous-definition', started_at: '2026-11-16T08:00:00Z', updated_at: '2026-11-16T08:02:00Z',
+      trail: [{ step: 'hosts', at: '2026-11-16T08:01:00Z', result: 'ok' },
+        { step: 'merge', at: '2026-11-16T08:02:00Z', result: 'fail' }] };
+    const p = await open(procFeeds(undefined, { ...fixtureRuns, history: [archived] }), URL_, false, undefined, undefined, null, {}, null, {});
+    await sleep(35);
+    const pick = (value) => {
+      const select = p.q('[data-run-pick]')[0];
+      select.value = value;
+      select.dispatchEvent(new p.dom.window.Event('change', { bubbles: true }));
+    };
+    check('procedures: history initially follows the latest run', p.q('[data-run-pick]')[0]?.value === '');
+    pick(archived.id);
+    block(p, 'merge').dispatchEvent(new p.dom.window.PointerEvent('pointerdown', { bubbles: true }));
+    check('procedures: saved live run draws the recorded results and reports a newer graph',
+      block(p, 'hosts').dataset.state === 'ok' && block(p, 'merge').dataset.state === 'bad'
+      && p.q('.pc-io')[0].textContent.includes('fail') && p.text().includes('used an earlier definition')
+      && p.q('[data-gate]').length === 0, p.text().slice(-540));
+    check('procedures: the active test remains controllable while viewing a past run',
+      p.q('[data-run-test]')[0]?.textContent === 'Cancel test run');
+    pick('');
+    check('procedures: history returns to the current run', p.q('[data-gate=review]').length === 1 && p.errors.length === 0);
+    p.close();
+  }
+
   // Auto: horizontal while the stages fit the canvas at 80%, vertical once they do not.
   {
     const p = await open(procFeeds(), URL_, false, undefined, undefined, null, {}, null, {});
@@ -3331,6 +3449,128 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
     check('procedures: a saved layout reloads', at(block(again, 'publish')).join() === moved.join(), JSON.stringify(at(block(again, 'publish'))));
     check('procedures: layout: no script errors', again.errors.length === 0, again.errors.join('\n'));
     again.close();
+  }
+
+  {
+    const stub = {};
+    const feeds = procFeeds(undefined, { ...fixtureRuns, runs: [] });
+    const p = await open(feeds, URL_, false, undefined, undefined, null, {}, null, stub);
+    const w = p.dom.window;
+    const one = (selector) => p.q(selector)[0];
+    const click = (selector) => one(selector).click();
+    const canvas = one('[data-canvas]');
+    const step = (id) => block(p, id);
+    const at = (el) => [parseFloat(el.style.left), parseFloat(el.style.top)];
+    const notes = () => p.q('[data-sticky]');
+    const select = (target, options = {}) => target.dispatchEvent(
+      new w.PointerEvent('pointerdown', { bubbles: true, pointerId: 5, ...options }));
+    const drag = (target, dx, dy) => {
+      select(target);
+      w.dispatchEvent(new w.PointerEvent('pointermove', { pointerId: 5, clientX: dx, clientY: dy }));
+      w.dispatchEvent(new w.PointerEvent('pointerup', { pointerId: 5 }));
+    };
+    const add = (text) => {
+      click('[data-note-add]');
+      const input = one('[data-note-text]');
+      input.value = text;
+      input.dispatchEvent(new w.Event('input', { bubbles: true }));
+      click('[data-note-save]');
+    };
+    const saved = () => stub.layouts?.procedures['estate-scan'];
+    const posts = () => p.posted.filter((record) => record.path.endsWith('/api/procedure/layout'));
+    await sleep(40);
+
+    add('<em>Check the scope</em>');
+    const id = notes()[0]?.dataset.sticky;
+    check('procedures editor: a sticky note displays plain text and takes keyboard focus',
+      id && notes()[0].textContent.includes('<em>Check the scope</em>') && !notes()[0].querySelector('em')
+      && p.doc.activeElement.closest('[data-sticky]') === notes()[0]);
+    click('[data-note-edit]');
+    const input = one('[data-note-text]');
+    check('procedures editor: edit opens the selected note text', input.value === '<em>Check the scope</em>');
+    input.value = 'Check the scope';
+    input.dispatchEvent(new w.Event('input', { bubbles: true }));
+    click('[data-note-save]');
+    check('procedures editor: saving an edit updates the same note', notes().length === 1 && notes()[0].dataset.sticky === id
+      && notes()[0].querySelector('.pc-sticky-text').textContent === 'Check the scope');
+
+    const source = notes()[0];
+    click('[data-multi-select]');
+    select(step('hosts'));
+    select(step('merge'));
+    click('[data-multi-select]');
+    check('procedures editor: the touch toggle selects notes and steps together',
+      one('[data-selection-count]').textContent === '3 items selected');
+    const former = [at(step('hosts')), at(step('merge')), at(source)];
+    drag(step('hosts').querySelector('.pc-nh'), 40, 60);
+    const moved = [step('hosts'), step('merge'), notes()[0]].map(at);
+    check('procedures editor: a mixed selection moves together on the grid',
+      moved.every(([x, y], i) => x === former[i][0] + 40 && y === former[i][1] + 60), JSON.stringify({ former, moved }));
+    await until(() => !!saved()?.revision);
+    check('procedures editor: only the layout route receives the moved notes and step positions',
+      saved()?.notes[id].h.join() === moved[2].join() && saved()?.h.hosts.join() === moved[0].join()
+      && saved()?.h.merge.join() === moved[1].join() && p.posted.length === posts().length,
+      JSON.stringify(saved()));
+
+    const press = (key) => one('[data-note-copy]').dispatchEvent(
+      new w.KeyboardEvent('keydown', { key, ctrlKey: true, bubbles: true, cancelable: true }));
+    press('c');
+    press('v');
+    check('procedures editor: keyboard copy and paste duplicate only the selected note',
+      notes().length === 2 && notes().every((note) => note.textContent.includes('Check the scope'))
+      && new Set(notes().map((note) => note.dataset.sticky)).size === 2 && p.q('.pc-node').length === feeds.procedures.data.procedures[0].nodes.length);
+    press('z');
+    check('procedures editor: Undo reverses paste while retaining the saved move', notes().length === 1 && at(notes()[0]).join() === moved[2].join());
+
+    const search = one('[data-step-search]');
+    search.value = 'mErGe';
+    search.dispatchEvent(new w.Event('input', { bubbles: true }));
+    check('procedures editor: case-insensitive search finds the named step', !!one('[data-step-result=merge]'));
+    search.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    check('procedures editor: Enter selects the matching step and moves keyboard focus to its header',
+      step('merge').querySelector('.pc-nh').getAttribute('aria-pressed') === 'true' && p.doc.activeElement === step('merge').querySelector('.pc-nh'));
+    const beforeKeyMove = at(step('merge'));
+    p.doc.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true, cancelable: true }));
+    check('procedures editor: Shift and an arrow key move the selected step by one grid cell',
+      at(step('merge')).join() === [beforeKeyMove[0] + 20, beforeKeyMove[1]].join());
+    press('z');
+    check('procedures editor: keyboard movement is undoable', at(step('merge')).join() === beforeKeyMove.join());
+    const toggle = p.q('.pc-edit-tools button').find((b) => b.textContent === 'Minimap');
+    toggle.click();
+    check('procedures editor: the minimap has an accessible name and represents notes and steps',
+      !one('#pc-canvas-map').hidden && one('#pc-canvas-map').getAttribute('aria-label') === 'Canvas minimap'
+      && p.q('#pc-canvas-map .step').length === p.q('.pc-node').length && p.q('#pc-canvas-map .note').length === 1);
+
+    click('[data-dir=v]');
+    await until(() => saved()?.mode === 'v');
+    check('procedures editor: notes persist in both directions', notes()[0]?.dataset.sticky === id && saved()?.notes[id].v.length === 2);
+    saved().revision += 1;
+    saved().notes[id].text = 'Changed elsewhere';
+    click('[data-note-add]');
+    const draft = one('[data-note-text]');
+    draft.value = 'A stale note';
+    draft.dispatchEvent(new w.Event('input', { bubbles: true }));
+    w.__aiConsole.apply(JSON.stringify({ now: NOW, feeds, procedure: { layouts: stub.layouts } }));
+    check('procedures editor: a newer layout read keeps the open note draft and its original base',
+      notes().length === 1 && notes()[0].textContent.includes('Check the scope') && p.doc.activeElement === draft);
+    click('[data-note-save]');
+    await until(() => p.text().includes('The saved layout has changed.'));
+    const reload = p.q('.pc-note button').find((b) => b.textContent === 'Load saved layout');
+    reload?.click();
+    await until(() => notes().length === 1 && notes()[0].textContent.includes('Changed elsewhere'));
+    check('procedures editor: a stale save never overwrites a newer layout and can load it',
+      !!reload && notes().length === 1 && notes()[0].textContent.includes('Changed elsewhere') && Object.keys(saved().notes).length === 1
+      && p.posted.length === posts().length, JSON.stringify(saved()));
+    check('procedures editor: no script errors', p.errors.length === 0, p.errors.join('\n'));
+    p.close();
+
+    const readOnly = await open(feeds, URL_, false, undefined, undefined, null, { writable: false }, null, stub);
+    await sleep(30);
+    check('procedures editor: guests can search and view notes but every layout write stays disabled',
+      readOnly.q('[data-step-search]').length === 1 && readOnly.q('[data-sticky]').length === 1
+      && readOnly.q('[data-note-add], [data-note-edit], [data-note-delete], [data-note-paste], [data-layout-undo], [data-arrange], [data-dir]').every((b) => b.disabled)
+      && readOnly.posted.length === 0);
+    readOnly.close();
   }
 
   // On a phone a block's header drags the block: a touch gesture that starts there is no tab swipe,
@@ -3473,6 +3713,207 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
     check('procedures: picking a choice enables Start', !go.disabled);
     check('procedures: arg choices: no script errors', [c, e].every((x) => x.errors.length === 0), [c, e].flatMap((x) => x.errors).join('\n'));
     e.close();
+  }
+
+  // Failure controls use the installed file hash and ask for explicit rehearsal args.
+  {
+    const doc = fx('procedures.json');
+    doc.procedures[0].args.scope.choices = ['all', 'lan'];
+    const idle = { ...fixtureRuns, runs: [] };
+    const stub = {};
+    const p = await open(procFeeds(doc, idle), URL_, false, undefined, undefined, null, {}, null, stub);
+    const w = p.dom.window;
+    const first = (sel) => p.q(sel)[0];
+    const select = (sel, value) => {
+      const input = first(sel);
+      input.value = value;
+      input.dispatchEvent(new w.Event('change', { bubbles: true }));
+      return input;
+    };
+    const read = () => w.__aiConsole.apply(JSON.stringify({ now: NOW, feeds: procFeeds(doc, idle) }));
+    const selectBlock = (id) => block(p, id).dispatchEvent(new w.PointerEvent('pointerdown', { bubbles: true }));
+    const propose = () => first('[data-propose-failure]');
+    const acts = () => p.posted.filter((x) => x.path.endsWith('/api/procedure/act')).map((x) => x.body);
+    const ready = await until(() => first('[data-failure-settings]') && !first('.pc-failure-fields').disabled);
+    check('procedures: failure fields show the current mode, retry and existing remedies', ready
+      && first('[data-failure-mode]').value === 'stop' && !first('[data-failure-retry]').checked
+      && first('[data-failure-target]').parentElement.hidden && propose().disabled
+      && /absent \(Fix\)/.test(first('[data-failure-remedies]').textContent));
+    check('procedures: an unlocked proposal is linked to its initiating block', block(p, 'hosts').classList.contains('proposal')
+      && /Touches no locked blocks/.test(first('[data-proposal=p-0008]').textContent)
+      && first('[data-proposal=p-0008] button').textContent === 'Accept');
+    selectBlock('merge');
+    check('procedures: legacy lock proposals still appear on their touched blocks', /merge/.test(first('[data-proposal=p-0007]').textContent)
+      && first('[data-proposal=p-0007] button').textContent === 'Accept and relock');
+    check('procedures: an explicit failure-to-Done retains its destination when retry is edited', first('[data-failure-mode]').value === 'branch'
+      && first('[data-failure-target]').value === 'done' && propose().disabled);
+    first('[data-failure-retry]').click();
+    check('procedures: toggling retry keeps the explicit Done route', first('[data-failure-target]').value === 'done' && !propose().disabled);
+    selectBlock('unifi');
+    check('procedures: legacy nodes without the opt-in have no failure settings', !first('[data-failure-settings]'));
+    selectBlock('done');
+    check('procedures: Done has no failure settings', !first('[data-failure-settings]'));
+    selectBlock('publish');
+    check('procedures: Continue can lead to Done', first('[data-failure-mode]').value === 'continue'
+      && first('[data-failure-retry]').checked);
+    selectBlock('hosts');
+    const mode = select('[data-failure-mode]', 'branch');
+    check('procedures: a recovery branch waits for a destination', !first('[data-failure-target]').parentElement.hidden
+      && [...first('[data-failure-target]').options].map((option) => option.value).join() === ',unifi,merge,review,publish,done'
+      && propose().disabled);
+    select('[data-failure-target]', 'review');
+    first('[data-failure-retry]').click();
+    mode.focus();
+    read();
+    check('procedures: a feed reading preserves failure fields, choice and focus', first('[data-failure-mode]') === mode
+      && p.doc.activeElement === mode && first('[data-failure-target]').value === 'review' && !propose().disabled);
+    propose().click();
+    check('procedures: failure rehearsal starts with an empty choice and sends nothing yet',
+      first('[data-failure-args] [data-arg=scope]')?.value === '' && first('[data-failure-start]').disabled
+      && p.doc.activeElement === first('[data-failure-args] [data-arg=scope]') && !acts().length);
+    first('[data-failure-cancel]').click();
+    check('procedures: cancelling failure rehearsal preserves settings and sends nothing',
+      !first('[data-failure-args]') && !propose().disabled && !acts().length);
+    propose().click();
+    select('[data-failure-args] [data-arg=scope]', 'lan');
+    first('[data-failure-start]').click();
+    const recorded = await until(() => /Recorded as act/.test(first('[data-pending-note]')?.textContent ?? ''));
+    const sent = acts()[0];
+    check('procedures: the owner action carries the procedure hash and nested explicit args', sent?.op === 'propose-failure'
+      && sent.step === 'hosts' && sent.base === scan.sha256 && /^[0-9a-f]{32}$/.test(sent.key)
+      && JSON.stringify(sent.args) === '{"retry":true,"mode":"branch","target":"review","test_args":{"scope":"lan"}}',
+      JSON.stringify(sent));
+    check('procedures: the failure proposal stays pending on its initiating block', recorded && block(p, 'hosts').classList.contains('pending')
+      && first('.pc-failure-fields').disabled);
+    doc.results[stub.acts[0].seq] = { status: 'refused', reason: 'Offline rehearsal stopped at review', at: NOW };
+    read();
+    check('procedures: watcher refusal clears pending and is shown on the block', !block(p, 'hosts').classList.contains('pending')
+      && first('[data-refused=hosts] [role=alert]')?.textContent === 'Offline rehearsal stopped at review' && !propose().disabled,
+      first('[data-selected=hosts]')?.textContent);
+    doc.procedures[0].proposals[1].touches_locked = ['merge', 'review'];
+    read();
+    selectBlock('review');
+    check('procedures: an initiating step does not hide the proposal from its touched locks',
+      block(p, 'hosts').classList.contains('proposal') && block(p, 'merge').classList.contains('proposal')
+      && first('[data-proposal=p-0008] button')?.textContent === 'Accept and relock');
+    check('procedures: failure settings have no script errors', p.errors.length === 0, p.errors.join('\n'));
+    p.close();
+
+    doc.procedures[0].args = {};
+    const qStub = {};
+    const q = await open(procFeeds(doc, idle), URL_, false, undefined, undefined, null, {}, null, qStub);
+    const qMode = q.q('[data-failure-mode]')[0];
+    qMode.value = 'continue';
+    qMode.dispatchEvent(new q.dom.window.Event('change', { bubbles: true }));
+    q.q('[data-propose-failure]')[0].click();
+    await until(() => !!qStub.acts?.length);
+    check('procedures: a failure rehearsal with no declared args sends an empty map without prompting', !q.q('[data-failure-args]').length
+      && JSON.stringify(qStub.acts?.[0].args) === '{"retry":false,"mode":"continue","test_args":{}}', JSON.stringify(qStub.acts?.[0]));
+    q.close();
+  }
+
+  {
+    const doc = fx('procedures.json');
+    const history = fx('procedure-versions.json');
+    const idle = { ...fixtureRuns, runs: [] };
+    const stub = {};
+    const p = await open(procFeeds(doc, idle), URL_, false, undefined, undefined, null, {}, null, stub);
+    const w = p.dom.window;
+    const first = (s) => p.q(s)[0];
+    const read = () => w.__aiConsole.apply(JSON.stringify({ now: NOW, feeds: procFeeds(doc, idle) }));
+    const choose = (s, value) => {
+      const control = first(s);
+      control.value = value;
+      control.dispatchEvent(new w.Event('change', { bubbles: true }));
+      return control;
+    };
+    const revision = (i) => history.versions[i].commit;
+    const load = () => first('[data-load-history]');
+    const attempt = () => first('[data-propose-revert]');
+    const sorted = () => stub.acts ?? [];
+    check('procedures: older watchers do not offer version history', !load() && !first('[data-version-history]'));
+    doc.watcher.version_history = true;
+    read();
+    const available = await until(() => load() && !load().disabled);
+    check('procedures: an owner can load version history on demand', available && sorted().length === 0);
+    load().click();
+    const waiting = await until(() => /load history/.test(first('[data-version-pending]')?.textContent ?? ''));
+    check('procedures: loading history sends only the name, file SHA and routine key', waiting && load().disabled
+      && sorted()[0].op === 'load-history' && sorted()[0].procedure === doc.procedures[0].name
+      && sorted()[0].base === history.base && sorted()[0].args === undefined && sorted()[0].step === undefined);
+    doc.procedures[0].history = history;
+    doc.results[sorted()[0].seq] = { status: 'applied', at: NOW };
+    read();
+    check('procedures: the installed revision cannot be proposed as a revert', !attempt()
+      && /version is installed/.test(first('[data-version-history]').textContent));
+    choose('[data-version-pick]', revision(2));
+    check('procedures: unreadable historical definitions can be viewed without a revert button',
+      !attempt() && /cannot be rehearsed/.test(first('[data-version-history]').textContent));
+    const pick = choose('[data-version-pick]', revision(1));
+    pick.focus();
+    read();
+    check('procedures: version selection and focus survive unchanged feed reads', first('[data-version-pick]') === pick
+      && pick.value === revision(1) && p.doc.activeElement === pick);
+    check('procedures: the bounded historical diff is literal text and reports truncation',
+      first('[data-version-diff]').textContent === history.versions[1].diff && !first('[data-untrusted-diff]')
+      && /Preview shortened/.test(first('[data-version-history]').textContent));
+    attempt().click();
+    check('procedures: revert asks for the historical version’s own unfilled arguments', first('[data-revert-start]').disabled
+      && first('[data-revert-args] [data-arg=sample]').value === '' && !first('[data-revert-args] [data-arg=scope]')
+      && sorted().length === 1);
+    choose('[data-revert-args] [data-arg=sample]', 'beta');
+    doc.procedures[0].history = { ...history, head: 'a'.repeat(40) };
+    read();
+    check('procedures: a changed history makes an open rehearsal form stale', first('[data-revert-start]').disabled
+      && /history changed/.test(first('[data-revert-args] [role=alert]').textContent) && sorted().length === 1);
+    first('[data-revert-cancel]').click();
+    doc.procedures[0].history = history;
+    read();
+    attempt().click();
+    choose('[data-revert-args] [data-arg=sample]', 'beta');
+    first('[data-revert-start]').click();
+    const testing = await until(() => /offline rehearsal/.test(first('[data-version-pending]')?.textContent ?? ''));
+    check('procedures: a revert keeps pending and carries exact history, revision, and rehearsal values', testing
+      && sorted()[1].op === 'propose-revert' && sorted()[1].base === history.base && sorted()[1].step === undefined
+      && JSON.stringify(sorted()[1].args) === JSON.stringify({ head: history.head, commit: revision(1), test_args: { sample: 'beta' } }));
+    doc.results[sorted()[1].seq] = { status: 'refused', reason: 'Forge main moved. Reload history.', at: NOW };
+    read();
+    check('procedures: watcher refusal shows the reason and permits a retry', !first('[data-version-pending]')
+      && first('[data-version-refused]').textContent === 'Forge main moved. Reload history.' && !load().disabled);
+    const restored = { id: 'sample-revert', step: null, revert_of: revision(1), base_sha256: history.base,
+      status: 'open', touches_locked: ['merge'], diff: '+title = "Historical workflow"' };
+    doc.procedures[0].proposals.push(restored);
+    read();
+    const review = first('[data-revert-proposals] [data-proposal=sample-revert]');
+    check('procedures: an open revert is reviewable for the whole workflow and marks touched locks',
+      !!review && review.textContent.includes(revision(1)) && block(p, 'merge').classList.contains('proposal')
+      && review.querySelector('button').textContent === 'Accept and relock');
+    review.querySelector('button').click();
+    await until(() => sorted().length === 3);
+    check('procedures: accepting a revert uses the ordinary proposal act', sorted()[2]?.op === 'accept'
+      && sorted()[2]?.args.proposal === restored.id && sorted()[2]?.base === history.base);
+    choose('[data-version-pick]', revision(3));
+    attempt().click();
+    await until(() => sorted().length === 4);
+    check('procedures: a historical revision with no arguments sends an empty rehearsal map',
+      sorted()[3]?.args.commit === revision(3) && Object.keys(sorted()[3].args.test_args).length === 0 && !first('[data-revert-args]'));
+    doc.procedures[0].sha256 = '5'.repeat(64);
+    read();
+    check('procedures: history based on an older installed file is visibly stale and hides its diff',
+      first('[data-version-stale]') && !first('[data-version-diff]') && !attempt());
+    check('procedures: version checks have no script errors', p.errors.length === 0, p.errors.join('\n'));
+    p.close();
+
+    doc.procedures[0].sha256 = history.base;
+    const reader = { owner: false };
+    const q = await open(procFeeds(doc, idle), URL_, false, undefined, undefined, null, {}, null, reader);
+    const versions = q.q('[data-version-pick]')[0];
+    versions.value = revision(1);
+    versions.dispatchEvent(new q.dom.window.Event('change', { bubbles: true }));
+    check('procedures: a non-owner can read a loaded diff but cannot load, stage, or accept a revert',
+      !!q.q('[data-version-diff]')[0] && !q.q('[data-load-history]').length && !q.q('[data-propose-revert]').length
+      && q.q('[data-revert-proposals] button').every((button) => button.disabled) && !reader.acts?.length);
+    q.close();
   }
 
   // A deploy while the page is open: a poll that names another build reloads the page, once per

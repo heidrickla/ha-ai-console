@@ -132,8 +132,15 @@ try {
     origin = at.origin;
     base = origin + session.path;
   }
-  // The feeds as the add-on serves them: every feed present and without an add-on error.
-  const { status, data: feeds } = await getJson('api/feeds');
+  // Push-fed sources may arrive after the add-on is ready. Explicit failures still fail.
+  const waitingForPublisher = (reply) => Object.values(reply.feeds ?? {}).some((f) =>
+    !f.present && !f.error && !f.unconfigured);
+  let { status, data: feeds } = await getJson('api/feeds');
+  const feedsDeadline = Date.now() + 120000;
+  while (status === 200 && waitingForPublisher(feeds) && Date.now() < feedsDeadline) {
+    await delay(2000);
+    ({ status, data: feeds } = await getJson('api/feeds'));
+  }
   const feedsReply = { ok: status === 200 };
   const build = feeds.build;
   const local = opt.pageFrom ? await assemble(opt.pageFrom, build) : null;
@@ -492,16 +499,24 @@ try {
           await check(name + ': ' + arg + ' offers its choices', f?.tag === 'SELECT' && JSON.stringify(f.options) === JSON.stringify(want),
             f ? f.tag + ' ' + (f.options ?? []).map((o) => o.text).join('|') : 'no field', want);
         }
-        // Empty a prefilled text field if none is empty, then fill one at a time: Start waits until the last.
+        // Clear one prefilled field if needed, then fill each empty field to exercise the Start guard.
         const steps = await evalPage(`(() => {
           const f = document.querySelector('[data-test-args]'), start = f.querySelector('[data-test-start]');
           const fields = [...f.querySelectorAll('[data-arg]')], seen = [];
           const set = (i, v) => { i.value = v; i.dispatchEvent(new Event(i.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); };
           let empty = fields.filter((i) => i.value === '');
-          if (!empty.length) { const text = fields.find((i) => i.tagName === 'INPUT'); if (text) { const was = text.value; set(text, ''); empty = [text]; text.dataset.was = was; } }
+          let previous;
+          if (!empty.length && fields.length) {
+            const field = fields[0];
+            previous = field.value;
+            set(field, '');
+            empty = [field];
+          }
           seen.push({ empty: empty.length, disabled: start.disabled });
-          empty.forEach((i, n) => { set(i, i.tagName === 'SELECT' ? i.querySelector('option:not([disabled])').value : (i.dataset.was ?? 'live-check/value'));
-            seen.push({ empty: empty.length - n - 1, disabled: start.disabled }); });
+          empty.forEach((i, n) => {
+            set(i, previous ?? (i.tagName === 'SELECT' ? i.querySelector('option:not([disabled])').value : 'live-check/value'));
+            seen.push({ empty: empty.length - n - 1, disabled: start.disabled });
+          });
           return seen;
         })()`);
         await check(name + ': Start waits for every arg', steps.length > 1 && steps.every((x) => x.disabled === x.empty > 0),

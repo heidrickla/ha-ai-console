@@ -27,6 +27,19 @@
           "diff": "-on_fail = \"stop\"\n+on_fail = \"review\"\n",
           "path": "tools/procedure/procedures/estate-scan.toml",
           "touches_locked": ["merge"]
+        },
+        {
+          "id": "p-0008",
+          "reason": "Retry eligible failures when reading hosts",
+          "by": "lewis",
+          "at": "2026-11-17T07:00:00Z",
+          "base_sha256": "5f1c0d7a2b9e4c8d3a6f1e0b7c4d9a2e8f3b6c1d0a7e4f9b2c5d8a1e6f3b0c7d",
+          "new_sha256": "a2b1c2d3e4f5061728394a5b6c7d8e9f00112233445566778899aabbccddeeff",
+          "diff": "-retry = false\n+retry = true\n",
+          "path": "tools/procedure/procedures/estate-scan.toml",
+          "step": "hosts",
+          "status": "open",
+          "touches_locked": []
         }
       ],
       "nodes": [
@@ -35,6 +48,7 @@
           "line": 12, "sha256": "11aa", "hash": "c1f0a9d8e7b6a5948372615f4e3d2c1b0a99887766554433221100ffeeddccbb",
           "toml": "[[steps]]\nid = \"hosts\"\nkind = \"command\"\nrun = \"hosts --json\"\n",
           "reads": ["hosts"], "changes": [],
+          "failure": {"retry": false, "on_ok": "unifi", "on_fail": "stop", "remedies": [{"class": "absent", "action": "fix"}]},
           "lock": {"locked": false, "by": null, "at": null, "act": null, "changed": false},
           "disabled": false, "pin": null,
           "last": {"run": "test-estate-scan-20261117T075500Z", "status": "ok", "exit": 0, "duration_ms": 1840, "at": "2026-11-17T07:55:02Z"}
@@ -54,6 +68,7 @@
           "line": 28, "sha256": "33cc", "hash": "e3f2c1b0a9d8c7b6a5948372615f4e3d2c1b0a99887766554433221100ffeeddcc",
           "toml": "[[steps]]\nid = \"merge\"\nkind = \"command\"\nrun = \"merge ${hosts.out} ${unifi.out}\"\n",
           "reads": ["hosts", "unifi"], "changes": ["report"],
+          "failure": {"retry": false, "on_ok": "review", "on_fail": "done", "remedies": []},
           "lock": {"locked": true, "by": "lewis", "at": "2026-11-16T18:00:00Z", "act": 412, "changed": false},
           "disabled": false, "pin": null,
           "last": {"run": "test-estate-scan-20261117T075500Z", "status": "ok", "exit": 0, "duration_ms": 420, "at": "2026-11-17T07:55:04Z"}
@@ -71,6 +86,7 @@
           "line": 44, "sha256": "55ee", "hash": "05b4e3d2c1a0e9d8c7b6a5948372615f4e3d2c1b0a99887766554433221100ffee",
           "toml": "[[steps]]\nid = \"publish\"\nkind = \"command\"\nrun = \"publish report\"\n",
           "reads": ["report"], "changes": ["bookstack"],
+          "failure": {"retry": true, "on_ok": "done", "on_fail": "done", "remedies": []},
           "lock": {"locked": false, "by": null, "at": null, "act": null, "changed": false},
           "disabled": false, "pin": null, "last": null
         },
@@ -85,11 +101,11 @@
         {"from": "unifi", "to": "merge", "when": "ok"},
         {"from": "unifi", "to": "unifi", "when": "fail-stops"},
         {"from": "merge", "to": "review", "when": "ok"},
-        {"from": "merge", "to": "merge", "when": "fail-stops"},
+        {"from": "merge", "to": "done", "when": "fail"},
         {"from": "review", "to": "publish", "when": "ok"},
         {"from": "review", "to": "done", "when": "rejected"},
         {"from": "publish", "to": "done", "when": "ok"},
-        {"from": "publish", "to": "publish", "when": "fail-stops"}
+        {"from": "publish", "to": "done", "when": "fail"}
       ],
       "runs": [
         {

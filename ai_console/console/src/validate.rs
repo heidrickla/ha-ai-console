@@ -5,7 +5,9 @@ use serde_json::Value;
 
 use crate::clock::parse_rfc3339;
 
+mod ask;
 mod procedure;
+pub(crate) use ask::{admitted as oracle_asks, submission as oracle_ask};
 pub(crate) use procedure::{
     act as procedure_act, act_in_feed as procedure_act_in_feed, layout as procedure_layout,
 };

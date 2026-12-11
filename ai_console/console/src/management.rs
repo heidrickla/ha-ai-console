@@ -740,13 +740,15 @@ fn test_request(app: &App, action: Action, value: &Value) -> Result<Value> {
     )
 }
 
+pub(crate) const INGRESS_REQUIRED: &str = "Open AI Console through Home Assistant to make changes.";
+
 pub(crate) fn handle(
     app: &App,
     route: &Route,
     target: &str,
     body: &[u8],
     writable: bool,
-    reason: &str,
+    procedure_owner: bool,
     display_name: Option<&str>,
 ) -> Reply {
     let value = if route.is_write() && !matches!(route.action, Action::Refresh) {
@@ -759,7 +761,8 @@ pub(crate) fn handle(
     };
     let result = match route.action {
         Action::Access => Ok(
-            json!({"writable": writable, "reason": if writable { None } else { Some(reason) }, "display_name": display_name}),
+            json!({"writable": writable, "reason": if writable { None } else { Some(INGRESS_REQUIRED) },
+                "display_name": display_name, "procedure_owner": procedure_owner}),
         ),
         Action::Refresh => return cliproxy::refresh(app, body),
         Action::Accounts => accounts(app),

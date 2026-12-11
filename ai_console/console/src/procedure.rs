@@ -174,8 +174,8 @@ impl Book {
         Ok(act)
     }
 
-    /// Save one procedure's mode and one direction's positions, snapped to the grid. Positions of
-    /// steps the procedure no longer has are dropped from both directions.
+    /// Save the procedure's notes and one direction's layout at the editor's base revision.
+    /// Older position-only writers retain notes, and removed steps are pruned in both directions.
     pub(crate) fn save_layout(
         &mut self,
         dir: &Path,
@@ -184,23 +184,50 @@ impl Book {
         steps: &HashSet<&str>,
     ) -> io::Result<Value> {
         let snap = |n: &Value| (n.as_f64().unwrap_or(0.0) / GRID).round() as i64 * GRID as i64;
+        let point = |at: &Value| json!([snap(&at[0]), snap(&at[1])]);
         let keep = |positions: &Value| -> serde_json::Map<String, Value> {
             positions
                 .as_object()
                 .into_iter()
                 .flatten()
                 .filter(|(step, _)| steps.contains(step.as_str()))
-                .map(|(step, at)| (step.clone(), json!([snap(&at[0]), snap(&at[1])])))
+                .map(|(step, at)| (step.clone(), point(at)))
                 .collect()
         };
         let name = layout["procedure"].as_str().unwrap_or_default();
         let direction = layout["direction"].as_str().unwrap_or("h");
         let mut doc = self.layouts.clone();
         let entry = &mut doc["procedures"][name];
+        let revision = entry["revision"].as_u64().unwrap_or(0);
+        if layout["base_revision"]
+            .as_u64()
+            .is_some_and(|base| base != revision)
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                "The saved layout has changed. Load it to continue.",
+            ));
+        }
         let other = if direction == "h" { "v" } else { "h" };
-        let kept = keep(&entry[other]);
-        *entry = json!({"mode": layout["mode"], other: kept, direction: keep(&layout["positions"]),
-            "at": format_rfc3339(now)});
+        let notes = layout["notes"].as_object().map_or_else(
+            || entry["notes"].as_object().cloned().unwrap_or_default(),
+            |notes| {
+                notes
+                    .iter()
+                    .map(|(id, n)| {
+                        (
+                            id.clone(),
+                            json!({
+                                "text": n["text"], "h": point(&n["h"]), "v": point(&n["v"])
+                            }),
+                        )
+                    })
+                    .collect()
+            },
+        );
+        *entry = json!({"mode": layout["mode"], other: keep(&entry[other]),
+            direction: keep(&layout["positions"]), "notes": notes,
+            "revision": revision.saturating_add(1), "at": format_rfc3339(now)});
         write_durably(dir, LAYOUTS, &serde_json::to_vec(&doc)?)?;
         let saved = doc["procedures"][name].clone();
         self.layouts = doc;

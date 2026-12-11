@@ -402,8 +402,11 @@ async function rulesPage(box) {
 /* ---------- Security watch ---------- */
 const ADVISORY_TONE = { open: 'warn', 'fix-requested': 'violet', fixed: 'ok' };
 async function securityPage(box, state = 'open') {
-  const rows = await reviewRequest('advisories' + (state ? '?state=' + state : ''));
-  const pick = dropdown([['open', 'Open'], ['fix-requested', 'Fix requested'], ['fixed', 'Fixed'], ['', 'All']], state);
+  // Older Forge Review versions can serve the list without recognizing the historical selector.
+  const historical = state === 'historical';
+  const advisories = await reviewRequest('advisories' + (state && !historical ? '?state=' + state : ''));
+  const rows = historical ? advisories.filter((a) => a.state === 'historical') : advisories;
+  const pick = dropdown([['open', 'Open'], ['fix-requested', 'Fix requested'], ['fixed', 'Fixed'], ['historical', 'Historical'], ['', 'All']], state);
   pick.addEventListener('change', () => securityPage(box, pick.value).catch((e) => box.replaceChildren(reviewFailure(e, 'the security watch'))));
   const note = h('div', { 'aria-live': 'polite' });
   box.replaceChildren(reviewCard('review-security', 'Security watch', 's12', h('div', { class: 'sub' }, 'Nightly over every covered repo; a new major opens a fix work item.'),
@@ -413,7 +416,7 @@ async function securityPage(box, state = 'open') {
       rows.map((a) => h('tr', { 'data-advisory': a.id }, cell('Advisory', h('span', { class: 'm' }, a.advisory), h('div', { class: 'review-src' }, 'first seen ' + localStamp(tms(a.first_seen)))),
         cell('Repo', a.repo), cell('Package', h('span', { class: 'm' }, [a.package, a.version].filter(Boolean).join(' '))),
         cell('Severity', h('span', { class: 'badge ' + (SEVERITY_TONE[a.severity] || 'unk') }, a.severity)),
-        cell('State', h('span', { class: 'pill ' + (ADVISORY_TONE[a.state] || 'unk') }, a.state)))))) : h('p', { class: 'sub' }, 'No advisories in this state.'),
+        cell('State', h('span', { class: 'pill ' + (ADVISORY_TONE[a.state] || 'unk') }, a.state === 'historical' ? 'Historical' : a.state)))))) : h('p', { class: 'sub' }, 'No advisories in this state.'),
     writeControls(h('div', { class: 'btns' }, reviewAction('Run watch now', note, async () => {
       await reviewRequest('watch/run', {});
       note.replaceChildren(message('The watch is running; new advisories show when it ends.', 'ok'));

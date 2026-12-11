@@ -40,5 +40,14 @@ configuration:
     description: >-
       The console's own forge-review bearer token. It is sent only to forge-review and never reaches the page,
       the log or /data. A refused token stops the review reads until the add-on restarts.
+  service_tokens:
+    name: Service tokens
+    description: >-
+      One name=token entry per service that may ask Lewis a question from a
+      fixed template (POST /api/oracle/ask with Authorization: Bearer
+      <token>), such as driver-watch=<token>. The name is what the question
+      records as its caller. A token opens a question and nothing else: it
+      cannot answer or control anything. Tokens never reach the page or the
+      log. Empty by default.
 network:
   8096/tcp: The page and the push endpoints over plain HTTP on the LAN, without a Home Assistant login

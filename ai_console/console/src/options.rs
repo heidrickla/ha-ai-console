@@ -31,6 +31,89 @@ impl std::fmt::Debug for Secret {
     }
 }
 
+/// The bearer tokens of the services that may open a question from a template
+/// (`POST /api/oracle/ask`), each under the name the request is recorded as. Debug shows only the
+/// names.
+#[derive(Clone, Default)]
+pub struct ServiceTokens(Vec<(String, [u8; 32])>);
+
+/// The shortest service token accepted: a token is generated, never typed.
+const SERVICE_TOKEN_MIN: usize = 24;
+
+fn digest(token: &str) -> [u8; 32] {
+    use sha2::Digest;
+    sha2::Sha256::digest(token.as_bytes()).into()
+}
+
+impl ServiceTokens {
+    /// One `name=token` entry each: the name as the oracle CLI takes a service caller (1 to 50
+    /// lowercase letters, digits and hyphens), the token at least 24 visible ASCII characters.
+    /// Names and tokens are unique.
+    pub fn parse(entries: &[&str]) -> Result<ServiceTokens, String> {
+        let mut tokens: Vec<(String, [u8; 32])> = Vec::new();
+        for (i, entry) in entries.iter().enumerate() {
+            let refuse = |why: &str| format!("service_tokens entry {}: {why}", i + 1);
+            let (name, token) = entry
+                .trim()
+                .split_once('=')
+                .ok_or_else(|| refuse("expected name=token"))?;
+            if !(1..=50).contains(&name.len())
+                || !name
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+            {
+                return Err(refuse(
+                    "the name is 1 to 50 lowercase letters, digits and hyphens",
+                ));
+            }
+            if token.len() < SERVICE_TOKEN_MIN || !token.bytes().all(|b| b.is_ascii_graphic()) {
+                return Err(refuse(&format!(
+                    "the token is at least {SERVICE_TOKEN_MIN} visible ASCII characters"
+                )));
+            }
+            let token = digest(token);
+            if tokens.iter().any(|(n, t)| n == name || *t == token) {
+                return Err(refuse("names and tokens must be unique"));
+            }
+            tokens.push((name.to_string(), token));
+        }
+        Ok(ServiceTokens(tokens))
+    }
+
+    /// The service whose token an `Authorization` header carries. Every configured token is
+    /// compared, each over its whole SHA-256 digest, so the time taken says nothing of which
+    /// token or how much of one matched.
+    pub fn service(&self, authorization: Option<&str>) -> Option<&str> {
+        let presented = authorization?
+            .split_once(' ')
+            .filter(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer"))
+            .map(|(_, token)| digest(token.trim()))?;
+        let mut found = None;
+        for (name, token) in &self.0 {
+            let differs = token
+                .iter()
+                .zip(&presented)
+                .fold(0u8, |acc, (a, b)| acc | (a ^ b));
+            if differs == 0 {
+                found = Some(name.as_str());
+            }
+        }
+        found
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+impl std::fmt::Debug for ServiceTokens {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_list()
+            .entries(self.0.iter().map(|(name, _)| name))
+            .finish()
+    }
+}
+
 #[derive(Debug)]
 pub struct Options {
     /// Empty accepts no push.
@@ -49,6 +132,8 @@ pub struct Options {
     pub owner_user_id: String,
     /// Home Assistant user ids that may send procedure test acts and nothing else; empty by default.
     pub check_user_ids: Vec<String>,
+    /// Services that may open a question from a template; empty by default.
+    pub service_tokens: ServiceTokens,
 }
 
 fn address(entry: &str, origin: &str) -> Result<IpAddr, String> {
@@ -118,6 +203,21 @@ fn one_id(v: &Value) -> Option<String> {
     (!id.chars().any(|c| c.is_control() || c.is_whitespace())).then(|| id.to_string())
 }
 
+fn service_tokens(opts: &Value) -> Result<ServiceTokens, String> {
+    let refuse = || "service_tokens must be a list of name=token entries".to_string();
+    match opts.get("service_tokens") {
+        None | Some(Value::Null) => Ok(ServiceTokens::default()),
+        Some(Value::Array(entries)) => {
+            let entries: Vec<&str> = entries
+                .iter()
+                .map(|e| e.as_str().ok_or_else(refuse))
+                .collect::<Result<_, _>>()?;
+            ServiceTokens::parse(&entries)
+        }
+        Some(_) => Err(refuse()),
+    }
+}
+
 /// `text` is options.json when it exists; `extra` is the local-run list from the environment.
 pub fn parse(text: Option<&str>, extra: &str) -> Result<Options, String> {
     let opts: Value = match text {
@@ -151,5 +251,6 @@ pub fn parse(text: Option<&str>, extra: &str) -> Result<Options, String> {
         review_token: secret(&opts, "review_token")?,
         owner_user_id: user_id(&opts, "owner_user_id")?,
         check_user_ids: user_ids(&opts, "check_user_ids")?,
+        service_tokens: service_tokens(&opts)?,
     })
 }

@@ -1,0 +1,38 @@
+{
+  "v": 1,
+  "items": [
+    {
+      "id": 30,
+      "t": "2026-12-05T21:05:00Z",
+      "kind": "ask",
+      "op": "000000000000000000000000000000a1",
+      "service": "driver-watch",
+      "key": "driver-watch:example-gpu:update:580.211.01",
+      "template": "gpu-driver-upgrade",
+      "params": {
+        "host": "example-gpu",
+        "packages": [
+          "nvidia-driver-580-server",
+          "libnvidia-compute-580-server"
+        ],
+        "installed": "580.196.07",
+        "candidate": "580.211.01",
+        "loaded": "580.95.05"
+      }
+    },
+    {
+      "id": 31,
+      "t": "2026-12-05T21:05:00Z",
+      "kind": "ask",
+      "op": "000000000000000000000000000000a2",
+      "service": "driver-watch",
+      "key": "driver-watch:example-gpu:reload:580.95.05-580.196.07",
+      "template": "gpu-driver-reload",
+      "params": {
+        "host": "example-gpu",
+        "loaded": "580.95.05",
+        "installed": "580.196.07"
+      }
+    }
+  ]
+}

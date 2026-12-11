@@ -13,11 +13,25 @@ const KEEP_S: i64 = 30 * 24 * 3600;
 const LOG: &str = "inbox.jsonl";
 const CURSOR: &str = "inbox-sequence";
 pub(crate) const BODY_LIMIT: usize = 64 * 1024;
+/// The most asks one service may have waiting for the CLI.
+const MAX_UNDECIDED_ASKS: usize = 10;
 
 #[derive(Clone, Copy)]
 pub(crate) enum Action {
+    /// Lewis's answer, through ingress.
     Answer,
+    /// Lewis's control of a project, through ingress.
     Control,
+    /// A service's request to open a question from a template, by its token: it names a template
+    /// and its params, never question or command text, and cannot answer or control anything.
+    Ask,
+}
+
+/// Who sends an inbox item: Lewis through ingress, or a service by the name of its token.
+#[derive(Clone, Copy)]
+pub(crate) enum Sender<'a> {
+    Lewis,
+    Service(&'a str),
 }
 
 impl Action {
@@ -25,18 +39,30 @@ impl Action {
         match (method, path) {
             ("POST", "/api/oracle/answer") => Some(Self::Answer),
             ("POST", "/api/oracle/control") => Some(Self::Control),
+            ("POST", "/api/oracle/ask") => Some(Self::Ask),
             _ => None,
         }
     }
 
-    pub(crate) fn submission(self, body: &Value) -> Result<Value, String> {
+    /// Whether a service token, not ingress, authorizes the route.
+    pub(crate) fn by_service(self) -> bool {
+        matches!(self, Self::Ask)
+    }
+
+    pub(crate) fn submission(self, body: &Value, sender: Sender<'_>) -> Result<Value, String> {
         let op = body["op"]
             .as_str()
             .filter(|op| valid_op(op))
             .ok_or("op must be a 32-digit lowercase hexadecimal key")?;
-        let (name, mut entry) = match self {
-            Self::Answer => ("answer", validate::oracle_answer(body)?),
-            Self::Control => ("control", validate::oracle_control(body)?),
+        let (name, mut entry) = match (self, sender) {
+            (Self::Answer, Sender::Lewis) => ("answer", validate::oracle_answer(body)?),
+            (Self::Control, Sender::Lewis) => ("control", validate::oracle_control(body)?),
+            (Self::Ask, Sender::Service(service)) => {
+                let mut entry = validate::oracle_ask(body)?;
+                entry["service"] = json!(service);
+                ("ask", entry)
+            }
+            _ => return Err("This route does not take a request from this sender".into()),
         };
         entry["kind"] = json!(name);
         entry["op"] = json!(op);
@@ -48,6 +74,16 @@ impl Action {
         match self {
             Self::Answer => validate::oracle_question(entry, feed),
             Self::Control => validate::oracle_project(entry, feed),
+            Self::Ask => validate::oracle_asks(feed),
+        }
+    }
+
+    /// The reply to a saved or replayed item: Lewis's page reads the whole item, a service only
+    /// the id and op it can ask after.
+    pub(crate) fn saved(self, item: &Value) -> (u16, Value) {
+        match self {
+            Self::Ask => (200, json!({"id": item["id"], "op": item["op"]})),
+            Self::Answer | Self::Control => (201, item.clone()),
         }
     }
 }
@@ -147,6 +183,13 @@ impl Entry {
         let value = &self.value;
         let (kind, target, action, state) = match value["kind"].as_str()? {
             "answer" => ("answer", value["qid"].as_str()?, "answer", "answered"),
+            // A service's ask shows by its key and template; its params stay in the inbox.
+            "ask" => (
+                "ask",
+                value["key"].as_str()?,
+                value["template"].as_str()?,
+                "asked",
+            ),
             "control" => {
                 let action = value["action"].as_str()?;
                 let state = match action {
@@ -279,6 +322,26 @@ impl Inbox {
         if changed {
             Self::save(dir, &entries)?;
             self.entries = entries;
+        }
+        Ok(())
+    }
+
+    /// Refuses a new ask from a service that already holds [`MAX_UNDECIDED_ASKS`] the CLI has
+    /// yet to decide, so a service in a loop cannot fill the inbox or the Console.
+    pub(crate) fn ask_room(&self, submission: &Value) -> Result<(), String> {
+        let Some(service) = submission["service"].as_str() else {
+            return Ok(());
+        };
+        let held = self
+            .entries
+            .iter()
+            .filter(|e| e.result.is_none() && e.value["kind"] == "ask")
+            .filter(|e| e.value["service"] == service)
+            .count();
+        if held >= MAX_UNDECIDED_ASKS {
+            return Err(format!(
+                "{service} holds {held} undecided asks; at most {MAX_UNDECIDED_ASKS} wait at once"
+            ));
         }
         Ok(())
     }

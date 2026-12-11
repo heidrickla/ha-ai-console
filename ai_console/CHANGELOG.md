@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.28.0
+
+- Review past runs and saved versions on the procedure canvas, preview child workflows and labeled branches, and edit block layout and failure handling.
+- Browse historical Security Watch findings. Active review totals count repositories with review coverage.
+- Tolerate a publisher that has not sent its first feed during the Console startup checks.
+
+- A registered service can file a question for the owner using a fixed template: `POST /api/oracle/ask` with `Authorization: Bearer <token>` from the new option `service_tokens` (`name=token` entries). The body names `gpu-driver-upgrade` or `gpu-driver-reload` with params that are checked before saving (host `example-gpu`, nvidia package names, version strings, a key), never question or command text. The item joins the oracle inbox as `kind: "ask"` under the token's name, and the oracle CLI files the template's run question. Without a token, or with another one, the request gets 401; a token answers and controls nothing. The console takes an ask only once the oracle CLI's feed lists the `ask` capability. Package names are hyphen-separated words that end in a letter or digit (a dotted version only as a whole word), so none is an apt action, and a service with 10 undecided asks gets 429 for another.
+
 ## 0.27.0
 
 - The data path of the procedure canvas. The new option `owner_user_id` names the one Home Assistant user who may change procedures; `POST /api/procedure/act` and `POST /api/procedure/layout` take a request only through ingress with that user in `X-Remote-User-Id`, else 403. The owner's acts are kept with their `ha_user` in `/data/procedure/inbox.jsonl` and read by the procedure watcher at `GET /api/procedure/inbox?after=<seq>` (`push_sources`). The `procedures` and `procedure-runs` feeds are pushed, validated and shown in `GET /api/feeds`; `GET /api/procedure/run` serves a run's newer events; saved layouts are served as `procedure.layouts`.

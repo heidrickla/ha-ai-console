@@ -1,0 +1,32 @@
+{
+  "schema_version": 2,
+  "at": "2026-11-17T08:00:00Z",
+  "watcher": {"version": "0.1.0", "seen_at": "2026-11-17T08:00:00Z"},
+  "results": {},
+  "procedures": [{
+    "name": "branch-demo",
+    "title": "Branch example",
+    "first": "compare",
+    "proposals": [],
+    "nodes": [
+      {"id": "compare", "title": "Compare values", "kind": "check", "step_kind": "if", "hash": "a1", "disabled": false,
+        "branch": {"kind": "if", "paths": [{"when": "true", "to": "choose"}, {"when": "false", "to": "choose"}]}},
+      {"id": "choose", "title": "Choose a path", "kind": "check", "step_kind": "switch", "hash": "a2", "disabled": false,
+        "branch": {"kind": "switch", "paths": [{"when": "case-hold", "to": "hold"}, {"when": "case-report", "to": "report"}, {"when": "default", "to": "done"}]}},
+      {"id": "hold", "title": "Hold", "kind": "check", "hash": "a3", "disabled": false},
+      {"id": "report", "title": "Report", "kind": "check", "hash": "a4", "disabled": false},
+      {"id": "done", "title": "Done", "kind": "done", "disabled": false}
+    ],
+    "edges": [
+      {"from": "compare", "when": "true", "to": "choose"},
+      {"from": "compare", "when": "false", "to": "choose"},
+      {"from": "compare", "when": "fail-stops", "to": "compare"},
+      {"from": "choose", "when": "case-hold", "to": "hold"},
+      {"from": "choose", "when": "case-report", "to": "report"},
+      {"from": "choose", "when": "default", "to": "done"},
+      {"from": "choose", "when": "fail", "to": "report"},
+      {"from": "hold", "when": "ok", "to": "done"},
+      {"from": "report", "when": "ok", "to": "done"}
+    ]
+  }]
+}

@@ -88,6 +88,18 @@ impl Wire {
         body: &str,
     ) -> (u16, Value) {
         let user = user.map_or(String::new(), |u| format!("X-Remote-User-Id: {u}\r\n"));
+        self.request_with(remote, method, path, &user, body)
+    }
+
+    /// A request carrying these extra header lines, each ending in CRLF.
+    pub(super) fn request_with(
+        &self,
+        remote: Ipv4Addr,
+        method: &str,
+        path: &str,
+        headers: &str,
+        body: &str,
+    ) -> (u16, Value) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         listener.set_nonblocking(true).unwrap();
         let address = listener.local_addr().unwrap();
@@ -103,7 +115,7 @@ impl Wire {
             .unwrap();
         write!(
             stream,
-            "{method} {path} HTTP/1.1\r\nHost: test.invalid\r\nX-Ingress-Path: /api/hassio_ingress/example\r\nX-Forwarded-For: 192.0.2.20\r\n{user}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+            "{method} {path} HTTP/1.1\r\nHost: test.invalid\r\nX-Ingress-Path: /api/hassio_ingress/example\r\nX-Forwarded-For: 192.0.2.20\r\n{headers}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
             body.len()
         )
         .unwrap();
@@ -567,7 +579,9 @@ fn session_controls_reach_only_the_displayed_routed_session() {
     let docs = include_str!("../../../../docs/feeds.md");
     let rows: Vec<_> = docs
         .lines()
-        .filter(|line| line.starts_with("| `POST /api/oracle/"))
+        .filter(|line| {
+            line.starts_with("| `POST /api/oracle/") && line.contains("| Home Assistant ingress.")
+        })
         .collect();
     assert_eq!(rows.len(), 2);
     for row in rows {
@@ -1326,4 +1340,432 @@ fn a_run_answer_is_the_plain_label() {
         400
     );
     assert_eq!(post("00000000000000000000000000000002", Value::Null), 201);
+}
+
+/// The services the ask tests configure, with tokens made for them.
+const ASK_TOKEN: &str = "dw-0123456789abcdef0123456789";
+const OTHER_TOKEN: &str = "ot-0123456789abcdef0123456789";
+
+fn ask_console(dir: &std::path::Path, clock: &Arc<AtomicI64>) -> Wire {
+    let clock = clock.clone();
+    let mut cfg = Config::new(
+        dir.to_path_buf(),
+        vec![Ipv4Addr::LOCALHOST.into()],
+        String::new(),
+    );
+    cfg.service_tokens = crate::options::ServiceTokens::parse(&[
+        &format!("driver-watch={ASK_TOKEN}"),
+        &format!("other-service={OTHER_TOKEN}"),
+    ])
+    .unwrap();
+    Wire::new(Arc::new(App::new(
+        cfg,
+        Arc::new(move || clock.load(Ordering::SeqCst)),
+    )))
+}
+
+fn ask(wire: &Wire, authorization: Option<&str>, body: &Value) -> (u16, Value) {
+    let header = authorization.map_or(String::new(), |a| format!("Authorization: {a}\r\n"));
+    // From a LAN address: ingress grants a service route nothing, so where it comes from is moot.
+    let service = Ipv4Addr::new(192, 0, 2, 30);
+    wire.request_with(
+        service,
+        "POST",
+        "/api/oracle/ask",
+        &header,
+        &body.to_string(),
+    )
+}
+
+/// The shared fixture's ask items as a service posts them: without the fields the console sets.
+fn posted_asks() -> Vec<Value> {
+    let inbox: Value =
+        serde_json::from_str(include_str!("../../../../fixtures/inbox-ask.json")).unwrap();
+    inbox["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| {
+            let mut body = item.clone();
+            for field in ["id", "t", "kind", "service"] {
+                body.as_object_mut().unwrap().remove(field);
+            }
+            body
+        })
+        .collect()
+}
+
+#[test]
+fn a_service_ask_needs_its_token_and_the_clis_capability() {
+    let dir =
+        Data(std::env::temp_dir().join(format!("ai-console-ask-auth-{}", std::process::id())));
+    let clock = Arc::new(AtomicI64::new(
+        parse_rfc3339("2026-11-27T06:08:00Z").unwrap(),
+    ));
+    let wire = ask_console(&dir.0, &clock);
+    let mut feed: Value =
+        serde_json::from_str(include_str!("../../../../fixtures/projects.json")).unwrap();
+    assert_eq!(publish_projects(&wire, &feed), 204);
+    let body = &posted_asks()[0];
+    let bearer = format!("Bearer {ASK_TOKEN}");
+    for refused in [
+        None,
+        Some("Bearer wrong-0123456789abcdef0123456789".to_string()),
+        Some(format!("Bearer {}", &ASK_TOKEN[..ASK_TOKEN.len() - 1])),
+        Some(format!("Bearer {ASK_TOKEN}x")),
+        Some(format!("Basic {ASK_TOKEN}")),
+        Some(ASK_TOKEN.to_string()),
+        Some("Bearer ".to_string()),
+    ] {
+        let (status, reply) = ask(&wire, refused.as_deref(), body);
+        assert_eq!(status, 401, "{refused:?}");
+        assert!(!reply.to_string().contains(ASK_TOKEN));
+    }
+    // Through ingress, as Lewis, an ask still needs a token.
+    assert_eq!(
+        wire.request(
+            INGRESS_GATEWAY,
+            "POST",
+            "/api/oracle/ask",
+            &body.to_string()
+        )
+        .0,
+        401
+    );
+    // A token answers nothing and controls nothing.
+    for (path, payload) in [
+        (
+            "/api/oracle/answer",
+            json!({"op":"0000000000000000000000000000a001","qid":"q-open","labels":["agent-memory"],"own":null}),
+        ),
+        (
+            "/api/oracle/control",
+            json!({"op":"0000000000000000000000000000a002","project":"decision-oracle","action":"up"}),
+        ),
+    ] {
+        let header = format!("Authorization: {bearer}\r\n");
+        let lan = Ipv4Addr::new(192, 0, 2, 30);
+        assert_eq!(
+            wire.request_with(lan, "POST", path, &header, &payload.to_string())
+                .0,
+            403,
+            "{path}"
+        );
+    }
+    // A CLI that does not list `ask` is never handed one.
+    let (status, reply) = ask(&wire, Some(&bearer), body);
+    assert_eq!(status, 400);
+    assert!(
+        reply["error"]
+            .as_str()
+            .unwrap()
+            .contains("does not take asks yet"),
+        "{reply}"
+    );
+    feed["capabilities"] = json!(["cancel", "ask"]);
+    assert_eq!(publish_projects(&wire, &feed), 204);
+    let (status, reply) = ask(&wire, Some(&bearer), body);
+    assert_eq!(status, 200, "{reply}");
+    assert_eq!(reply["op"], body["op"]);
+    assert!(reply["id"].as_u64().is_some());
+    assert_eq!(reply.as_object().unwrap().len(), 2);
+    let saved = std::fs::read_to_string(dir.0.join("oracle/inbox.jsonl")).unwrap();
+    assert!(!saved.contains(ASK_TOKEN));
+}
+
+#[test]
+fn a_service_ask_is_saved_once_per_op_from_validated_params() {
+    let dir = Data(std::env::temp_dir().join(format!("ai-console-ask-{}", std::process::id())));
+    let clock = Arc::new(AtomicI64::new(
+        parse_rfc3339("2026-11-27T06:08:00Z").unwrap(),
+    ));
+    let wire = ask_console(&dir.0, &clock);
+    let mut feed: Value =
+        serde_json::from_str(include_str!("../../../../fixtures/projects.json")).unwrap();
+    feed["capabilities"] = json!(["cancel", "ask"]);
+    assert_eq!(publish_projects(&wire, &feed), 204);
+    let bearer = format!("Bearer {ASK_TOKEN}");
+    let asks = posted_asks();
+    let good = asks[0].clone();
+
+    // Each rule refuses on its own, naming the field.
+    let with = |path: &[&str], value: Value| {
+        let mut body = good.clone();
+        let mut at = &mut body;
+        for key in &path[..path.len() - 1] {
+            at = &mut at[*key];
+        }
+        let last = path[path.len() - 1];
+        if value.is_null() {
+            at.as_object_mut().unwrap().remove(last);
+        } else {
+            at[last] = value;
+        }
+        body
+    };
+    let packages = |list: Value| with(&["params", "packages"], list);
+    let many: Vec<String> = (0..41).map(|i| format!("nvidia-{i}")).collect();
+    let invalid = [
+        (with(&["op"], json!("ABC")), "op"),
+        (with(&["op"], Value::Null), "op"),
+        (with(&["template"], json!("gpu-driver-remove")), "template"),
+        (with(&["template"], Value::Null), "template"),
+        (with(&["key"], json!("Driver Watch")), "key"),
+        (with(&["key"], json!("k".repeat(121))), "key"),
+        (with(&["key"], Value::Null), "key"),
+        (with(&["service"], json!("other-service")), "service"),
+        (with(&["command"], json!("reboot")), "command"),
+        (with(&["params"], json!("example-gpu")), "params"),
+        (
+            with(&["params", "host"], json!("other-example-host")),
+            "params.host",
+        ),
+        (with(&["params", "host"], Value::Null), "params.host"),
+        (
+            with(&["params", "command"], json!("reboot")),
+            "params.command",
+        ),
+        (packages(json!([])), "params.packages"),
+        (packages(json!(many)), "params.packages"),
+        (
+            packages(json!("nvidia-driver-580-server")),
+            "params.packages",
+        ),
+        (
+            packages(json!(["nvidia-driver-580-server", "linux-image-generic"])),
+            "params.packages[1]",
+        ),
+        (packages(json!(["nvidia; reboot"])), "params.packages[0]"),
+        (packages(json!(["nvidia$(id)"])), "params.packages[0]"),
+        (packages(json!([7])), "params.packages[0]"),
+        // A trailing `-` or `+` is an apt action, and `.` outside a version an apt pattern.
+        (
+            packages(json!(["nvidia-driver-580-server-"])),
+            "params.packages[0]",
+        ),
+        (
+            packages(json!(["nvidia-driver-580-server+"])),
+            "params.packages[0]",
+        ),
+        (
+            packages(json!(["nvidia-driver-580-server."])),
+            "params.packages[0]",
+        ),
+        (packages(json!(["nvidia-.*"])), "params.packages[0]"),
+        (packages(json!(["nvidia--driver"])), "params.packages[0]"),
+        (
+            packages(json!(["nvidia-driver-580-server=580.211.01"])),
+            "params.packages[0]",
+        ),
+        (
+            with(&["params", "installed"], json!("580 196")),
+            "params.installed",
+        ),
+        (
+            with(&["params", "candidate"], json!("9".repeat(65))),
+            "params.candidate",
+        ),
+        (
+            with(&["params", "candidate"], Value::Null),
+            "params.candidate",
+        ),
+        (with(&["params", "loaded"], json!("$(id)")), "params.loaded"),
+    ];
+    for (body, field) in invalid {
+        let (status, reply) = ask(&wire, Some(&bearer), &body);
+        assert_eq!(status, 400, "{body}");
+        let error = reply["error"].as_str().unwrap();
+        assert!(
+            field == "op" || error.starts_with(&format!("field `{field}`")),
+            "{field}: {error}"
+        );
+    }
+    // The reload takes no packages, and needs what it names.
+    let mut reload = asks[1].clone();
+    reload["params"]["packages"] = json!(["nvidia-driver-580-server"]);
+    assert_eq!(ask(&wire, Some(&bearer), &reload).0, 400);
+    reload["params"].as_object_mut().unwrap().remove("packages");
+    reload["params"].as_object_mut().unwrap().remove("loaded");
+    assert_eq!(ask(&wire, Some(&bearer), &reload).0, 400);
+    // Every nvidia package held on example-gpu (gpumonitor's src/driver_fixtures/showhold.txt).
+    let held = json!([
+        "libnvidia-cfg1-580-server",
+        "libnvidia-common-580-server",
+        "libnvidia-compute-580-server",
+        "libnvidia-decode-580-server",
+        "libnvidia-egl-wayland1",
+        "libnvidia-encode-580-server",
+        "libnvidia-extra-580-server",
+        "libnvidia-fbc1-580-server",
+        "libnvidia-gl-580-server",
+        "libnvidia-ml-dev",
+        "nvidia-compute-utils-580-server",
+        "nvidia-cuda-dev",
+        "nvidia-cuda-gdb",
+        "nvidia-cuda-toolkit",
+        "nvidia-cuda-toolkit-doc",
+        "nvidia-dkms-580-server",
+        "nvidia-driver-580-server",
+        "nvidia-firmware-580-server-580.196.07",
+        "nvidia-kernel-common-580-server",
+        "nvidia-kernel-source-580-server",
+        "nvidia-opencl-dev",
+        "nvidia-profiler",
+        "nvidia-utils-580-server",
+        "nvidia-visual-profiler",
+        "xserver-xorg-video-nvidia-580-server"
+    ]);
+    let mut all_held = packages(held);
+    all_held["op"] = json!("0000000000000000000000000000b002");
+    let (status, reply) = ask(&wire, Some(&bearer), &all_held);
+    assert_eq!(status, 200, "{reply}");
+    // The upgrade's loaded version is optional.
+    let mut unloaded = with(&["params", "loaded"], Value::Null);
+    unloaded["op"] = json!("0000000000000000000000000000b001");
+    assert_eq!(ask(&wire, Some(&bearer), &unloaded).0, 200);
+
+    // The fixture's asks are saved as the CLI reads them, the service from the token.
+    let shared: Value =
+        serde_json::from_str(include_str!("../../../../fixtures/inbox-ask.json")).unwrap();
+    let mut ids = Vec::new();
+    for body in &asks {
+        let (status, reply) = ask(&wire, Some(&bearer), body);
+        assert_eq!(status, 200, "{reply}");
+        ids.push(reply["id"].clone());
+    }
+    // The same op again is the same item; another body or another service under it is refused.
+    for (body, id) in asks.iter().zip(&ids) {
+        let (status, reply) = ask(&wire, Some(&bearer), body);
+        assert_eq!((status, &reply["id"]), (200, id));
+    }
+    // The documented request body is accepted as written.
+    let docs = include_str!("../../../../docs/feeds.md");
+    let row = docs
+        .lines()
+        .find(|line| line.starts_with("| `POST /api/oracle/ask`"))
+        .unwrap();
+    let example: Value =
+        serde_json::from_str(row.split('`').find(|part| part.starts_with('{')).unwrap()).unwrap();
+    assert_eq!(ask(&wire, Some(&bearer), &example).0, 200);
+
+    let mut changed = good.clone();
+    changed["params"]["candidate"] = json!("580.211.02");
+    assert_eq!(ask(&wire, Some(&bearer), &changed).0, 409);
+    let other = format!("Bearer {OTHER_TOKEN}");
+    assert_eq!(ask(&wire, Some(&other), &good).0, 409);
+
+    let (status, inbox) = wire.request(Ipv4Addr::LOCALHOST, "GET", "/api/oracle/inbox?after=0", "");
+    assert_eq!(status, 200);
+    let served: Vec<Value> = inbox["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|item| ids.contains(&item["id"]))
+        .map(|item| {
+            let mut item = item.clone();
+            item["id"] = Value::Null;
+            item["t"] = Value::Null;
+            item
+        })
+        .collect();
+    let expected: Vec<Value> = shared["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| {
+            let mut item = item.clone();
+            item["id"] = Value::Null;
+            item["t"] = Value::Null;
+            item
+        })
+        .collect();
+    assert_eq!(served, expected);
+
+    // The page sees the key and template, not the params.
+    let view = wire.request(Ipv4Addr::LOCALHOST, "GET", "/api/feeds", "").1;
+    let rows: Vec<Value> = view["oracle"]["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|row| ids.contains(&row["id"]))
+        .map(|row| {
+            json!([
+                row["kind"],
+                row["target"],
+                row["action"],
+                row["state"],
+                row["decided"]
+            ])
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            json!([
+                "ask",
+                "driver-watch:example-gpu:update:580.211.01",
+                "gpu-driver-upgrade",
+                "asked",
+                false
+            ]),
+            json!([
+                "ask",
+                "driver-watch:example-gpu:reload:580.95.05-580.196.07",
+                "gpu-driver-reload",
+                "asked",
+                false
+            ]),
+        ]
+    );
+    assert!(
+        !view["oracle"]
+            .to_string()
+            .contains("nvidia-driver-580-server")
+    );
+}
+
+#[test]
+fn a_service_waits_with_at_most_ten_undecided_asks() {
+    let dir = Data(std::env::temp_dir().join(format!("ai-console-ask-cap-{}", std::process::id())));
+    let clock = Arc::new(AtomicI64::new(
+        parse_rfc3339("2026-11-27T06:08:00Z").unwrap(),
+    ));
+    let wire = ask_console(&dir.0, &clock);
+    let mut feed: Value =
+        serde_json::from_str(include_str!("../../../../fixtures/projects.json")).unwrap();
+    feed["capabilities"] = json!(["cancel", "ask"]);
+    assert_eq!(publish_projects(&wire, &feed), 204);
+    let bearer = format!("Bearer {ASK_TOKEN}");
+    let body = |n: u32| {
+        let mut body = posted_asks()[0].clone();
+        body["op"] = json!(format!("{n:032x}"));
+        body["key"] = json!(format!("driver-watch:example-gpu:update:580.{n}"));
+        body
+    };
+    let mut saved = Vec::new();
+    for n in 1..=10 {
+        let (status, reply) = ask(&wire, Some(&bearer), &body(n));
+        assert_eq!(status, 200, "{reply}");
+        saved.push(reply);
+    }
+    let (status, reply) = ask(&wire, Some(&bearer), &body(11));
+    assert_eq!(status, 429, "{reply}");
+    assert!(
+        reply["error"]
+            .as_str()
+            .unwrap()
+            .contains("10 undecided asks")
+    );
+    // A repeat of a saved op is still answered, and another service has its own room.
+    assert_eq!(ask(&wire, Some(&bearer), &body(1)).0, 200);
+    assert_eq!(
+        ask(&wire, Some(&format!("Bearer {OTHER_TOKEN}")), &body(12)).0,
+        200
+    );
+    // Once the CLI decides one, the service may ask again.
+    feed["inbox_results"] = json!([{"id": saved[0]["id"], "op": saved[0]["op"],
+        "outcome": "applied", "reason": null, "rev": 1}]);
+    assert_eq!(publish_projects(&wire, &feed), 204);
+    assert_eq!(ask(&wire, Some(&bearer), &body(11)).0, 200);
+    assert_eq!(ask(&wire, Some(&bearer), &body(13)).0, 429);
 }

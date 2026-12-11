@@ -1,0 +1,49 @@
+{
+  "schema_version": 2,
+  "at": "2026-11-17T08:00:00Z",
+  "watcher": {"version": "0.1.0", "seen_at": "2026-11-17T08:00:00Z"},
+  "results": {},
+  "procedures": [
+    {
+      "name": "sample-root", "title": "Sample root", "first": "call", "proposals": [],
+      "nodes": [
+        {"id": "call", "title": "Call a child", "kind": "act", "step_kind": "start-procedure", "hash": "a1", "disabled": false,
+          "child": {"procedure": "sample-child"}},
+        {"id": "dynamic", "title": "Choose a child later", "kind": "act", "step_kind": "start-procedure", "hash": "a2", "disabled": false,
+          "child": {"procedure": null}},
+        {"id": "missing", "title": "Child outside this feed", "kind": "act", "step_kind": "start-procedure", "hash": "a3", "disabled": false,
+          "child": {"procedure": "absent-sample"}},
+        {"id": "legacy", "title": "Child with old metadata", "kind": "act", "step_kind": "start-procedure", "hash": "a4", "disabled": false},
+        {"id": "done", "title": "Done", "kind": "done", "disabled": false}
+      ],
+      "edges": [
+        {"from": "call", "to": "dynamic", "when": "ok"},
+        {"from": "dynamic", "to": "missing", "when": "ok"},
+        {"from": "missing", "to": "legacy", "when": "ok"},
+        {"from": "legacy", "to": "done", "when": "ok"}
+      ]
+    },
+    {
+      "name": "sample-child", "title": "Sample child", "first": "next", "proposals": [],
+      "nodes": [
+        {"id": "next", "title": "Call a nested child", "kind": "act", "step_kind": "start-procedure", "hash": "b1", "disabled": false,
+          "child": {"procedure": "sample-nested"}},
+        {"id": "back", "title": "Back to the root", "kind": "act", "step_kind": "start-procedure", "hash": "b2", "disabled": false,
+          "child": {"procedure": "sample-root"}},
+        {"id": "done", "title": "Done", "kind": "done", "disabled": false}
+      ],
+      "edges": [
+        {"from": "next", "to": "back", "when": "ok"},
+        {"from": "back", "to": "done", "when": "ok"}
+      ]
+    },
+    {
+      "name": "sample-nested", "title": "Sample nested child", "first": "read", "proposals": [],
+      "nodes": [
+        {"id": "read", "title": "Read input", "kind": "check", "hash": "c1", "disabled": false},
+        {"id": "done", "title": "Done", "kind": "done", "disabled": false}
+      ],
+      "edges": [{"from": "read", "to": "done", "when": "ok"}]
+    }
+  ]
+}

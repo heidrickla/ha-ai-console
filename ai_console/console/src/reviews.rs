@@ -267,11 +267,10 @@ struct NewestPush {
     minor: i64,
 }
 
-/// One row of `api/repos`. `newest_push` must be present: null is a repo with no push yet, and
-/// a missing one (or missing counts) is a forge-review too old to read, never an all-clear.
+/// One row of `api/repos`. Keep its name for the history filter regardless of coverage.
 struct RepoRow {
     name: String,
-    newest_push: Option<NewestPush>,
+    active_push: Option<NewestPush>,
 }
 
 impl RepoRow {
@@ -281,6 +280,7 @@ impl RepoRow {
             .ok_or("a forge-review repos row has no name")?
             .to_string();
         let lacks = |field: &str| format!("forge-review's repos row for {name} lacks {field}");
+        // A missing field indicates an incomplete reply, while null means no push has run.
         let newest_push = match row.get("newest_push").ok_or_else(|| lacks("newest_push"))? {
             Value::Null => None,
             push => {
@@ -305,15 +305,17 @@ impl RepoRow {
                 })
             }
         };
-        Ok(RepoRow { name, newest_push })
+        let covered = row["covered"].as_bool().ok_or_else(|| lacks("covered"))?;
+        let opt_out = row["opt_out"].as_bool().ok_or_else(|| lacks("opt_out"))?;
+        let active_push = newest_push.filter(|_| covered && !opt_out);
+        Ok(RepoRow { name, active_push })
     }
 }
 
-/// One read of forge-review into the `reviews` feed. The tiles hold each repo's gate state from
-/// the repos list, which carries each repo's newest push however long ago with its counts, and
-/// for a blocked one the gate's own blocking list (the counts hold every open finding, context
-/// ones too). A
-/// failure stays with the feed as its error and leaves the last reading in place.
+/// One read of forge-review into the `reviews` feed. The tiles use the newest push for each
+/// covered repo that has not opted out. For blocked pushes, read the gate's blocking list
+/// because the push counts also include context findings. On failure, retain the last reading
+/// and publish the error.
 pub fn pull(app: &App) {
     // A token not set is the feed's unconfigured state, which /api/feeds serves; nothing failed.
     if app.reviews().unset().is_some() {
@@ -327,7 +329,7 @@ pub fn pull(app: &App) {
             .collect::<Result<Vec<_>, _>>()
             .map_err(|why| Failure(502, why))?;
         let mut blocking = Vec::new();
-        for newest in repos.iter().filter_map(|r| r.newest_push.as_ref()) {
+        for newest in repos.iter().filter_map(|r| r.active_push.as_ref()) {
             if newest.outcome == "blocked" {
                 blocking.push(blocking_in(app, newest.id)?);
             }
@@ -372,10 +374,8 @@ fn clip(v: &Value, max: usize) -> Value {
     })
 }
 
-/// The tiles' figures from each repo's newest push and its counts (`blocking` holds the
-/// blocking-list length of each blocked one), the repo names for the page's filter, the recent
-/// pushes with the fields the page shows, and the learning and advisory counts when forge-review
-/// offers them.
+/// Build active totals alongside the historical repo names and recent pushes. Include learning
+/// and advisory counts when forge-review offers them.
 fn feed_from(
     repos: &[RepoRow],
     blocking: &[usize],
@@ -384,7 +384,7 @@ fn feed_from(
     advisories: Option<&[Value]>,
 ) -> Value {
     let (mut minor, mut minor_repos, mut incomplete) = (0, 0, 0);
-    for newest in repos.iter().filter_map(|r| r.newest_push.as_ref()) {
+    for newest in repos.iter().filter_map(|r| r.active_push.as_ref()) {
         incomplete += i64::from(newest.outcome == "incomplete");
         minor += newest.minor;
         minor_repos += i64::from(newest.minor > 0);
@@ -425,7 +425,10 @@ fn feed_from(
             "candidates": states(rows, "candidate"), "active": states(rows, "active"),
         })),
         "advisories": advisories.map(|rows| {
-            let open: Vec<&Value> = rows.iter().filter(|a| a["state"] != "fixed").collect();
+            let open: Vec<&Value> = rows
+                .iter()
+                .filter(|a| matches!(a["state"].as_str(), Some("open" | "fix-requested")))
+                .collect();
             json!({
                 "open": open.len(),
                 "major": open.iter().filter(|a| matches!(a["severity"].as_str(), Some("major" | "critical"))).count(),

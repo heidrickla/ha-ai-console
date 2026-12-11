@@ -97,6 +97,88 @@ fn the_feed_from_the_live_answers_counts_candidates_and_never_holds_the_token() 
 }
 
 #[test]
+fn the_advisory_tile_counts_open_and_fix_requested_findings() {
+    let mut routes = answers(&["/api/repos", "/api/pushes"]);
+    let advisories = json!([
+        {"state": "open", "severity": "minor"},
+        {"state": "fix-requested", "severity": "major"},
+        {"state": "open", "severity": "critical"},
+        {"state": "fixed", "severity": "major"},
+        {"state": "historical", "severity": "critical"},
+    ]);
+    routes.insert("/api/advisories".into(), (401, advisories.to_string()));
+    let up = upstream(routes, TOKEN);
+    let r = review_rig("reviews-advisories", &up.base, TOKEN);
+    pull(&r.app);
+    assert_eq!(
+        feeds(&r)["feeds"]["reviews"]["data"]["advisories"],
+        json!({"open": 3, "major": 2})
+    );
+}
+
+#[test]
+fn only_covered_repositories_that_have_not_opted_out_contribute_to_active_totals() {
+    let all = fixture_json("forge-review.json");
+    let mut repos = all["/api/repos"].as_array().unwrap().clone();
+    let mut recent = all["/api/pushes"].as_array().unwrap().clone();
+    let mut retired = recent.iter().find(|p| p["id"] == 3).unwrap().clone();
+    retired["repo"] = json!("retired");
+    retired["counts"]["minor"] = json!(15);
+    let mut opted_out = retired.clone();
+    opted_out["id"] = json!(100);
+    opted_out["repo"] = json!("opted-out");
+    opted_out["outcome"] = json!("incomplete");
+    repos.extend([
+        json!({"name": "retired", "covered": false, "opt_out": false, "newest_push": newest_of(&retired)}),
+        json!({"name": "opted-out", "covered": true, "opt_out": true, "newest_push": newest_of(&opted_out)}),
+    ]);
+    recent.retain(|p| p["id"] != 3);
+    recent.extend([retired, opted_out]);
+    let up = upstream(
+        [
+            ("/api/repos".into(), (401, json!(repos).to_string())),
+            ("/api/pushes".into(), (401, json!(recent).to_string())),
+            (
+                "/api/pushes/3".into(),
+                (401, all["/api/pushes/3"].to_string()),
+            ),
+        ]
+        .into_iter()
+        .collect(),
+        TOKEN,
+    );
+    let r = review_rig("reviews-active-coverage", &up.base, TOKEN);
+    pull(&r.app);
+    let f = feeds(&r);
+    let feed = &f["feeds"]["reviews"];
+    assert!(feed["error"].is_null(), "{feed}");
+    let data = &feed["data"];
+    assert_eq!(
+        data["totals"],
+        json!({
+            "blocking": 0, "blocking_repos": 0, "minor": 1, "minor_repos": 1, "incomplete": 0,
+        })
+    );
+    for repo in ["retired", "opted-out"] {
+        assert!(data["repos"].as_array().unwrap().contains(&json!(repo)));
+        assert!(
+            data["pushes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|p| p["repo"] == repo)
+        );
+    }
+    assert!(
+        !up.seen
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|l| l.starts_with("GET /api/pushes/3 "))
+    );
+}
+
+#[test]
 fn the_blocking_tile_counts_the_gate_s_blocking_findings_not_context_ones() {
     let all = fixture_json("forge-review.json");
     let mut summary = all["/api/pushes"]
@@ -119,7 +201,7 @@ fn the_blocking_tile_counts_the_gate_s_blocking_findings_not_context_ones() {
             "/api/repos".to_string(),
             (
                 401,
-                json!([{"name": "forge-review", "newest_push": newest_of(&summary)}]).to_string(),
+                json!([covered_repo("forge-review", newest_of(&summary))]).to_string(),
             ),
         ),
         (
@@ -152,8 +234,12 @@ fn newest_of(push: &Value) -> Value {
     })
 }
 
+fn covered_repo(name: &str, newest_push: Value) -> Value {
+    json!({"name": name, "covered": true, "opt_out": false, "newest_push": newest_push})
+}
+
 #[test]
-fn a_repos_row_without_its_newest_push_or_counts_fails_the_pull_by_name() {
+fn a_repos_row_without_its_newest_push_counts_or_coverage_fails_the_pull_by_name() {
     let all = fixture_json("forge-review.json");
     let passed = all["/api/pushes"]
         .as_array()
@@ -179,6 +265,14 @@ fn a_repos_row_without_its_newest_push_or_counts_fails_the_pull_by_name() {
         (
             json!({"name": "no-outcome", "newest_push": {"id": 9, "counts": passed["counts"]}}),
             "outcome",
+        ),
+        (
+            json!({"name": "no-coverage", "opt_out": false, "newest_push": null}),
+            "covered",
+        ),
+        (
+            json!({"name": "bad-opt-out", "covered": true, "opt_out": "false", "newest_push": null}),
+            "opt_out",
         ),
     ] {
         let name = row["name"].as_str().unwrap().to_string();
@@ -207,10 +301,7 @@ fn a_repos_row_without_its_newest_push_or_counts_fails_the_pull_by_name() {
     let routes = [
         (
             "/api/repos".to_string(),
-            (
-                401,
-                json!([{"name": "quiet", "newest_push": null}]).to_string(),
-            ),
+            (401, json!([covered_repo("quiet", Value::Null)]).to_string()),
         ),
         ("/api/pushes".to_string(), (401, json!([]).to_string())),
     ]
@@ -233,9 +324,9 @@ fn a_blocked_repo_counts_with_no_per_repo_push_calls() {
         (
             "/api/repos",
             json!([
-                {"name": "forge-review", "newest_push": newest_of(blocked)},
-                {"name": "ha-management", "newest_push": newest_of(passed)},
-                {"name": "quiet", "newest_push": null},
+                covered_repo("forge-review", newest_of(blocked)),
+                covered_repo("ha-management", newest_of(passed)),
+                covered_repo("quiet", Value::Null),
             ]),
         ),
         ("/api/pushes", json!([passed])),
@@ -269,10 +360,13 @@ fn a_repo_with_minors_outside_any_recent_window_still_counts() {
     let routes = [
         (
             "/api/repos",
-            json!([{"name": "quiet", "newest_push": {
-                "id": 2, "outcome": "passed", "git_ref": "refs/heads/main", "head": "abc",
-                "created_at": "2026-11-01T00:00:00Z", "counts": counts,
-            }}]),
+            json!([covered_repo(
+                "quiet",
+                json!({
+                    "id": 2, "outcome": "passed", "git_ref": "refs/heads/main", "head": "abc",
+                    "created_at": "2026-11-01T00:00:00Z", "counts": counts,
+                })
+            )]),
         ),
         ("/api/pushes", json!([])),
     ]

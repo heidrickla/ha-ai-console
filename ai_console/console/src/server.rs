@@ -12,7 +12,7 @@ use std::time::Duration;
 use bytes::Bytes;
 use http_body_util::{BodyExt, Full, Limited};
 use hyper::body::Incoming;
-use hyper::header::{CONTENT_LENGTH, CONTENT_TYPE, HeaderValue, TRANSFER_ENCODING};
+use hyper::header::{AUTHORIZATION, CONTENT_LENGTH, CONTENT_TYPE, HeaderValue, TRANSFER_ENCODING};
 use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper::{HeaderMap, Request, Response};
@@ -24,7 +24,7 @@ use tokio::sync::Semaphore;
 
 use crate::app::{App, CHECK_USER_TESTS_ONLY, MAX_BODY, Reply};
 use crate::management;
-use crate::oracle::{self, Action as OracleAction};
+use crate::oracle::{self, Action as OracleAction, Sender as OracleSender};
 use crate::procedure::{self, Action as ProcedureAction};
 use crate::reviews;
 
@@ -217,7 +217,6 @@ fn declared_length(headers: &HeaderMap) -> Option<usize> {
 }
 
 const INGRESS_GATEWAY: Ipv4Addr = Ipv4Addr::new(172, 30, 32, 2);
-const INGRESS_REQUIRED: &str = "Open AI Console through Home Assistant to make changes.";
 
 fn ingress(remote: IpAddr, headers: &HeaderMap) -> bool {
     remote == INGRESS_GATEWAY
@@ -241,6 +240,9 @@ fn ingress_display_name(remote: IpAddr, headers: &HeaderMap) -> Option<String> {
         .map(str::to_owned)
 }
 
+const SERVICE_TOKEN_REQUIRED: &str =
+    "A service token is required: Authorization: Bearer <token> from service_tokens";
+
 const OWNER_REQUIRED: &str = "Only the owner can change procedures. Set owner_user_id in the add-on options to your Home Assistant user id.";
 
 /// The Home Assistant user behind an ingress request. Trusted only on a request that passed
@@ -255,7 +257,10 @@ fn ingress_user_id(headers: &HeaderMap) -> Option<&str> {
 
 fn ingress_write_head(limit: usize, writable: bool, headers: &HeaderMap) -> Result<(), Reply> {
     if !writable {
-        return Err(Reply::json(403, &json!({"error": INGRESS_REQUIRED})));
+        return Err(Reply::json(
+            403,
+            &json!({"error": management::INGRESS_REQUIRED}),
+        ));
     }
     let json_type = headers
         .get(CONTENT_TYPE)
@@ -300,6 +305,22 @@ async fn answer(
     let oracle = OracleAction::route(&method, req.uri().path());
     let review = reviews::route(&method, req.uri().path());
     let procedure = ProcedureAction::route(&method, req.uri().path());
+    // A service route is authorized by its token alone; ingress grants it nothing.
+    let service = match oracle.filter(|action| action.by_service()) {
+        Some(_) => {
+            let authorization = req
+                .headers()
+                .get(AUTHORIZATION)
+                .and_then(|v| v.to_str().ok());
+            match app.service(authorization) {
+                Some(name) => Some(name.to_owned()),
+                None => {
+                    return response(Reply::json(401, &json!({"error": SERVICE_TOKEN_REQUIRED})));
+                }
+            }
+        }
+        None => None,
+    };
     let route_limit = route
         .map(|r| r.body_limit)
         .or(oracle.map(|_| oracle::BODY_LIMIT))
@@ -307,12 +328,15 @@ async fn answer(
         .or(procedure.map(|_| procedure::BODY_LIMIT));
     if let Some(limit) = route_limit {
         if limit > 0
-            && let Err(refusal) = ingress_write_head(limit, writable, req.headers())
+            && let Err(refusal) =
+                ingress_write_head(limit, writable || service.is_some(), req.headers())
         {
             return response(refusal);
         }
         let user = ingress_user_id(req.headers());
-        if limit > 0 && app.is_check_user(user) {
+        if service.is_some() {
+            // A service is no Home Assistant user: the owner and check-user rules do not apply.
+        } else if limit > 0 && app.is_check_user(user) {
             // The op of an act is in its body, so procedure_write refuses a check user's other ops.
             if !matches!(procedure, Some(ProcedureAction::Act)) {
                 return response(Reply::json(403, &json!({"error": CHECK_USER_TESTS_ONLY})));
@@ -361,11 +385,14 @@ async fn answer(
                 &target,
                 &body,
                 writable,
-                INGRESS_REQUIRED,
+                writable && app.is_owner(ha_user.as_deref()),
                 display_name.as_deref(),
             )
         } else if let Some(action) = oracle {
-            app.oracle_write(action, &body)
+            let sender = service
+                .as_deref()
+                .map_or(OracleSender::Lewis, OracleSender::Service);
+            app.oracle_write(action, sender, &body)
         } else if let Some(action) = procedure {
             app.procedure_write(action, ha_user.as_deref().unwrap_or_default(), &body)
         } else if let Some(review) = review {

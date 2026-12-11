@@ -1,0 +1,47 @@
+{
+  "head": "1111111111111111111111111111111111111111",
+  "base": "5f1c0d7a2b9e4c8d3a6f1e0b7c4d9a2e8f3b6c1d0a7e4f9b2c5d8a1e6f3b0c7d",
+  "versions": [
+    {
+      "commit": "1111111111111111111111111111111111111111",
+      "at": "2026-11-16T08:00:30Z",
+      "subject": "Use the new sample input",
+      "sha256": "5f1c0d7a2b9e4c8d3a6f1e0b7c4d9a2e8f3b6c1d0a7e4f9b2c5d8a1e6f3b0c7d",
+      "diff": "",
+      "truncated": false,
+      "args": {}
+    },
+    {
+      "commit": "2222222222222222222222222222222222222222",
+      "at": "2026-11-15T08:00:30Z",
+      "subject": "Offer an explicit sample choice",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "diff": "-title = \"New sample\"\n+title = \"<input data-untrusted-diff>\"",
+      "truncated": true,
+      "args": {
+        "sample": {
+          "type": "string",
+          "help": "Choose the synthetic record to use.",
+          "choices": ["alpha", "beta"]
+        }
+      }
+    },
+    {
+      "commit": "3333333333333333333333333333333333333333",
+      "at": "2026-11-14T08:00:30Z",
+      "subject": "Archive the older format",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "diff": "+old_format = true",
+      "truncated": false
+    },
+    {
+      "commit": "4444444444444444444444444444444444444444",
+      "at": "2026-11-13T08:00:30Z",
+      "subject": "Add the first sample",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "diff": "+title = \"First sample\"",
+      "truncated": false,
+      "args": {}
+    }
+  ]
+}

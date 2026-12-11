@@ -154,3 +154,61 @@ fn check_user_ids_are_a_list_of_one_word_ids_and_default_to_none() {
         assert!(e.contains("check_user_ids"), "{bad}: {e}");
     }
 }
+
+#[test]
+fn service_tokens_name_their_service_and_never_print() {
+    let token = "fixture-test-only-value-0000";
+    let o = parse(
+        Some(&format!(
+            r#"{{"service_tokens":[" driver-watch={token} ","loops=other-0123456789abcdef01234"]}}"#
+        )),
+        "",
+    )
+    .unwrap();
+    let tokens = &o.service_tokens;
+    assert_eq!(
+        tokens.service(Some(&format!("Bearer {token}"))),
+        Some("driver-watch")
+    );
+    assert_eq!(
+        tokens.service(Some(&format!("bearer {token}"))),
+        Some("driver-watch")
+    );
+    assert_eq!(
+        tokens.service(Some("Bearer other-0123456789abcdef01234")),
+        Some("loops")
+    );
+    for refused in [
+        None,
+        Some(""),
+        Some(token),
+        Some("Bearer"),
+        Some("Bearer tok-0123456789abcdef012345678"),
+        Some("Basic tok-0123456789abcdef0123456789"),
+    ] {
+        assert_eq!(tokens.service(refused), None, "{refused:?}");
+    }
+    assert!(!format!("{o:?}").contains(token));
+    assert!(format!("{o:?}").contains("driver-watch"));
+    assert!(parse(None, "").unwrap().service_tokens.is_empty());
+    for bad in [
+        r#""driver-watch""#.to_string(),
+        format!(r#""Driver-Watch={token}""#),
+        format!(r#""={token}""#),
+        format!(r#""{}={token}""#, "a".repeat(51)),
+        r#""driver-watch=short""#.to_string(),
+        format!(r#""driver-watch={token} x""#),
+        format!(r#""a={token}","b={token}""#),
+        format!(r#""a={token}","a=x{token}""#),
+        "7".to_string(),
+    ] {
+        let e = parse(Some(&format!(r#"{{"service_tokens":[{bad}]}}"#)), "").unwrap_err();
+        assert!(e.contains("service_tokens"), "{bad}: {e}");
+        assert!(!e.contains(token), "{e}");
+    }
+    assert!(
+        parse(Some(r#"{"service_tokens":"a=b"}"#), "")
+            .unwrap_err()
+            .contains("service_tokens")
+    );
+}

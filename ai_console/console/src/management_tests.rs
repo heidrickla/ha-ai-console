@@ -30,7 +30,7 @@ fn call(app: &App, path: &str, value: Option<Value>) -> Reply {
         &target,
         value.unwrap_or_default().to_string().as_bytes(),
         true,
-        "",
+        false,
         None,
     )
 }
