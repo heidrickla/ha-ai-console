@@ -1,6 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.29.0
+
+- A service ask takes any host name of lowercase letters, digits, `.`, `_` and `-`; the oracle CLI decides which hosts its templates reach.
+- Keep the last good reading when charge components disagree with the cycle or request total.
+- Keep API credits visible on the Quotas page when the model proxy is off, lacks a key or has yet to report.
+- Stalled steps show when the broker accepted the notice or why the owner could not be notified.
+- Filter projects by status and search across cards and steps. The shared theme distinguishes active work, dependencies, hard blocks and skipped steps, with separate burn colors for Codex, Claude and Antigravity.
+- Hide resolved questions after seven days. Keep unfinished actions visible and move delivery errors for older decisions to Earlier delivery notices.
+- Review pushes with their findings in Recent reviews and follow advisories in Security Watch. All open includes pending fix requests. Older links still work.
+- Browse registered models by account in Request Tester. See login, harness and usage restrictions before sending a request.
+- Show cloud provider calls alongside quota and availability. API budget views show usage-priced charges, amounts booked at reserve, unclassified charges, balance adjustments, and active reservations.
+- Documentation and the option description name the owner instead of a person, and the screenshots are retaken from the fixture driver.
 
 ## 0.28.0
 
@@ -8,7 +19,7 @@
 - Browse historical Security Watch findings. Active review totals count repositories with review coverage.
 - Tolerate a publisher that has not sent its first feed during the Console startup checks.
 
-- A registered service can file a question for the owner using a fixed template: `POST /api/oracle/ask` with `Authorization: Bearer <token>` from the new option `service_tokens` (`name=token` entries). The body names `gpu-driver-upgrade` or `gpu-driver-reload` with params that are checked before saving (host `example-gpu`, nvidia package names, version strings, a key), never question or command text. The item joins the oracle inbox as `kind: "ask"` under the token's name, and the oracle CLI files the template's run question. Without a token, or with another one, the request gets 401; a token answers and controls nothing. The console takes an ask only once the oracle CLI's feed lists the `ask` capability. Package names are hyphen-separated words that end in a letter or digit (a dotted version only as a whole word), so none is an apt action, and a service with 10 undecided asks gets 429 for another.
+- A service can ask the owner a question from a fixed template: `POST /api/oracle/ask` with `Authorization: Bearer <token>` from the new option `service_tokens` (`name=token` entries). The body names `gpu-driver-upgrade` or `gpu-driver-reload` with params that are checked before saving (the one GPU host the templates reach, nvidia package names, version strings, a key), never question or command text. The item joins the oracle inbox as `kind: "ask"` under the token's name, and the oracle CLI files the template's run question. Without a token, or with another one, the request gets 401; a token answers and controls nothing. The console takes an ask only once the oracle CLI's feed lists the `ask` capability. Package names are hyphen-separated words that end in a letter or digit (a dotted version only as a whole word), so none is an apt action, and a service with 10 undecided asks gets 429 for another.
 
 ## 0.27.0
 
@@ -128,13 +139,13 @@
 
 ## 0.10.0
 
-- Run the command: a question that asks Lewis to run one command on the workstation shows the command, who it runs as (the configured user, or root with a passkey) and a Copy button, with Run the command and Not now as its options. Run the command sends the plain answer; the oracle CLI runs only the command it stored, never text from the page. A root run opens the approval page in a popup and sends no answer from the console.
+- Run the command: a question that asks the owner to run one command on the workstation shows the command, who it runs as (the configured user, or root with a passkey) and a Copy button, with Run the command and Not now as its options. Run the command sends the plain answer; the oracle CLI runs only the command it stored, never text from the page. A root run opens the approval page in a popup and sends no answer from the console.
 - While the command runs the question stays among the current ones and says it is running on the workstation since when. A finished run shows a pill: Succeeded or Failed by its exit code, Rejected when the passkey was declined (nothing ran), or Not run when the request was refused, with the exit, duration, finish time, the reason and the last lines of output. The projects feed's question rows are checked for the `run` object's fields.
 
 ## 0.9.1
 
-- Waiting on Lewis counts the questions the feed has open or deferred, each once. A waiting step counts only through the open question its title names and is listed under it; a waiting step or a waiting project that names no open question no longer counts. Blocked steps are listed apart under Blocked with their notes and are not counted as waiting on Lewis. With the live feed of 2026-11-29 the card read 28 waiting for 6 open questions; it now reads 6.
-- A question whose answer is on its way still counts on Waiting on Lewis and on its project card until the oracle CLI records the answer, and says the answer is syncing; it no longer drops out of those counts while the Questions page and the Overview still count it.
+- Waiting on you counts the questions the feed has open or deferred, each once. A waiting step counts only through the open question its title names and is listed under it; a waiting step or a waiting project that names no open question no longer counts. Blocked steps are listed apart under Blocked with their notes and are not counted as waiting on you. With the live feed of 2026-11-29 the card read 28 waiting for 6 open questions; it now reads 6.
+- A question whose answer is on its way still counts on Waiting on you and on its project card until the oracle CLI records the answer, and says the answer is syncing; it no longer drops out of those counts while the Questions page and the Overview still count it.
 
 ## 0.9.0
 
@@ -165,7 +176,7 @@
 - The sidebar panel, the page title and the header read AI Console, and the read-only notice says to open AI Console through Home Assistant.
 - Work that is no longer wanted can be cancelled from the Projects page: each card has Cancel project and each step that is not done has Cancel. Each asks once in the page and takes an optional one-line reason (at most 200 characters), and goes through the inbox like the other controls, with its outcome on the card. A cancel closes the card or step and halts nothing: the oracle CLI sends the session that owns the card one stop notice, and when it cannot, the card still closes, and its Done row, or the cancelled step for a step cancel, says why the notice was not sent.
 - The Projects page no longer has a Halt button: no hook enforces a halt, so the button promised what nothing did. Pause, Resume and Note stay.
-- Done lists finished and cancelled work apart; a cancelled project and a cancelled step say who cancelled them and why. A cancelled step no longer counts as work and never waits on Lewis.
+- Done lists finished and cancelled work apart; a cancelled project and a cancelled step say who cancelled them and why. A cancelled step no longer counts as work and never waits on you.
 - The console offers a cancel only when the oracle CLI says it takes one: the projects feed's `capabilities` lists `cancel`. With a CLI that does not, the page shows no Cancel buttons and the server refuses a cancel with the reason.
 - A step cancel names the step by its position and its title, so a plan that repeats a title cancels the step that was clicked.
 - A cancel applies only to the card that was on the page when Confirm was pressed: its id, kind, owner and plan, registered cards' step titles included. If any of them has changed since, the cancel is refused with a reason that names what changed, and the card shows as it is now.
@@ -191,7 +202,7 @@
 
 ## 0.6.0
 
-- Projects shows blocked steps and projects with the reason, counts them in the Waiting on Lewis card, and shows a done project's completion summary.
+- Projects shows blocked steps and projects with the reason, counts them in the Waiting on you card, and shows a done project's completion summary.
 - The console works out whether each oracle request is pending from its own record and the oracle's ledger, and saves the board and the record together, so a restored backup or a refused feed no longer shows a stale state.
 - A click goes into a small outbox in the browser and is resent with the same key until the console confirms it, so a lost reply, a second click or a reload records it once. A refused request shows its reason on the card.
 - The console uses airgap-theme 1.2.1, whose scan sweep costs no GPU work while the page is idle.

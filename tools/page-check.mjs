@@ -268,7 +268,7 @@ const reconciled = (name, p) => check(`${name}: every control and live region is
 const chipState = (p, sel) => p.q(sel).map((b) => `${b.textContent}:${b.matches('.chips>button[aria-pressed="true"]') ? 'on' : 'off'}`).join();
 const clean = (name, p) => check(`${name}: every ARIA state and enumerated attribute is a valid token`, badAriaStates(p).length === 0, badAriaStates(p).slice(0, 3).join(' | ')) || check(`${name}: no NaN or undefined in any attribute`, badAttr(p).length === 0, badAttr(p).slice(0, 3).join(' | ')) || check(`${name}: no view or card failed to draw`, p.q('[data-error]').length === 0, p.q('[data-error]').map((e) => e.textContent).join(' | ')) || check(`${name}: no NaN, undefined or [object]`, !/NaN|undefined|null|\[object/.test(p.text()), p.text().match(/.{20}(NaN|undefined|\[object).{20}/)?.[0]);
 
-const namedFill = /^f-(ok|warn|bad|unk|cyan|amber|red|teal|violet|blue|pink|lime)$/;
+const namedFill = /^f-(ok|warn|bad|unk|cyan|amber|red|teal|violet|blue|pink|lime|working|dependency|pending|skipped|burn-(claude|codex|antigravity))$/;
 const fillNames = (p, sel) => p.q(sel).map((b) => b.className).join();
 function themedBars(name, p) {
   const segments = p.q('.bar, .seg > span');
@@ -282,7 +282,7 @@ function themedBars(name, p) {
 {
   check('theme: css linked before the page style', html.indexOf('href="airgap-theme/theme.css"') > 0 && html.indexOf('href="airgap-theme/theme.css"') < html.indexOf('<style>'));
   check('theme: script linked, relative', html.includes('src="airgap-theme/theme.js"'));
-  for (const f of ['theme.css', 'theme.js']) check(`theme: ${f} carries the airgap-theme 1.3.1 header`, /^\/\* airgap-theme 1\.3\.1\b/.test(readFileSync(join(theme, f), 'utf8')));
+  for (const f of ['theme.css', 'theme.js']) check(`theme: ${f} carries the airgap-theme 1.4.0 header`, /^\/\* airgap-theme 1\.4\.0\b/.test(readFileSync(join(theme, f), 'utf8')));
 }
 
 // Scenario 1: every feed present.
@@ -295,9 +295,10 @@ function themedBars(name, p) {
   check('landing: the Projects freshness strip shows cards, native quota and the procedure feeds', p.q('[data-fresh]').map((e) => e.dataset.fresh).join() === 'projects,antigravity,procedures,procedure-runs');
   await p.tab('usage');
   check('budget: above Calls and cost, under its summary line', p.q('#pagetop > *').map((e) => e.dataset.pageSummary || e.dataset.card).join() === 'usage,budget', p.q('#pagetop')[0]?.textContent);
-  check('budget strip shows spent and budget', /spent \$20\.43/.test(p.text()) && /budget \$170/.test(p.text()), p.text().slice(0, 300));
+  check('budget strip shows booked charges and budget', /booked \$20\.43/.test(p.text()) && /budget \$170/.test(p.text()), p.text().slice(0, 300));
   check('budget strip splits spend and reserve', fillNames(p, '#budget .seg b') === 'f-ok,f-violet');
   check('budget: every number is labelled', /reserved \$[\d.]+ for running jobs/.test(p.q('#budget')[0]?.textContent) && /left \$/.test(p.q('#budget')[0]?.textContent), p.q('#budget')[0]?.textContent);
+  check('budget: an older report shows booked and reserved without made-up component amounts', p.q('#budget [aria-label="Booked charge breakdown"]').length === 0);
   check('dark by default', p.doc.documentElement.dataset.theme === 'dark');
 
   await p.tab('usage');
@@ -329,7 +330,9 @@ function themedBars(name, p) {
   check('plans: a 5-hour window has no pace', p.q('[data-window="claude/5h/session"] [data-pace]').length === 0);
   check('plans: reset countdown is shown', /resets in 1h 59m/.test(p.q('[data-window="claude/5h/session"]')[0].textContent), p.q('[data-window="claude/5h/session"]')[0].textContent);
   check('plans: an old Codex reading is marked with its age', /reading 3h 00m old/.test(p.q('[data-window="codex/5h/primary"] [data-stale]')[0]?.textContent ?? ''), p.q('[data-window="codex/5h/primary"]')[0].textContent);
-  check('plans: stale usage and over-pace usage are amber', ['codex/5h/primary', 'claude/week/all-models'].every((key) => fillNames(p, `[data-window="${key}"] .bar b`) === 'f-warn'));
+  check('plans: preserve provider colors while flagging stale or over-pace readings in text',
+    ['codex/5h/primary', 'claude/week/all-models'].every((key) => fillNames(p, `[data-window="${key}"] .bar b`) === 'f-burn-' + key.split('/')[0] &&
+      p.q(`[data-window="${key}"] .when .t-warn`).length));
   themedBars('plans', p);
   check('plans: a fresh Claude reading is not marked', p.q('[data-window="claude/5h/session"] [data-stale]').length === 0);
   check('plans: the harness and drift cards moved to Health', p.q('[data-card=harness], [data-card=drift]').length === 0);
@@ -370,15 +373,16 @@ function themedBars(name, p) {
   await p.tab('providers');
   p.doc.querySelector('[data-win="24h"]').click();
   check('providers: only the selected window chip is highlighted', chipState(p, '[data-win]') === '5 min:off,1 h:off,24 h:on', chipState(p, '[data-win]'));
-  check('providers: a row per host and cloud provider', p.q('[data-route]').map((e) => e.dataset.route).join() === 'workstation,gpuhost,spare,openrouter,zai', p.q('[data-route]').map((e) => e.dataset.route).join());
+  check('providers: older bridge routes join one row per host and cloud provider', p.q('[data-route]').map((e) => e.dataset.route).join() === 'workstation,gpuhost,spare,cloud:openrouter,cloud:zai', p.q('[data-route]').map((e) => e.dataset.route).join());
   check('providers: host states', /ready/.test(p.q('[data-route=workstation]')[0].textContent) && /ceded to qwen3-embed/.test(p.q('[data-route=gpuhost]')[0].textContent) && /down/.test(p.q('[data-route=spare]')[0].textContent));
   check('providers: host load is calls in flight and context tokens', /1 in flight \(1 voice, 0 background\), 2,400 of 32.8K context tokens committed/.test(p.q('[data-route=workstation]')[0].textContent));
   const strips = p.q('[data-route] .seg');
   check('providers: a 30-slot strip per row', strips.length === 5 && strips.every((s) => s.children.length === 30));
-  check('providers: failed call colors the strip red', fillNames(p, '[data-route=openrouter] [data-call=failed] b') === 'f-bad');
+  check('providers: failed call colors the strip red', fillNames(p, '[data-route="cloud:openrouter"] [data-call=failed] b') === 'f-bad');
   themedBars('providers', p);
-  check('providers: usage against the daily limit', /38 of 50 requests/.test(p.q('[data-route=openrouter]')[0].textContent), p.q('[data-route=openrouter]')[0].textContent);
-  check('providers: success rate shown', /0%/.test(p.q('[data-route=openrouter]')[0].textContent) && /100%/.test(p.q('[data-route=workstation]')[0].textContent));
+  const openrouter = p.q('[data-route="cloud:openrouter"]')[0]?.textContent ?? '';
+  check('providers: usage against the daily limit', /38 of 50 requests/.test(openrouter), openrouter);
+  check('providers: success rate shown', /0%/.test(openrouter) && /100%/.test(p.q('[data-route=workstation]')[0].textContent));
   check('providers: one model in backoff with time left', p.q('[data-table=backoff] tbody tr').length === 1 && /24m 30s/.test(p.q('[data-table=backoff]')[0].textContent), p.q('[data-table=backoff]')[0]?.textContent + ' / ' + p.q('[data-card=backoff]')[0]?.textContent);
   clean('providers', p);
 
@@ -387,6 +391,102 @@ function themedBars(name, p) {
   check('theme toggle cycles light, Home Assistant default and back to dark, naming the next mode', cycle.join(' ') === 'light:HA default default:Dark theme dark:Light theme' && toggle.title === 'Switch to the light theme' && !toggle.hasAttribute('aria-pressed'));
   check('the theme adds its scan element', p.q('.scan').length === 1);
   check('no script errors', p.errors.length === 0, p.errors.join('\n'));
+  p.close();
+}
+
+{
+  const feeds = allFeeds();
+  const cloud = feeds.cloud.data;
+  Object.assign(cloud.providers.openrouter, { model_count: 3, routable_models: 1, blocked_models: 1 });
+  Object.assign(cloud.providers.zai, { model_count: 2, routable_models: 0, blocked_models: 2,
+    backoff_until: NOW_S + 300, backoff_reason: 'upstream 429' });
+  cloud.enabled.push('groq', 'nvidia');
+  cloud.providers.groq = { requests_today: 50, request_limit: 50, model_count: 2, routable_models: 0,
+    blocked_models: 2, backoff_until: NOW_S + 600, backoff_reason: 'account daily limit' };
+  cloud.providers.nvidia = { requests_today: 1, request_limit: 50, model_count: 2, routable_models: 0,
+    blocked_models: 2, credential_refused: true, backoff_until: null, backoff_reason: 'credential refused' };
+  feeds.health.data.hosts.push({ ...feeds.health.data.hosts[0], name: 'zai' });
+  const event = feeds.router.data.events[1];
+  feeds.router.data.events.push(
+    { ...event, id: 'cloud-current', route: 'cloud:openrouter', ok: true, status: 200 },
+    { ...event, id: 'cloud-sibling', route: 'cloud:zai', error: 'upstream failed',
+      attempts: [{ provider: 'zai', model: 'zai/test', status: 200, error: 'upstream failed', latency_ms: 300 }] },
+    { ...event, id: 'local-same-name', route: 'zai', ok: true, status: 200 },
+    { ...event, id: 'unknown-route', route: 'cloud:other' },
+  );
+  const p = await open(feeds, 'http://localhost/#providers/hosts');
+  p.doc.querySelector('[data-win="24h"]').click();
+  const row = (route) => p.q(`[data-route="${route}"]`)[0];
+  const counts = (route) => Array.from(row(route)?.cells ?? []).slice(3, 5).map((c) => c.textContent).join('/');
+  check('providers: old and current events join the same cloud row exactly once',
+    counts('cloud:openrouter') === '2/50%' && !row('openrouter') && /38 of 50 requests/.test(row('cloud:openrouter').textContent));
+  check('providers: quota and policy preserve the difference between partial and full backoff',
+    /1 of 3 models ready.*1 quota-blocked/.test(row('cloud:openrouter')?.textContent ?? '')
+    && /Provider in backoff.*2 quota-blocked/.test(row('cloud:zai')?.textContent ?? ''));
+  check('providers: account backoff and quota remain visible',
+    /account daily limit.*50 of 50 requests/.test(row('cloud:groq')?.textContent ?? '')
+    && /groq \(whole provider\).*account daily limit/.test(p.q('[data-table=backoff]')[0]?.textContent ?? ''));
+  check('providers: credential refusal remains visible without a retry deadline',
+    /Credential refused.*1 of 50 requests/.test(row('cloud:nvidia')?.textContent ?? '')
+    && !/nvidia \(whole provider\)/.test(p.q('[data-table=backoff]')[0]?.textContent ?? ''));
+  check('providers: same-named local and cloud routes keep independent metrics and unknown cloud routes stay visible',
+    counts('cloud:zai') === '1/0%' && counts('zai') === '1/100%' && counts('cloud:other') === '1/0%');
+  clean('providers current bridge', p);
+  p.close();
+}
+
+{
+  const feeds = allFeeds();
+  const m = feeds.meter.data;
+  Object.assign(m.cycle, { budget_usd: 50, spent_usd: 20, reserved_usd: 7 });
+  const basis = (usage, reserve, unknown) => ({ usage_priced_usd: usage, reserve_booked_usd: reserve, unclassified_usd: unknown });
+  m.cycle.charge_basis = { ...basis(12, 6, 3), adjustments_usd: -1 };
+  const record = m.records[0];
+  m.records = [
+    { ...record, id: 1, label: 'complete', status: 'settled', cost_usd: 2 },
+    { ...record, id: 2, label: 'incomplete', status: 'unpriced', cost_usd: 3 },
+    { ...record, id: 3, label: 'open', status: 'batch-open', cost_usd: 0, t_end: null },
+    { ...record, id: 4, label: 'ambiguous-batch', status: 'batch-settled', cost_usd: 5 },
+    { ...record, id: 5, label: 'mixed-batch', status: 'batch-settled', cost_usd: 5.75, charge_basis: basis(1.25, 3.5, 1) },
+    { ...record, id: 6, label: 'known-reserve', status: 'reserved', cost_usd: 0, reserved_usd: 4, t_end: null },
+    { ...record, id: 7, label: 'legacy-disconnect', status: 'client_closed', cost_usd: 1 },
+    { ...record, id: 8, label: 'legacy-stream-error', status: 'stream_error', cost_usd: 1 },
+    { ...record, id: 9, label: 'current-disconnect', status: 'client_closed', cost_usd: 1, charge_basis: basis(0, 0, 1) },
+  ];
+  feeds.proxy = present({ v: 1, at: NOW, credentials: [] });
+  const p = await open(feeds, 'http://localhost/#usage/calls', false,
+    { configured: true, key_set: true, stopped: null });
+  const booked = (label) => p.q('[data-table=records] tbody tr').find((r) => r.cells[2].textContent === label)?.cells[7].textContent;
+  check('meter: booked charges, active reserves, and available budget are separate',
+    /booked \$20\.00.*reserved \$7\.00.*left \$23\.00/.test(p.q('#budget')[0]?.textContent ?? ''));
+  check('meter: aggregate amounts are labelled as booked charges',
+    /booked/.test(p.q('[data-page-summary=usage]')[0]?.textContent ?? '')
+    && /Booked charges by model/.test(p.q('[data-card=cost]')[0]?.textContent ?? ''));
+  check('meter: show the basis of recorded amounts without inventing a per-request active reserve',
+    /\$2\.00.*From reported usage/.test(booked('complete') ?? '')
+    && /\$3\.00.*Booked at reserve/.test(booked('incomplete') ?? '')
+    && booked('open') === 'Reserved'
+    && booked('ambiguous-batch') === '$5.00');
+  const basisSelector = '[aria-label="Booked charge breakdown"]';
+  const cycleBreakdown = /Usage-priced \$12\.00.*Booked at reserve \$6\.00.*Unclassified \$3\.00.*Adjustments -\$1\.00/;
+  check('meter: the billing cycle shows reported components and signed adjustments',
+    cycleBreakdown.test(p.q('#budget ' + basisSelector)[0]?.textContent ?? ''));
+  check('meter: a mixed batch shows amounts by basis and an open row shows its actual reserve',
+    /\$5\.75.*Usage-priced \$1\.25.*Booked at reserve \$3\.50.*Unclassified \$1\.00/.test(booked('mixed-batch') ?? '')
+    && booked('known-reserve') === 'Reserved $4.00');
+  check('meter: ambiguous streamed costs use the producer basis when available',
+    booked('legacy-disconnect') === '$1.00' && booked('legacy-stream-error') === '$1.00'
+    && /\$1\.00.*Unclassified \$1\.00/.test(booked('current-disconnect') ?? ''));
+  const scrollRegion = p.q('[role=region][aria-label="Request records"]')[0];
+  scrollRegion?.focus();
+  check('meter: the named records table can receive keyboard focus',
+    p.doc.activeElement === scrollRegion && scrollRegion.querySelector('table')?.getAttribute('aria-label') === 'Metered request records');
+  await p.tab('quota');
+  check('meter: credits summary uses the same booked, reserved and available amounts',
+    /\$23\.00.*booked \$20\.00.*reserved \$7\.00/.test(p.q('[data-summary=api-credits]')[0]?.textContent ?? ''));
+  check('meter: the credits summary shows the same charge components',
+    cycleBreakdown.test(p.q('[data-summary=api-credits] ' + basisSelector)[0]?.textContent ?? ''));
+  clean('meter booked and reserved', p);
   p.close();
 }
 
@@ -584,7 +684,7 @@ function themedBars(name, p) {
   await p.tab('providers');
   check('shapes: providers does not blank', p.q('[data-error], [data-card]').length >= 1);
   await p.tab('usage');
-  check('shapes: the header and tabs survive', p.q('[data-fresh]').length === 3 && p.q('.tabs[aria-label=Views] [data-main]').length === 6 && p.q('[data-subnav] [data-tab]').length === 22);
+  check('shapes: the header and tabs survive', p.q('[data-fresh]').length === 3 && p.q('.tabs[aria-label=Views] [data-main]').length === 6 && p.q('[data-subnav] [data-tab]').length === 21 && !p.q('[data-tab=reviews]').length);
   check('shapes: no script errors', p.errors.length === 0, p.errors.join('\n'));
   p.close();
 }
@@ -861,9 +961,16 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
 
 // Scenario 12: proxy off, no key, refused key, not read yet.
 {
+  function creditsWithoutProxy(name, p) {
+    const cards = p.q('[data-summary=api-credits]');
+    check(name + ': the meter balance stays visible once without proxy controls',
+      cards.length === 1 && cards[0].textContent.includes('booked $20.43')
+      && p.q('[data-cred],[data-ptab],[data-refresh]').length === 0);
+  }
   const off = await open(allFeeds());
   for (const t of ['quota', 'proxy-usage']) {
     await off.tab(t);
+    if (t === 'quota') creditsWithoutProxy('proxy off', off);
     check(`off: ${t} says the pages are off and names the option`, off.q('[data-proxy=off]').length === 1 && /cliproxy_url/.test(off.text()));
   }
   check('off: the strips leave out the proxy feeds', off.q('[data-fresh=proxy_usage]').length === 0 && off.q('[data-fresh=proxy]').length === 0 && off.q('[data-fresh]').length === 4);
@@ -874,6 +981,7 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
   const unsetFx = fx('feeds-unset.json');
   const nokey = await open({ ...allFeeds(), proxy: unsetFx.feeds.proxy, proxy_usage: unsetFx.feeds.proxy_usage }, 'http://localhost/', false, unsetFx.cliproxy);
   await nokey.tab('quota');
+  creditsWithoutProxy('no key', nokey);
   const unsetLine = /cliproxy_management_key is not set in the add-on options, so the model proxy is not called\. On Proxy and Providers\./;
   check('no key: the notice names the option once and the page says only that the proxy is not called', nokey.q('[data-proxy=nokey]').length === 1
     && unsetLine.test(notice(nokey)) && nokey.q('#notice [data-setting=cliproxy_management_key]').length === 1
@@ -900,12 +1008,19 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
   none.proxy = missing(); none.proxy_usage = missing();
   const unread = await open(none, 'http://localhost/', false, ON);
   await unread.tab('quota');
+  creditsWithoutProxy('first reading pending', unread);
   check('not read yet: quota says no data', unread.q('[data-nodata=proxy]').length === 1);
   await unread.tab('proxy-usage');
   check('not read yet: usage says no data', unread.q('[data-nodata=proxy_usage]').length === 1);
   clean('not read yet', unread);
   check('not read yet: no script errors', unread.errors.length === 0, unread.errors.join('\n'));
   unread.close();
+
+  none.meter = missing();
+  const empty = await open(none, 'http://localhost/#providers/quotas');
+  check('no meter or proxy: no invented credit card or account data',
+    empty.q('[data-summary],[data-cred]').length === 0 && empty.q('[data-proxy=off]').length === 1);
+  empty.close();
 }
 
 // A card whose only open step is blocked reads blocked, with the badge, on its card and under
@@ -939,7 +1054,142 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
   p.close();
 }
 
-// A step waiting for a blocked prerequisite may never start, so it is drawn and counted as blocked;
+// Resolution is measured from the last decision or completed run, never from the question's age.
+{
+  const feeds = allFeeds();
+  const data = feeds.projects.data;
+  const old = new Date(Date.parse(NOW) - 9 * 86400000).toISOString();
+  const recent = new Date(Date.parse(NOW) - 7 * 86400000 + 1000).toISOString();
+  const base = { ...data.questions.find((q) => q.state === 'answered'), asked_at: old, project: 'archived' };
+  const answer = { ...base.answer, at: old };
+  const finished = { command: 'echo example', state: 'done', finished_at: Date.parse(recent) / 1000 };
+  data.questions = [
+    { ...base, qid: 'old-answer', answer },
+    { ...base, qid: 'old-close', state: 'closed', closed_at: old, answer: null },
+    { ...base, qid: 'closed-ready', state: 'closed', closed_at: old, answer: null, run: {command: 'echo test', state: 'ready'} },
+    { ...base, qid: 'declined-ready', answer: {...answer, labels: ['Not now']}, run: {command: 'echo test', state: 'ready'} },
+    { ...base, qid: 'open-ready', state: 'deferred', answer: null, run: {command: 'echo test', state: 'ready'}, project: 'current' },
+    { ...base, qid: 'passkey-ready', answer, run: {command: 'echo test', root: true, state: 'ready'}, project: 'current' },
+    { ...base, qid: 'manual', state: 'closed', closed_at: recent, answer: null, project: 'recent' },
+    { ...base, qid: 'late-run', answer, run: finished, project: 'recent' },
+    { ...base, qid: 'active-run', answer, run: {command: 'echo test', state: 'running'}, project: 'current' },
+    { ...base, qid: 'unknown-date', state: 'closed', answer: null, project: 'current' },
+    ...data.questions.filter((q) => ['open', 'deferred', 'oracle'].includes(q.state)).map((q) => ({ ...q, asked_at: old })),
+  ];
+  const p = await open(feeds, 'http://localhost/#questions');
+  const visible = (id) => p.q('[data-question="' + id + '"]').length === 1;
+  check('questions: unused local commands expire with closed or answered questions, live actions stay',
+    !visible('closed-ready') && !visible('declined-ready') && visible('open-ready') && visible('passkey-ready'));
+  check('questions: hide empty groups and old decisions, keep later results and unknown resolution dates',
+    !visible('old-answer') && !visible('old-close') && !p.q('[data-question-group=archived]').length &&
+    ['manual', 'late-run', 'active-run', 'unknown-date', 'q-open', 'q-deferred', 'q-7f3a'].every(visible));
+  const C = p.dom.window.__aiConsole;
+  C.S.skew += 1000;
+  C.tick();
+  check('questions: a clock tick ages out the group at seven days without another feed or deletion',
+    !visible('manual') && !visible('late-run') && !p.q('[data-question-group=recent]').length &&
+    ['active-run', 'unknown-date', 'q-open', 'q-deferred', 'q-7f3a'].every(visible) && C.S.feeds.projects.data.questions.length === 13);
+  clean('question aging', p);
+  p.close();
+
+  // The Console can keep delivery results longer than a settled question stays on screen.
+  const notice = (id, target) => ({ id, op: String(id).repeat(32), kind: 'answer', target, action: 'answer',
+    state: 'answered', outcome: 'rejected', reason: 'question closed' });
+  const ledger = { failed: [notice(1, 'old-answer'), notice(2, 'manual'), notice(3, 'active-run')],
+    pending: [notice(4, 'old-close')] };
+  const r = await open(feeds, 'http://localhost/#questions', false, undefined, undefined, null, ledger);
+  const history = '[data-answer-history]';
+  const q = (id) => r.q('[data-question="' + id + '"]');
+  check('questions: past delivery errors do not keep old decisions on the board',
+    !q('old-answer').length && r.q(history + ' details:not([open])').length === 1 &&
+    /question closed/.test(r.q(history)[0]?.textContent) && !r.q('[data-oracle-results]').length);
+  check('questions: keep syncing answers, live commands and recent failures with their cards',
+    q('old-close').length === 1 && q('active-run').length === 1 && q('manual')[0]?.querySelector('[data-oracle-outcome]'));
+  const clock = r.dom.window.__aiConsole;
+  clock.S.skew += 1000;
+  clock.tick();
+  check('questions: aging moves only settled delivery notices into history on the same tick',
+    !q('manual').length && q('active-run').length === 1 && r.q(history + ' [data-oracle-outcome]').length === 2);
+  r.q(history + ' button')[0]?.click();
+  check('questions: dismissing one old notice preserves the other and never submits a command',
+    r.q(history + ' [data-oracle-outcome]').length === 1 && !r.posted.length && clock.S.feeds.projects.data.questions.length === 13);
+  await r.tab('projects');
+  check('projects: expired notices do not return in the active error banner',
+    !/manual|old-answer/.test(r.q('[data-oracle-results]')[0]?.textContent ?? '') &&
+    /active-run/.test(r.q('[data-oracle-results]')[0]?.textContent ?? ''));
+  clean('question receipt aging', r);
+  r.close();
+
+  const byProject = await open(feeds, 'http://localhost/?project=archived#questions', false, undefined, undefined, null, ledger);
+  check('questions: filtered history only shows notices for the selected project',
+    byProject.q(history + ' [data-oracle-outcome]').length === 1 && /archived/.test(byProject.q(history)[0]?.textContent ?? '') &&
+    !byProject.q('[data-question="old-answer"]').length && !byProject.q('[data-question="manual"]').length);
+  clean('question history filter', byProject);
+  byProject.close();
+}
+{
+  const feeds = allFeeds();
+  const board = feeds.projects.data.projects;
+  const plan = board.find((p) => p.id === 'decision-oracle').burn_to_finish;
+  plan.antigravity_pct = [1, 2];
+  const active = board.find((p) => p.id === 'hold');
+  active.steps = [{ status: 'pending', title: 'Ready for pickup' }];
+  const p = await open(feeds, 'http://localhost/#projects');
+  check('projects: color a real Antigravity estimate and keep unstarted Active cards still',
+    fillNames(p, '[data-project-card=decision-oracle] [data-basis] b') === 'f-burn-claude,f-burn-codex,f-burn-antigravity' &&
+    p.q('[data-project-card=hold] [data-project-badge=active].working:not(.in-progress)').length === 1 &&
+    fillNames(p, '[data-project-card=hold] [data-step-segment] b') === 'f-pending');
+  clean('optional plan', p);
+  p.close();
+}
+
+{
+  const feeds = allFeeds();
+  const p = await open(feeds, 'http://localhost/#projects');
+  const cards = () => p.q('[data-project-card]').map((el) => el.dataset.projectCard).sort().join();
+  const all = cards();
+  const input = p.q('#card-search')[0];
+  const press = (el, key) => el.dispatchEvent(new p.dom.window.KeyboardEvent('keydown', { bubbles: true, key, cancelable: true }));
+  const find = (text) => {
+    input.value = text;
+    input.dispatchEvent(new p.dom.window.Event('input', { bubbles: true }));
+  };
+  const scope = (name) => p.q('[data-card-scope="' + name + '"]')[0];
+  const key = (name) => p.q('[data-project-card=decision-oracle] [data-step-count=' + name + ']')[0];
+  check('projects: one legend for each progress color with a written count',
+    key('working')?.textContent === '1 Running' && key('dependency')?.textContent === '1 Dependency' &&
+    key('ok')?.textContent === '1 Done');
+  input.focus();
+  find('FLASH THE SWITCH');
+  input.setSelectionRange(2, 8);
+  p.dom.window.__aiConsole.render();
+  check('projects: find a step across cards, preserve search focus, selection and query through redraw',
+    cards() === 'lab-switch' && p.doc.activeElement === input && input.selectionStart === 2 && input.selectionEnd === 8 &&
+    input.value === 'FLASH THE SWITCH' && scope('blocked')?.querySelector('.n')?.textContent === '1', cards());
+  scope('dependency').click();
+  check('projects: filter counts reflect the search, with a way back from zero results',
+    !cards() && p.text().includes('No open projects match') && !p.q('[data-clear-filter]')[0]?.hidden);
+  p.q('[data-clear-filter]')[0].click();
+  check('projects: clear resets both filters and focuses the search field',
+    cards() === all && input.value === '' && p.doc.activeElement === input && scope('all').getAttribute('aria-pressed') === 'true');
+  find('Claude agent');
+  check('projects: filter by worker', cards() === 'decision-oracle', cards());
+  press(input, 'Escape');
+  check('projects: Escape restores all cards without submitting a change', cards() === all && p.posted.length === 0);
+  const row = p.q('[data-subnav=projects]')[0];
+  const selected = () => row.querySelector('[role=tab][tabindex="0"][aria-selected=true]');
+  press(selected(), 'ArrowRight');
+  check('navigation: arrow keys move focus to the selected page and label its panel',
+    selected()?.dataset.tab === 'questions' && selected() === p.doc.activeElement &&
+    p.doc.getElementById(selected().getAttribute('aria-controls'))?.getAttribute('aria-labelledby') === selected().id);
+  press(selected(), 'Home');
+  check('navigation: Home selects Cards, one tab stop per tablist', selected()?.dataset.tab === 'projects' &&
+    [row, p.q('nav.tabs')[0]].every((nav) => nav.querySelectorAll('[tabindex="0"]').length === 1));
+  clean('project search and tab navigation', p);
+  p.close();
+}
+
+// A step waiting for a blocked prerequisite keeps a distinct dependency color and its explanation;
 // waiting for a pending or running one is ordinary order (checked on the decision-oracle card).
 {
   const feeds = allFeeds();
@@ -951,8 +1201,8 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
   const p = await open(feeds, 'http://localhost/#projects');
   const labCard = '[data-project-card="lab-switch"]';
   const mount = p.q(labCard + ' [data-step=pending]').find((e) => e.textContent.includes('Mount the switch'));
-  check('stuck prerequisite: a step waiting for a blocked step is drawn blocked and keeps its status',
-    mount?.classList.contains('oracle-step-blocked') && mount.querySelector('[data-step-badge]')?.textContent === 'Pending' &&
+  check('stuck prerequisite: a dependent step keeps its pending status and its own dependency color',
+    mount?.classList.contains('oracle-step-dependency') && mount.querySelector('[data-step-badge]')?.textContent === 'Dependency' &&
     mount.querySelector('[data-step-waiting-for]')?.textContent === 'Waiting for Flash the switch (blocked)', mount?.outerHTML);
   check('stuck prerequisite: the card and the waiting card name it beside the blocked step',
     p.q(labCard + ' [data-project-note]').map((e) => e.textContent).includes('Mount the switch: Waiting for Flash the switch (blocked)') &&
@@ -998,12 +1248,23 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
   check('worker state: a card with stalled steps carries the count as a flag',
     p.q(card + ' h2 [data-project-stalled]')[0]?.textContent === '1 stalled' &&
     p.q('[data-project-stalled]').length === 1, p.q(card + ' h2')[0]?.textContent);
+  const alarmLine = card + ' [data-step-stall-notice]';
+  check('a stalled step without an alarm makes no delivery claim', !p.q(alarmLine).length);
+  const alarm = { at: '2026-11-27T05:30:01Z', notice: 'the idle alarm was not sent: <offline>' };
+  stalledStep.stalled.alarm = alarm;
+  p.dom.window.__aiConsole.apply(JSON.stringify({ now: NOW, feeds }));
+  check('a failed stall notice shows its reason as text', p.q(alarmLine).length === 1 &&
+    p.q(alarmLine)[0].textContent.includes(alarm.notice) && !p.q(alarmLine + ' offline').length);
+  alarm.notice = null;
+  p.dom.window.__aiConsole.apply(JSON.stringify({ now: NOW, feeds }));
+  check('the same step shows when Duplex accepted its notice without implying a read',
+    p.q(alarmLine).length === 1 && p.q(alarmLine)[0].textContent === 'Notice posted ' + localStamp(Date.parse(alarm.at)));
   project.stalled = 0;
   stalledStep.worker_state = 'running';
   delete stalledStep.stalled;
   p.dom.window.__aiConsole.apply(JSON.stringify({ now: NOW, feeds }));
   check('worker state: a refreshed card drops the flag and the mark when nothing is stalled',
-    !p.q('[data-project-stalled]').length && !p.q('[data-step-stalled]').length);
+    !p.q('[data-project-stalled]').length && !p.q('[data-step-stalled]').length && !p.q(alarmLine).length);
   clean('worker state', p);
   p.close();
 }
@@ -1081,7 +1342,7 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
   const minutesAgo = (m) => new Date(Date.parse(NOW) - m * 60000).toISOString();
   const project = cards.find((c) => c.id === 'decision-oracle');
   Object.assign(project.steps[2], { worker_state: 'running', active_at: minutesAgo(10) });
-  Object.assign(project.steps[3], { status: 'running', worker: { kind: 'codex-subagent', id: 'codex-3' }, worker_state: 'running' });
+  Object.assign(project.steps[3], { status: 'running', blocked_by: [], worker: { kind: 'codex-subagent', id: 'codex-3' }, worker_state: 'running' });
   Object.assign(project.steps[1], { status: 'running', worker: { kind: 'codex-task', id: 'codex-1' }, worker_state: 'stalled' });
   // The live Security Watch card of 2026-12-02: active, control running, a Codex task assigned to a
   // blocked step, a hand-set "working" model and no step running.
@@ -1099,7 +1360,7 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
   check('step pills: two steps worked by different agents show two pills with kind and step, and a stalled one none',
     decision.length === 2 &&
     text(decision[0]) === 'Claude agent|Oracle skill|working' && text(decision[1]) === 'Codex subagent|Console page|working' &&
-    decision.every((chip) => chip.classList.contains('ok') && !chip.closest('[hidden]')),
+    decision.every((chip) => chip.classList.contains('working') && !chip.closest('[hidden]')),
     decision.map(text).join(' / '));
   const lab = chips('lab-switch');
   check('step pills: a running step with no recorded worker says Running without a kind',
@@ -1120,7 +1381,7 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
   check('step pills: an active, running card with an assigned worker and a "working" model but no running step shows no working pill',
     p.q('[data-project-card="security-watch-backlog"]').length === 1 && !chips('security-watch-backlog').length &&
     watchModel.length === 1 && watchModel[0].dataset.modelState === 'idle' && text(watchModel[0]) === 'Codex subagent|Remaining Security Watch advisories|idle' &&
-    !p.q('[data-project-card="security-watch-backlog"] .pill.ok').some((n) => /working/i.test(n.textContent)),
+    !p.q('[data-project-card="security-watch-backlog"] .pill.working').some((n) => /working/i.test(n.textContent)),
     p.q('[data-project-card="security-watch-backlog"]')[0]?.textContent);
   // A model chip follows the worker chip: one line, the role truncates, the full text is the tooltip.
   const [mKind, mRole, mState] = [...watchModel[0].children];
@@ -1297,15 +1558,25 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
 
 // Proxy management reads, ingress controls and stale edits.
 {
+  let catalogReads = 0;
   const management = { writable: true, routes: {
     accounts: { providers: ['codex'], claude_subscription: false, accounts: [
       { id: 'demo-index', kind: 'subscription', provider: 'codex', account: 'a•••@e•••', plan: 'pro', status: 'active', removable: true },
-      { kind: 'subscription', provider: 'codex', account: 'Cooling fixture', status: 'error', cooldowns: [{ reason: 'rate limited' }] },
+      { kind: 'subscription', provider: 'codex', account: 'Cooling fixture', status: 'error', blocker: 'Cooling down', cooldowns: [{ reason: 'rate limited' }] },
       { kind: 'subscription', provider: 'codex', account: 'Demoted fixture', status: 'active', demoted: true },
       { kind: 'subscription', provider: 'codex', account: 'Failed fixture', status: 'error' },
       { kind: 'subscription', provider: 'codex', account: 'Unknown fixture' },
+      { id: 'unread-index', kind: 'api_key', provider: 'xai', account: 'Unread fixture' },
     ] },
-    keys: { keys: [{ id: 'k-12345678', harness: 'codex' }] },
+    keys: { keys: [{ id: 'k-12345678', harness: 'codex' }, { id: 'k-aaaaaaaa', harness: 'claude-code' }] },
+    'models?account=demo-index': (answer) => {
+      catalogReads++;
+      return answer(200, { billing: 'free', models: [
+        { id: 'antigravity-oauth/gemini-3-flash' }, { id: 'kimi-k28-instant', text_chat: true },
+        { id: 'copilot/claude-haiku', claude_only: true }, { id: 'copilot/unavailable', blocker: 'Excluded by the account catalog' },
+      ] });
+    },
+    'models?account=unread-index': (answer) => answer(502, { error: 'Could not read the catalog' }),
     config: { version: '"first"', data: { routing: {}, 'api-keys': { 'openai-compatibility': [
       { name: 'Bonsai', keys: [{ 'api-key': '__CONSOLE_SECRET_1_SET_27__' }], models: [] },
     ] } }, upstreams: ['openai-compatibility'], claude_subscription: false },
@@ -1317,8 +1588,8 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
   const p = await open(allFeeds(), 'http://localhost/#accounts', false, undefined, undefined, management);
   check('accounts: Codex and the masked credential render, and the disabled Claude option is explained',
     /Codex.*a•••@e•••.*pro/i.test(p.text()) && /consumer terms/.test(p.text()), p.text());
-  check('accounts: readiness segments show ready, cooling, demoted, failed and unknown',
-    /1 of 5 ready/.test(p.text()) && fillNames(p, '[data-card=accounts] .seg b') === 'f-ok,f-warn,f-warn,f-bad,f-unk');
+  check('accounts: active login count and segments distinguish cooling, demotion, failure and unknown',
+    /2 of 5 active logins/.test(p.text()) && fillNames(p, '[data-card=accounts] .seg b') === 'f-ok,f-warn,f-warn,f-bad,f-unk');
   themedBars('accounts', p);
   const row = (text) => () => p.q('.manage-row').find((r) => r.textContent.includes(text));
   await inPageConfirm('accounts: Remove', p, row('a•••@e•••'), 'Remove', 'remove', 'POST', 'accounts/remove');
@@ -1348,12 +1619,35 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
   check('logs: level and tail are selectable and the proxy lines render', p.q('select').length === 2 && /proxy started/.test(p.text()));
   await p.tab('request-tester');
   const model = p.q('[data-card=test-model]')[0];
-  model.querySelector('select').value = 'k-12345678';
-  model.querySelector('input').value = 'fixture-alias';
+  const [testerKey, testerAccount, testerPicker] = model.querySelectorAll('select');
+  const testerId = model.querySelector('input');
+  const select = (control, value) => { control.value = value; control.dispatchEvent(new p.dom.window.Event('change')); };
+  check('tester: registry discovery waits for an account selection', catalogReads === 0 && testerPicker.disabled);
+  select(testerKey, 'k-12345678');
+  select(testerAccount, 'demo-index');
+  await new Promise((r) => setTimeout(r, 10));
+  const option = (id) => [...testerPicker.options].find((row) => row.value === id);
+  check('tester: one read shows the exact route, text-only and excluded models without sending a prompt',
+    catalogReads === 1 && !option('antigravity-oauth/gemini-3-flash')?.disabled && /Text chat only/.test(option('kimi-k28-instant')?.textContent)
+    && option('copilot/unavailable')?.disabled && /Excluded/.test(option('copilot/unavailable')?.textContent)
+    && !p.posted.some((r) => r.route === 'test/model'));
+  check('tester: only the Claude Code key can select a known Claude route', option('copilot/claude-haiku')?.disabled);
+  select(testerKey, 'k-aaaaaaaa');
+  check('tester: changing harness enables the Claude model without a new catalog request', !option('copilot/claude-haiku')?.disabled && catalogReads === 1);
+  select(testerPicker, 'copilot/claude-haiku');
+  select(testerKey, 'k-12345678');
+  check('tester: switching away from Claude Code clears the restricted model it selected', testerId.value === '');
+  select(testerPicker, 'antigravity-oauth/gemini-3-flash');
+  check('tester: choosing a registered model fills its exact ID without submitting', testerId.value === 'antigravity-oauth/gemini-3-flash'
+    && !p.posted.some((r) => r.route === 'test/model'));
+  select(testerAccount, 'unread-index');
+  await new Promise((r) => setTimeout(r, 10));
+  check('tester: an unavailable catalog leaves the typed field usable', /Could not read registered models/.test(model.textContent) && !testerId.disabled);
+  testerId.value = 'fixture-alias';
   model.querySelector('textarea').value = 'Hello';
   model.querySelector('button').click();
   await new Promise((r) => setTimeout(r, 10));
-  check('tester: selected key is sent and the response is shown', p.posted.some((r) => r.route === 'test/model' && r.body.key === 'k-12345678')
+  check('tester: a typed alias and selected key are sent and the response is shown', p.posted.some((r) => r.route === 'test/model' && r.body.key === 'k-12345678' && r.body.model === 'fixture-alias')
     && /HTTP 200.*91 ms.*fixture-model.*Fixture reply/.test(p.text()));
   check('management: no script errors', p.errors.length === 0, p.errors.join('\n'));
   p.close();
@@ -1361,7 +1655,15 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
   management.writable = false;
   const lan = await open(allFeeds(), 'http://localhost/#client-keys', false, undefined, undefined, management);
   check('management: the LAN can read keys and sees disabled action controls',
-    /Open AI Console through Home Assistant/.test(lan.text()) && lan.q('fieldset:disabled').length === 2, lan.text());
+    /Open AI Console through Home Assistant/.test(lan.text()) && lan.q('fieldset:disabled').length === 3, lan.text());
+  await lan.tab('request-tester');
+  const [lanKey, lanAccount, lanPicker] = lan.q('[data-card=test-model] select');
+  lanAccount.value = 'demo-index';
+  lanAccount.dispatchEvent(new lan.dom.window.Event('change'));
+  await new Promise((r) => setTimeout(r, 10));
+  check('tester: LAN discovery stays readable while sending requires ingress', lanKey.matches(':disabled')
+    && !lanAccount.matches(':disabled') && !lanPicker.matches(':disabled') && lan.q('[data-card=test-model] button:disabled').length === 1
+    && !lan.posted.length);
   lan.close();
 }
 
@@ -1405,26 +1707,27 @@ function reviewStub(extra = {}) {
   const p = await open(reviewFeeds(), 'http://localhost/#reviews', false, undefined, undefined, null, {}, stub);
   await settle();
   check('reviews: the Security strip shows the reviews feed', p.q('[data-fresh]').map((e) => e.dataset.fresh).join() === 'reviews' && freshOf(p, 'reviews')?.state === 'ok');
-  check('reviews: the old #reviews link opens Security, Pushes and findings', p.q('[data-main=security]')[0]?.getAttribute('aria-selected') === 'true'
-    && !p.q('[data-subnav=security]')[0].hidden && p.q('[data-subnav=security] [aria-selected=true]').map((b) => b.textContent).join() === 'Pushes and findings'
-    && p.dom.window.location.hash === '#security/pushes', p.dom.window.location.hash);
-  const tile = (k) => p.q(`[data-review-tile=${k}] .figs > div`).map((d) => d.textContent).join(' ');
-  check('reviews: four tiles from the live feed, once, above Pushes and findings', p.q('#pagetop [data-review-tile]').length === 4 && p.q('[data-review-tile]').length === 4 && tile('blocking') === '0open 0repos'
+  check('reviews: the old #reviews link opens Recent reviews inside Security Watch', p.q('[data-main=security]')[0]?.getAttribute('aria-selected') === 'true'
+    && !p.q('[data-subnav=security]')[0].hidden && p.q('[data-subnav=security] [aria-selected=true]').map((b) => b.textContent).join() === 'Security watch' && p.q('#review-recent')[0]?.open
+    && p.dom.window.location.hash === '#security/watch', p.dom.window.location.hash);
+  const tile = (k) => p.q(`[data-review-tile=${k}] .figs > span`).map((d) => d.textContent).join(' ');
+  check('reviews: four tiles from the live feed, once, above Security Watch', p.q('#pagetop [data-review-tile]').length === 4 && p.q('[data-review-tile]').length === 4 && tile('blocking') === '0open 0repos'
     && tile('minor') === '1open 1repos' && tile('learnings') === '1to approve 2active' && /Not available yet/.test(p.q('[data-review-tile=security]')[0]?.textContent),
     ['blocking', 'minor', 'learnings', 'security'].map(tile).join(' | '));
-  check('reviews: the Pushes and findings summary line is above the tiles', p.q('#pagetop > *')[0]?.dataset.pageSummary === 'reviews' && /blocking findings? open/.test(p.q('[data-page-summary]')[0]?.textContent));
-  await p.tab('review-learnings');
+  check('reviews: a missing advisory count leaves the tiles usable',
+    p.q('[data-page-summary]').length === 0 && !p.doc.getElementById('pagetop').hidden);
+  p.q('[data-review-tile=learnings]')[0].click();
   await settle();
   check('reviews: the summary tiles are not repeated above the other pages', p.q('[data-review-tile]').length === 0 && p.q('[data-page-summary=review-learnings]')[0]?.textContent === '1 candidate to approve',
     p.q('#pagetop')[0].textContent);
   await p.tab('review-security');
   await settle();
-  check('reviews: a page whose figures forge-review does not offer has no summary line', p.q('[data-page-summary]').length === 0 && p.doc.getElementById('pagetop').hidden);
-  await p.tab('reviews');
+  check('reviews: opening Watch directly keeps recent reviews collapsed', !p.q('#review-recent')[0]?.open && p.q('[data-review-tile]').length === 4);
+  p.q('#review-recent summary')[0].click();
   await settle();
   const pill = (id) => p.q(`[data-push="${id}"] [data-outcome]`).map((e) => e.dataset.outcome + ':' + e.className.replace('pill ', '')).join();
   check('reviews: pushes list with an outcome pill each', p.q('[data-push]').length === 10, String(p.q('[data-push]').length));
-  const repoChoices = [...p.q('[data-review-page] select')[0].options].map((o) => o.value).join();
+  const repoChoices = [...p.q('[data-review-filter=repo]')[0].options].map((o) => o.value).join();
   check('reviews: the repo filter lists forge-review\'s repos, pushed or not', repoChoices === ',artifactsmmo,forge-queue,forge-review,ha-ai-console,ha-management', repoChoices);
   check('reviews: outcomes are pills in their tones', pill(9) === 'passed:ok' && pill(3) === 'blocked:bad' && pill(10) === 'incomplete:bad,untriaged:warn', [9, 3, 10].map(pill).join(' / '));
   check('reviews: the newest push is open with no findings', p.q('[data-card=review-push]').length === 1 && /No findings/.test(p.q('[data-card=review-push]')[0].textContent));
@@ -1476,8 +1779,8 @@ function reviewStub(extra = {}) {
   buttonIn(card(), 'Raw output').click();
   await settle();
   check('reviews: a switched-off tool has no raw output to open', buttonIn(card(), 'ruff')?.disabled === true && buttonIn(card(), 'gitleaks')?.disabled === false);
-  p.q('[data-review-page] select')[1].value = 'blocked';
-  p.q('[data-review-page] select')[1].dispatchEvent(new p.dom.window.Event('change'));
+  p.q('[data-review-filter=outcome]')[0].value = 'blocked';
+  p.q('[data-review-filter=outcome]')[0].dispatchEvent(new p.dom.window.Event('change'));
   await settle();
   check('reviews: the outcome filter reaches forge-review', stub.read.some((r) => r.route === 'pushes?limit=50&outcome=blocked'), stub.read.map((r) => r.route).join());
   clean('reviews pushes', p);
@@ -1580,10 +1883,18 @@ function reviewStub(extra = {}) {
   };
   const advisoryIds = () => p.q('[data-advisory]').map((row) => row.dataset.advisory).join();
   const historicalLabel = () => p.q('[data-advisory="1"] [data-l=State]')[0]?.textContent;
-  check('security: advisories read by state', stub.read.at(-1)?.route === 'advisories?state=open' && advisoryIds() === '4,3');
+  check('security: the default agrees with the tile, including outstanding fix requests',
+    advisoryState()?.value === 'active' && advisoryIds() === '5,4,3', advisoryIds());
+  await selectAdvisoryState('open');
+  check('security: select only open advisories without a fix request',
+    stub.read.at(-1)?.route === 'advisories?state=open' && advisoryIds() === '4,3');
   await selectAdvisoryState('historical');
   check('security: Historical shows only historical advisories', advisoryState()?.value === 'historical' &&
     advisoryIds() === '1' && historicalLabel() === 'Historical');
+  p.q('[data-review-tile=security]')[0].click();
+  await settle();
+  check('security: the overview opens exactly the outstanding items after a different filter',
+    advisoryState()?.value === 'active' && advisoryIds() === '5,4,3' && p.doc.activeElement === advisoryState());
   await selectAdvisoryState('');
   check('security: All includes historical advisories', advisoryState()?.value === '' &&
     advisoryIds() === '5,4,3,2,1' && historicalLabel() === 'Historical');
@@ -1620,6 +1931,46 @@ function reviewStub(extra = {}) {
   check('reviews: no script errors', p.errors.length === 0, p.errors.join('\n'));
   await p.tab('usage');
   check('reviews: the Security pages hide off Security', p.q('[data-subnav=security]')[0].hidden && !p.q('[data-subnav=usage]')[0].hidden);
+  p.close();
+}
+
+// A slow response from a previous selection cannot undo a newer review or advisory filter.
+{
+  const stub = reviewStub();
+  const p = await open(reviewFeeds(), 'http://localhost/#security/watch', false, undefined, undefined, null, {}, stub);
+  const change = (selector, value) => {
+    const field = p.q(selector)[0];
+    field.value = value;
+    field.dispatchEvent(new p.dom.window.Event('change'));
+  };
+  const late = {};
+  for (const [key, path, value] of [
+    ['list', 'pushes?limit=50', stub.fixture['/api/pushes']],
+    ['detail', 'pushes/3', stub.fixture['/api/pushes/3']],
+    ['advisories', 'advisories?state=fixed', [stub.fixture['/api/advisories'][3]]],
+  ]) stub.answers[path] = (answer) => new Promise((done) => { late[key] = () => done(answer(200, value)); });
+  for (const [outcome, id] of [['blocked', 3], ['incomplete', 10]]) {
+    stub.answers['pushes?limit=50&outcome=' + outcome] = stub.fixture['/api/pushes'].filter((row) => row.id === id);
+  }
+  stub.answers['advisories?state=fix-requested'] = [stub.fixture['/api/advisories'][0]];
+  p.q('#review-recent summary')[0].click();
+  await settle();
+  change('[data-review-filter=outcome]', 'blocked');
+  change('#review-advisories select', 'fixed');
+  change('#review-advisories select', 'fix-requested');
+  await settle();
+  late.list();
+  late.advisories();
+  await settle();
+  const ids = (name) => p.q('[data-' + name + ']').map((n) => n.dataset[name]).join();
+  check('security: late list replies cannot change either current filter', ids('push') === '3' && ids('advisory') === '5');
+  change('[data-review-filter=outcome]', 'incomplete');
+  await settle();
+  late.detail();
+  await settle();
+  check('security: a late review cannot replace the selected review',
+    ids('push') === '10' && p.q('[data-card=review-push] [data-incomplete]').length === 1);
+  clean('reviews out of order', p);
   p.close();
 }
 
@@ -1717,7 +2068,7 @@ function reviewStub(extra = {}) {
   const p = await open(feeds, 'http://localhost/#review-learnings', false, undefined, undefined, null, {}, stub);
   await settle();
   check('not yet: learnings say forge-review does not offer them', p.q('[data-review-unavailable=learnings]').length === 1);
-  await p.tab('reviews');
+  await p.tab('review-security');
   await settle();
   check('not yet: the learning and security tiles say so', p.q('[data-review-tile]').filter((t) => /Not available yet/.test(t.textContent)).length === 2);
   await p.tab('review-rules');
@@ -1725,7 +2076,7 @@ function reviewStub(extra = {}) {
   check('not yet: rules keep the repo settings', p.q('[data-review-unavailable="path instructions"]').length === 1 && p.q('[data-repo]').length === 5);
   await p.tab('review-scanners');
   await settle();
-  check('not yet: scanners say so', p.q('[data-review-unavailable]').length === 1);
+  check('not yet: both scanner views say so independently', ['review-scanners', 'review-rules'].every((card) => p.q(`[data-card=${card}] [data-review-unavailable]`).length === 1));
   clean('not yet', p);
   check('not yet: no script errors', p.errors.length === 0, p.errors.join('\n'));
   p.close();
@@ -1835,7 +2186,7 @@ function reviewStub(extra = {}) {
   const blockedSummary = p.q(lab + ' [data-project-note]')[0];
   check('projects: only running cards show In Progress, with running work above blocked work',
     p.q('[data-project-progress]').map((badge) => badge.closest('[data-project-card]').dataset.projectCard).join() === 'decision-oracle,lab-switch' &&
-    p.q('[data-project-progress]').every((badge) => badge.textContent === 'In Progress') &&
+    p.q('[data-project-progress]').every((badge) => badge.textContent === 'In progress' && badge.classList.contains('in-progress')) &&
     p.q('[data-project-card][data-project-running]').map((card) => card.dataset.projectCard).join() === 'decision-oracle,lab-switch' &&
     running?.textContent === 'RunningSet up the switchworking' && blockedSummary &&
     Boolean(running.compareDocumentPosition(blockedSummary) & p.dom.window.Node.DOCUMENT_POSITION_FOLLOWING));
@@ -1864,8 +2215,8 @@ function reviewStub(extra = {}) {
     covers('control-state', fixture.projects.map((p) => p.control)) &&
     covers('basis', fixture.projects.map((p) => p.burn_to_finish.basis)));
   check('projects: steps use the shared status fills and burn is split by plan',
-    fillNames(p, card('decision-oracle') + ' [data-step-segment] b') === 'f-ok,f-warn,f-blue,f-unk' &&
-    fillNames(p, card('decision-oracle') + ' [data-basis] b') === 'f-violet,f-teal');
+    fillNames(p, card('decision-oracle') + ' [data-step-segment] b') === 'f-ok,f-warn,f-working,f-dependency' &&
+    fillNames(p, card('decision-oracle') + ' [data-basis] b') === 'f-burn-claude,f-burn-codex');
   const burnPlan = (id, plan) => p.q(card(id) + ` [data-burn-plan=${plan}]`)[0];
   check('projects: burn says how many steps rest on the no-history default and what the figure rests on',
     burnPlan('decision-oracle', 'claude')?.textContent === 'Claude 10% (2 of 3 steps on the 1% default)' &&
@@ -1905,17 +2256,17 @@ function reviewStub(extra = {}) {
     p.q(card('lab-switch') + ' [data-step=blocked] [data-step-badge]')[0]?.textContent === 'Blocked' &&
     p.q(card('lab-switch') + ' [data-step=blocked] [data-step-note]')[0]?.textContent === blockedNote &&
     p.q('[data-step-note]').length === 1 &&
-    fillNames(p, card('lab-switch') + ' [data-step-segment] b') === 'f-ok,f-blue,f-bad,f-unk');
+    fillNames(p, card('lab-switch') + ' [data-step-segment] b') === 'f-ok,f-working,f-bad,f-skipped');
   check('projects: the waiting card lists a blocked step with its note under Blocked and does not count it',
     !waitingEntry('lab-switch') && p.q('[data-waiting]')[0]?.dataset.blockedSteps === '1' &&
     p.q('[data-blocked-list] [data-blocked="lab-switch"]')[0]?.textContent.includes('Flash the switch (' + blockedNote + ')'), p.q('[data-waiting]')[0]?.textContent);
   check('projects: a waiting step is drawn apart from running and pending ones',
     p.q(card('decision-oracle') + ' [data-step=waiting].oracle-step-waiting .dot.warn').length === 1 &&
-    p.q(card('decision-oracle') + ' [data-step=running] .dot.blue').length === 1 && p.q('.oracle-step-waiting:not([data-step=waiting])').length === 0);
+    p.q(card('decision-oracle') + ' [data-step=running] .dot.working').length === 1 && p.q('.oracle-step-waiting:not([data-step=waiting])').length === 0);
   const consolePage = p.q(card('decision-oracle') + ' [data-step=pending]')[0];
   check('projects: a step waiting for a running prerequisite says so, keeps its status and is not drawn or counted as blocked',
     consolePage?.querySelector('[data-step-waiting-for]')?.textContent === 'Waiting for Oracle skill (running)' &&
-    !consolePage.classList.contains('oracle-step-blocked') && consolePage.querySelector('[data-step-badge]')?.textContent === 'Pending' &&
+    !consolePage.classList.contains('oracle-step-blocked') && consolePage.querySelector('[data-step-badge]')?.textContent === 'Dependency' &&
     !consolePage.querySelector('[data-step-after]') && p.q(card('decision-oracle') + ' [data-project-note]').length === 0, consolePage?.outerHTML);
   check('projects: a step whose prerequisites are done says what it runs after',
     p.q(card('lab-switch') + ' [data-step=blocked] [data-step-after]')[0]?.textContent === 'After: Order the console cable' &&
@@ -1954,8 +2305,11 @@ function reviewStub(extra = {}) {
   click(card('decision-oracle') + ' [data-action=resume]');
   await settle();
   check('projects: Resume posts and shows the pending state', control('decision-oracle', 'resume', { session: shown }) &&
-    /Running, syncing/.test(p.q(card('decision-oracle') + ' [data-control-state]')[0].textContent));
+    /Resuming/.test(p.q(card('decision-oracle') + ' [data-control-state]')[0].textContent));
   const noRoute = card('hold');
+  check('projects: an unpaused card without work never claims to be running',
+    p.q(noRoute + ' [data-control-state=running]')[0].hidden &&
+    !p.q(noRoute + ' [data-project-progress]').length);
   const noRouteButtons = p.q(noRoute + ' [data-action]');
   check('projects: unavailable session disables Pause and Note with its reason',
     ['pause', 'note'].every((action) => noRouteButtons.some((b) => b.dataset.action === action && b.disabled && b.title === 'No session is bound')) &&
@@ -2775,7 +3129,7 @@ function reviewStub(extra = {}) {
   check('projects: an unknown step status renders as a waiting step',
     p.q(card + ' [data-step=waiting].oracle-step-waiting .dot.warn').length === 1 && /Waiting on you/.test(p.q(card + ' [data-step=waiting]')[0]?.textContent ?? '') &&
     fillNames(p, card + ' [data-step-segment] b') === 'f-warn');
-  check('projects: an unknown status waits on Lewis only through an open question it names',
+  check('projects: an unknown status waits on the owner only through an open question it names',
     !p.q('[data-waiting-project="hold"]').length && p.q('[data-waiting]')[0]?.dataset.waiting === '2',
     p.q('[data-waiting]')[0]?.textContent);
   clean('projects with an unknown state', p);
@@ -2877,7 +3231,7 @@ function reviewStub(extra = {}) {
 // the page had before the tabs were grouped stays on exactly one tab; the URL hash keeps the tab and
 // the page across a reload; the freshness strip shows each feed's state as a dot and an age bar.
 {
-  const OLD_PAGES = ['projects', 'questions', 'usage', 'plans', 'routes', 'providers', 'reviews', 'quota', 'proxy-usage', 'accounts', 'client-keys',
+  const OLD_PAGES = ['projects', 'questions', 'usage', 'plans', 'routes', 'providers', 'quota', 'proxy-usage', 'accounts', 'client-keys',
     'config', 'logs', 'request-tester', 'review-learnings', 'review-rules', 'review-security', 'review-scanners'];
   const management = { writable: true, routes: {
     accounts: { providers: ['codex'], claude_subscription: false, accounts: [{ id: 'demo-index', kind: 'subscription', provider: 'codex', account: 'a•••@e•••', plan: 'pro', status: 'active', removable: true }] },
@@ -2911,7 +3265,7 @@ function reviewStub(extra = {}) {
     check(`nav: ${main} heading names the tab`, p.doc.getElementById('tab-title').textContent === p.q(`[data-main=${main}]`)[0].textContent && p.doc.getElementById('tab-blurb').textContent.length > 10);
   }
   check('nav: the budget is above Usage, Calls and cost', (await (async () => { p.q('[data-main=usage]')[0].click(); await settle(); return p.q('#pagetop #budget .seg').length === 1; })()));
-  const SUMMARIZED = ['projects', 'questions', 'usage', 'plans', 'routes', 'proxy-usage', 'providers', 'quota', 'reviews', 'review-security', 'review-learnings', 'harness', 'drift'];
+  const SUMMARIZED = ['projects', 'questions', 'usage', 'plans', 'routes', 'proxy-usage', 'providers', 'quota', 'review-security', 'review-learnings', 'harness', 'drift'];
   const summaries = new Map();
   for (const b of p.q('[data-subnav] [data-tab]')) {
     b.click();
@@ -2966,11 +3320,15 @@ function reviewStub(extra = {}) {
   check('nav: #providers/hosts still opens Model hosts', ph.dom.window.location.hash === '#providers/hosts' && ph.q('[data-tab=providers][aria-selected=true]').length === 1);
   ph.close();
   for (const [from, to, tab] of [['#security/watch', '#security/watch', 'review-security'], ['#quota', '#providers/quotas', 'quota'], ['#plans', '#usage/plans', 'plans'],
-    ['#health', '#health/harness', 'harness'], ['#proxy', '#proxy/routing', 'routes'], ['#security/overview', '#security/pushes', 'reviews'], ['#usage/overview', '#usage/calls', 'usage'],
+    ['#health', '#health/harness', 'harness'], ['#proxy', '#proxy/routing', 'routes'], ['#security/overview', '#security/watch', 'review-security'], ['#security/pushes', '#security/watch', 'review-security'], ['#usage/overview', '#usage/calls', 'usage'],
+    ['#security%2Fpushes', '#security/watch', 'review-security'], ['#reviews', '#security/watch', 'review-security'],
     ['#quota/overview', '#projects/cards', 'projects'], ['#usage/nope', '#projects/cards', 'projects'], ['#nope', '#projects/cards', 'projects'],
     ['#%', '#projects/cards', 'projects'], ['#%E0%A4%A', '#projects/cards', 'projects'], ['#usage%2F%', '#projects/cards', 'projects']]) {
     const q = await visit('http://localhost/' + from);
     await settle();
+    if (['#reviews', '#security/pushes', '#security%2Fpushes'].includes(from)) {
+      check(`nav: ${from} expands Recent reviews`, !!q.doc.getElementById('review-recent')?.open);
+    }
     check(`nav: the hash ${from} opens ${to}`, q.dom.window.location.hash === to && q.q(`[data-tab=${tab}][aria-selected=true]`).length === 1
       && q.q('#view')[0].textContent.trim().length > 20 && q.errors.length === 0, q.dom.window.location.hash + ' ' + q.errors.join('\n'));
     q.close();
@@ -3067,8 +3425,8 @@ for (const [ageS, late] of [[700, false], [1300, true]]) {
 
 // The live feed of 2026-11-29 02:15 UTC (fixtures/projects-waiting.json, times moved to the checks'
 // clock, prose redacted): 49 questions, 6 open, one waiting step per open question naming its qid,
-// 17 blocked steps, and Lewis's answer to one of the open questions on its way. Every place that
-// counts questions says 6, and Waiting on Lewis counts each open question once.
+// 17 blocked steps, and the owner's answer to one of the open questions on its way. Every place that
+// counts questions says 6, and Waiting on you counts each open question once.
 {
   const live = fx('projects-waiting.json');
   const openIds = live.questions.filter((q) => ['open', 'deferred'].includes(q.state)).map((q) => q.qid).sort();
@@ -3089,7 +3447,7 @@ for (const [ageS, late] of [[700, false], [1300, true]]) {
   check('live waiting: the Questions page shows every open question', shown.join() === openIds.join(), shown.join());
   await p.tab('projects');
   const listed = p.q('[data-waiting-question]').map((e) => e.dataset.waitingQuestion).sort();
-  check('live waiting: Waiting on Lewis counts and lists the 6 open questions once each, the one whose answer is syncing too',
+  check('live waiting: Waiting on you counts and lists the 6 open questions once each, the one whose answer is syncing too',
     p.q('[data-waiting]')[0]?.dataset.waiting === '6' && /6 waiting/.test(p.q('[data-waiting] h2')[0]?.textContent ?? '') && listed.join() === openIds.join() &&
     p.q(`[data-waiting-question="${syncing}"] [data-answer-syncing]`).length === 1, p.q('[data-waiting]')[0]?.dataset.waiting + ' ' + listed.join());
   check('live waiting: each open question carries the waiting step that names it',
@@ -3126,22 +3484,22 @@ for (const [ageS, late] of [[700, false], [1300, true]]) {
   p.close();
 }
 
-// The waiting rule (oversight 4b): a step waits on Lewis only when it is waiting and its title names
+// The waiting rule (oversight 4b): a step waits on the owner only when it is waiting and its title names
 // a question the feed has open or deferred, and then it counts as that question, once.
 {
   const rule = fx('projects.json');
   const oracleCard = rule.projects.find((c) => c.id === 'decision-oracle');
-  oracleCard.steps.find((step) => step.title === 'Round 4 questions').title = 'Lewis answers q-open: round 4';
-  oracleCard.steps.push({ title: 'Lewis answers q-answered: old round', status: 'waiting', note: null });
-  rule.projects.find((c) => c.id === 'house-notes').steps.push({ title: 'Lewis answers q-deferred: notes', status: 'waiting', note: null });
+  oracleCard.steps.find((step) => step.title === 'Round 4 questions').title = 'Owner answers q-open: round 4';
+  oracleCard.steps.push({ title: 'Owner answers q-answered: old round', status: 'waiting', note: null });
+  rule.projects.find((c) => c.id === 'house-notes').steps.push({ title: 'Owner answers q-deferred: notes', status: 'waiting', note: null });
   const p = await open({ ...allFeeds(), projects: present(rule) }, 'http://localhost/#projects/cards', false, undefined, undefined, null, {});
   const entry = (qid) => p.q(`[data-waiting-question="${qid}"]`)[0];
   check('waiting rule: a waiting step naming an open question counts once, with its question',
-    p.q('[data-waiting]')[0]?.dataset.waiting === '2' && /Step: Lewis answers q-open: round 4/.test(entry('q-open')?.textContent ?? '') &&
-    /Step: Lewis answers q-deferred: notes/.test(entry('q-deferred')?.textContent ?? ''), p.q('[data-waiting]')[0]?.textContent);
-  check('waiting rule: a waiting step naming an answered question does not wait on Lewis',
+    p.q('[data-waiting]')[0]?.dataset.waiting === '2' && /Step: Owner answers q-open: round 4/.test(entry('q-open')?.textContent ?? '') &&
+    /Step: Owner answers q-deferred: notes/.test(entry('q-deferred')?.textContent ?? ''), p.q('[data-waiting]')[0]?.textContent);
+  check('waiting rule: a waiting step naming an answered question does not wait on the owner',
     !/old round/.test(p.q('[data-waiting]')[0]?.textContent ?? ''), p.q('[data-waiting]')[0]?.textContent);
-  check('waiting rule: a waiting step that names no question does not wait on Lewis',
+  check('waiting rule: a waiting step that names no question does not wait on the owner',
     !/Finished work/.test(p.q('[data-waiting]')[0]?.textContent ?? ''), p.q('[data-waiting]')[0]?.textContent);
   check('waiting rule: a waiting project counts through its open question only',
     p.q('[data-waiting-project="house-notes"] [data-waiting-question]').length === 1 && !p.q('[data-waiting-project="hold"]').length);
@@ -3336,6 +3694,8 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
     check('procedures: each act was posted once', p.posted.filter((x) => x.path.endsWith('/api/procedure/act')).length === 3);
     // The paused fixture run waits on its gate: the Approval card answers through the oracle's path.
     check('procedures: the paused run shows its gate waiting', block(p, 'review').classList.contains('waiting') && p.q('[data-gate=review]').length === 1, p.text().slice(0, 400));
+    check('procedures: an approval waits on a person, not an execution failure',
+      block(p, 'review').dataset.tone === 'warn' && p.q('[data-run-status][data-tone=warn]').length === 1);
     p.q('[data-gate-answer=Approve]')[0]?.click();
     await sleep(40);
     const answer = p.posted.find((x) => x.path.endsWith('/api/oracle/answer'))?.body;
@@ -3365,6 +3725,8 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
     await sleep(40);
     check('procedures: a run opened mid-way replays its events at once', block(p, 'hosts')?.dataset.state === 'run' && polls === 0, block(p, 'hosts')?.outerHTML.slice(0, 200));
     let packets = 0;
+    check('procedures: active block and current run share the working tone',
+      block(p, 'hosts').dataset.tone === 'working' && p.q('[data-run-status][data-tone=working]').length === 1);
     const state = () => p.q('[data-run-state]')[0]?.dataset.runState;
     const done = await until(() => { packets = Math.max(packets, p.q('.pc-pkt').length); return state() === 'done'; });
     const states = Object.fromEntries(p.q('.pc-node').map((e) => [e.dataset.step, e.dataset.state]));
@@ -3372,6 +3734,11 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
       && states.hosts === 'ok' && states.unifi === 'skip' && states.merge === 'ok' && states.review === 'ok' && states.publish === 'ok' && p.q('[data-gate]').length === 0,
       JSON.stringify({ done, polls, packets, states }));
     check('procedures: the inspection panel shows the selected block\'s last run', (() => { block(p, 'merge').dispatchEvent(new p.dom.window.PointerEvent('pointerdown', { bubbles: true })); return /warning: one host skipped/.test(p.text()) && /report\.md/.test(p.text()); })(), p.text().slice(-600));
+    check('procedures: a test run distinguishes simulated changes, live reads and disabled blocks',
+      p.q('[data-run-status=done][data-tone=ok]').length === 1 && block(p, 'unifi').dataset.tone === 'unk' &&
+      p.q('[data-result-source=faked]')[0]?.textContent === '2 simulated actions' &&
+      p.q('[data-result-source=live]')[0]?.textContent === '1 live read' &&
+      p.q('[data-result-source=pinned]')[0]?.textContent === '0 pinned results', p.q('[data-test-result-counts]')[0]?.textContent);
     check('procedures: a finished run stops polling', polls === (await (async () => { const n = polls; await sleep(1300); return n; })()));
     check('procedures: animation: no script errors', p.errors.length === 0, p.errors.join('\n'));
     p.close();

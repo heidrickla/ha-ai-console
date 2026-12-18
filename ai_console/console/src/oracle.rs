@@ -18,19 +18,19 @@ const MAX_UNDECIDED_ASKS: usize = 10;
 
 #[derive(Clone, Copy)]
 pub(crate) enum Action {
-    /// Lewis's answer, through ingress.
+    /// The owner's answer, through ingress.
     Answer,
-    /// Lewis's control of a project, through ingress.
+    /// The owner's control of a project, through ingress.
     Control,
     /// A service's request to open a question from a template, by its token: it names a template
     /// and its params, never question or command text, and cannot answer or control anything.
     Ask,
 }
 
-/// Who sends an inbox item: Lewis through ingress, or a service by the name of its token.
+/// Who sends an inbox item: the owner through ingress, or a service by the name of its token.
 #[derive(Clone, Copy)]
 pub(crate) enum Sender<'a> {
-    Lewis,
+    Owner,
     Service(&'a str),
 }
 
@@ -55,8 +55,8 @@ impl Action {
             .filter(|op| valid_op(op))
             .ok_or("op must be a 32-digit lowercase hexadecimal key")?;
         let (name, mut entry) = match (self, sender) {
-            (Self::Answer, Sender::Lewis) => ("answer", validate::oracle_answer(body)?),
-            (Self::Control, Sender::Lewis) => ("control", validate::oracle_control(body)?),
+            (Self::Answer, Sender::Owner) => ("answer", validate::oracle_answer(body)?),
+            (Self::Control, Sender::Owner) => ("control", validate::oracle_control(body)?),
             (Self::Ask, Sender::Service(service)) => {
                 let mut entry = validate::oracle_ask(body)?;
                 entry["service"] = json!(service);
@@ -78,7 +78,7 @@ impl Action {
         }
     }
 
-    /// The reply to a saved or replayed item: Lewis's page reads the whole item, a service only
+    /// The reply to a saved or replayed item: the owner's page reads the whole item, a service only
     /// the id and op it can ask after.
     pub(crate) fn saved(self, item: &Value) -> (u16, Value) {
         match self {

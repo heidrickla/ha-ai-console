@@ -85,7 +85,7 @@ try {
     window.fetch = (path, init) => {
       if (path === 'api/proxy/access') return Promise.resolve(new Response(JSON.stringify({ writable: true, display_name: 'Alex' })));
       if (path === 'api/proxy/test/model') return Promise.resolve(new Response(JSON.stringify({
-        status: 200, latency_ms: 184, model: 'bonsai-tools', preview: 'The proxy and upstream are responding.',
+        status: 200, latency_ms: 184, model: 'copilot/gpt-4.1', preview: 'The proxy and upstream are responding.',
       })));
       return upstreamFetch(path, init);
     };
@@ -99,18 +99,18 @@ try {
     projects: '[data-project-card]', usage: 'trend', quota: 'proxy-head', 'proxy-usage': 'pu-model',
     accounts: 'accounts', 'client-keys': 'client-keys', config: 'routing-config', 'api-keys': 'upstream-config', 'config-yaml': 'config-yaml',
     logs: 'proxy-errors', 'request-tester': 'test-result',
-    'reviews-pushes': 'review-push', 'reviews-learnings': 'review-candidates', 'reviews-rules': 'review-repos',
-    'reviews-security': '[data-review-unavailable]', 'reviews-scanners': 'review-rules',
+    'reviews-recent': 'review-push', 'reviews-learnings': 'review-candidates', 'reviews-rules': 'review-repos',
+    'reviews-security': '[data-advisory]', 'reviews-scanners': 'review-rules',
     procedures: '[data-procedure-page] .pc-node[data-step=review].waiting', 'procedures-light': '[data-procedure-page] .pc-node[data-step=review].waiting',
     'procedures-args': '[data-procedure-page] .pc-node[data-step=review].waiting',
   }).filter(([view]) => view.startsWith(process.env.SCREENS || '')));
   // A bare tab opens on its first page.
   const hashOf = { 'tab-projects': 'projects', 'tab-usage': 'usage', 'tab-proxy': 'proxy', 'tab-providers': 'providers',
-    'tab-security': 'security', 'tab-health': 'health', 'config-yaml': 'config', 'reviews-pushes': 'reviews', 'reviews-learnings': 'review-learnings', 'reviews-rules': 'review-rules',
+    'tab-security': 'security', 'tab-health': 'health', 'config-yaml': 'config', 'reviews-recent': 'security/pushes', 'reviews-learnings': 'review-learnings', 'reviews-rules': 'review-rules',
     'reviews-security': 'review-security', 'reviews-scanners': 'review-scanners', procedures: 'projects/procedures', 'procedures-light': 'projects/procedures',
     'procedures-args': 'projects/procedures' };
-  // 1024 and 900 are checked for fit and not captured: three-column cards are narrowest there.
-  for (const width of [1280, 1024, 900, 390]) {
+  // Exercise narrow cards and the minimum phone layout as well as the screenshot sizes.
+  for (const width of [1280, 1024, 900, 390, 320]) {
     await tab('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
     for (const [view, card] of Object.entries(views)) {
       await tab('Page.navigate', { url: base + '/#' + (hashOf[view] || view) });
@@ -139,8 +139,16 @@ try {
       }
       // A card name, or a selector for a page forge-review does not serve yet.
       await waitForSelector(card.startsWith('[') ? card : '[data-card=' + card + ']');
-      if (view === 'reviews-pushes') {
-        // The live blocked push, with its finding and Bonsai's raise.
+      if (view === 'projects') {
+        await tab('Runtime.evaluate', { expression: 'document.fonts.ready.then(() => true)', awaitPromise: true });
+        const rows = await evalPage(`[...document.querySelectorAll('.top .tabs button')]
+          .reduce((a, el) => { a[el.offsetTop] = (a[el.offsetTop] || 0) + 1; return a; }, {})`);
+        if (Object.values(rows).join() !== (width <= 450 ? '3,3' : '6')) {
+          throw new Error('Unbalanced navigation at ' + width + ': ' + JSON.stringify(rows));
+        }
+      }
+      if (view === 'reviews-recent') {
+        // A legacy link opens the recent reviews disclosure on Security Watch.
         await waitForSelector('[data-push="3"] button');
         await evalPage('document.querySelector("[data-push=\'3\'] button").click()');
         await waitForSelector('[data-finding]');
@@ -195,8 +203,19 @@ try {
       if (view === 'request-tester') {
         await evalPage(`{
           const form = document.querySelector('[data-card=test-model]');
-          form.querySelector('select').selectedIndex = 1;
-          form.querySelector('input').value = 'lab-tools';
+          const [key, account] = form.querySelectorAll('select');
+          key.selectedIndex = 1;
+          key.dispatchEvent(new Event('change'));
+          account.value = [...account.options].find((o) => /copilot/i.test(o.text)).value;
+          account.dispatchEvent(new Event('change'));
+        }`);
+        await waitForSelector('[data-card=test-model] option[value="copilot/gpt-4.1"]:enabled');
+        await evalPage(`{
+          const form = document.querySelector('[data-card=test-model]');
+          const registered = form.querySelectorAll('select')[2];
+          registered.value = 'copilot/gpt-4.1';
+          registered.dispatchEvent(new Event('change'));
+          if (form.querySelector('input').value !== registered.value) throw new Error('Model ID missing');
           form.querySelector('textarea').value = 'Reply with a short health check.';
           form.querySelector('button').click();
         }`);

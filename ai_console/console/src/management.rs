@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::io::Read;
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
@@ -39,6 +40,7 @@ enum Action {
     Access,
     Refresh,
     Accounts,
+    Models,
     StartLogin,
     FinishLogin,
     LoginStatus,
@@ -79,6 +81,7 @@ routes! {
     "access", Access, 0;
     "refresh", Refresh, 4096;
     "accounts", Accounts, 0;
+    "models", Models, 0;
     "oauth/start", StartLogin, SMALL;
     "oauth/callback", FinishLogin, SMALL;
     "oauth/status", LoginStatus, SMALL;
@@ -321,20 +324,175 @@ fn accounts(app: &App) -> Result<Value> {
     let (raw, rows) = credentials(app)?;
     let accounts: Vec<_> = rows.as_array().into_iter().flatten().filter_map(|row| {
         let id = row["auth_index"].as_str()?;
+        let item = raw.iter().find(|item| item["auth_index"] == id)?;
         Some(json!({
-            "id": id, "removable": raw.iter().any(|item| item["auth_index"] == id
-                && item["account_type"] == "oauth" && item["runtime_only"] != true && item["source"] == "file"),
+            "id": id, "removable": item["account_type"] == "oauth" && item["runtime_only"] != true && item["source"] == "file",
             "account": safe_account(row["email"].as_str(), id), "provider": row["provider"],
             "plan": row["plan"], "kind": row["kind"], "status": row["status"], "disabled": row["disabled"],
             "unavailable": row["unavailable"], "requires_sign_in": row["requires_sign_in"],
             "retry_at": row["next_retry_after"], "cooldowns": row["cooldowns"],
             "demoted": row["pace"]["demoted"].as_bool().unwrap_or(false),
+            "blocker": account_blocker(item),
+            "inference_verified_at": inference_verified_at(item),
         }))
     }).collect();
     let claude = get(app, "/config?view=console")?.claude;
     Ok(
         json!({"accounts": accounts, "providers": PROVIDERS.iter().filter(|p| **p != "claude" || claude).collect::<Vec<_>>(), "claude_subscription": claude}),
     )
+}
+
+fn inference_verified_at(item: &Value) -> Value {
+    if item["inference_verified"] == true {
+        cliproxy::stamp(item, "last_inference_verified_at")
+    } else {
+        Value::Null
+    }
+}
+
+fn account_blocker(item: &Value) -> Option<&'static str> {
+    let status = item["status"].as_str().unwrap_or_default();
+    if item["disabled"] == true || status == "disabled" {
+        Some("Disabled")
+    } else if item["requires_sign_in"] == true {
+        Some("Sign-in required")
+    } else if status == "refused" || item["refusal"].is_object() {
+        Some("Login refused")
+    } else if item["quota_blocked"] == true {
+        Some("Quota blocked")
+    } else if item["cooldowns"]
+        .as_array()
+        .is_some_and(|timers| timers.iter().any(|timer| timer["scope"] == "credential"))
+    {
+        Some("Cooling down")
+    } else if item["unavailable"] == true {
+        Some("Unavailable")
+    } else {
+        None
+    }
+}
+
+fn model_id(id: &Value) -> Option<&str> {
+    id.as_str().filter(|s| {
+        !s.is_empty() && s.len() <= 256 && s.trim() == *s && !s.chars().any(char::is_control)
+    })
+}
+
+fn same_model(registered: &str, observed: &str, provider: &str) -> bool {
+    registered.eq_ignore_ascii_case(observed)
+        || registered
+            .split_once('/')
+            .is_some_and(|(prefix, id)| prefix == provider && id.eq_ignore_ascii_case(observed))
+}
+
+fn models(app: &App, target: &str) -> Result<Value> {
+    let account = query(target, "account");
+    if account.is_empty()
+        || account.len() > 64
+        || !account
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
+    {
+        return Err(missing("a proxy credential"));
+    }
+    let raw = get(app, &format!("/credentials?auth_index={account}"))?.json()?;
+    let item = raw["files"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|item| item["auth_index"] == account)
+        .ok_or_else(|| error(404, "The proxy has no such credential"))?;
+
+    let blocker = account_blocker(item);
+    let billing = item["billing"]
+        .as_str()
+        .filter(|s| matches!(*s, "free" | "paid") && item["billing_source"] != "invalid");
+    let mut result = json!({
+        "blocker": blocker,
+        "billing": billing,
+        "demoted": item["pace"]["demoted"] == true,
+        "inference_verified_at": inference_verified_at(item),
+        "models": [],
+        "truncated": false,
+    });
+    if blocker.is_some() {
+        return Ok(result);
+    }
+
+    let name = item["id"]
+        .as_str()
+        .filter(|s| !s.is_empty() && s.len() <= 512)
+        .ok_or_else(|| error(502, "The proxy did not identify this credential"))?;
+    let registry = get(app, &format!("/credentials/models?name={}", encode(name)))?.json()?;
+    let entries = registry["models"]
+        .as_array()
+        .ok_or_else(|| error(502, "The proxy did not return a model list"))?;
+    let provider = item["provider"].as_str().unwrap_or_default();
+    let known_exclusions = item["models"]["excluded"].as_array().into_iter().flatten();
+    let refused = item["model_refusals"].as_array().into_iter().flatten();
+    let cooldowns = item["cooldowns"].as_array().into_iter().flatten();
+    let text_chat = billing == Some("free")
+        && item["account_type"] == "oauth"
+        && matches!(
+            provider,
+            "kimi" | "kimi-ai" | "kimi.ai" | "kimi.com" | "meta"
+        );
+    let mut rows = BTreeMap::new();
+    for entry in entries {
+        let Some(id) = model_id(&entry["id"]) else {
+            continue;
+        };
+        let matches = |key: &Value| key.as_str().is_some_and(|s| same_model(id, s, provider));
+        let blocker = if known_exclusions.clone().any(|m| matches(&m["id"])) {
+            Some("Excluded by the account catalog")
+        } else if refused.clone().any(|m| matches(&m["model"])) {
+            Some("Refused by the provider")
+        } else if cooldowns
+            .clone()
+            .any(|m| m["scope"] == "model" && matches(&m["model_key"]))
+        {
+            Some("Model is cooling down")
+        } else {
+            None
+        };
+        let claude_only = provider == "claude"
+            || id.to_ascii_lowercase().contains("claude")
+            || entry["display_name"]
+                .as_str()
+                .is_some_and(|s| s.to_ascii_lowercase().contains("claude"))
+            || entry["owned_by"]
+                .as_str()
+                .is_some_and(|s| s.eq_ignore_ascii_case("anthropic"));
+        rows.insert(
+            id.to_owned(),
+            json!({
+                "id": id, "blocker": blocker, "claude_only": claude_only, "text_chat": text_chat,
+            }),
+        );
+    }
+    // An excluded Copilot model normally disappears from the registry. Keep the exclusion visible
+    // with its own name, without turning its native ID into a selectable route.
+    if provider == "copilot" {
+        for entry in known_exclusions {
+            if let Some(id) = model_id(&entry["id"]) {
+                let id = if id.starts_with("copilot/") {
+                    id.to_owned()
+                } else {
+                    format!("copilot/{id}")
+                };
+                rows.entry(id.clone()).or_insert_with(|| {
+                    json!({
+                        "id": id, "blocker": "Excluded by the account catalog",
+                        "claude_only": false, "text_chat": false,
+                    })
+                });
+            }
+        }
+    }
+    const MODEL_LIMIT: usize = 300;
+    result["truncated"] = json!(rows.len() > MODEL_LIMIT);
+    result["models"] = json!(rows.into_values().take(MODEL_LIMIT).collect::<Vec<_>>());
+    Ok(result)
 }
 
 fn oauth(app: &App, action: Action, value: &Value) -> Result<Value> {
@@ -766,6 +924,7 @@ pub(crate) fn handle(
         ),
         Action::Refresh => return cliproxy::refresh(app, body),
         Action::Accounts => accounts(app),
+        Action::Models => models(app, target),
         Action::RemoveAccount => remove_account(app, &value),
         Action::StartLogin | Action::FinishLogin | Action::LoginStatus | Action::CancelLogin => {
             oauth(app, route.action, &value)

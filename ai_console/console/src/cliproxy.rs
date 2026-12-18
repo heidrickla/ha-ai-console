@@ -257,7 +257,7 @@ fn count(v: &Value, key: &str) -> i64 {
 }
 
 /// A time before the epoch is Go's zero time, which the proxy writes for a time it does not know.
-fn stamp(v: &Value, key: &str) -> Value {
+pub(crate) fn stamp(v: &Value, key: &str) -> Value {
     v[key]
         .as_str()
         .and_then(parse_rfc3339)

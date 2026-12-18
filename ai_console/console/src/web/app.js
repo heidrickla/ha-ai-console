@@ -19,7 +19,7 @@ const S = {
 };
 const MANAGE_TABS = ['accounts', 'client-keys', 'config', 'api-keys', 'logs', 'request-tester'];
 const ORACLE_TABS = ['projects', 'questions'];
-const REVIEW_TABS = ['reviews', 'review-learnings', 'review-rules', 'review-security', 'review-scanners'];
+const REVIEW_TABS = ['review-learnings', 'review-rules', 'review-security', 'review-scanners'];
 
 /* Each feed's cadence, one line per feed, checked against the Cadence table of docs/feeds.md:
    its names, where it comes from, how often its producer sends or the add-on pulls it (every, in
@@ -140,8 +140,9 @@ function fmtN(n) {
 }
 function fmtUsd(n) {
   if (!isNum(n)) return '–';
-  if (n >= 100) return '$' + Math.round(n).toLocaleString('en-US');
-  return '$' + n.toFixed(n >= 1 || n === 0 ? 2 : n < 0.01 ? 4 : 3);
+  const amount = Math.abs(n), prefix = n < 0 ? '-$' : '$';
+  if (amount >= 100) return prefix + Math.round(amount).toLocaleString('en-US');
+  return prefix + amount.toFixed(amount >= 1 || amount === 0 ? 2 : amount < 0.01 ? 4 : 3);
 }
 function fmtDur(sec) {
   sec = Math.max(0, Math.round(sec));
@@ -388,25 +389,38 @@ function renderHeader() {
   if (main) renderFresh(main);
 }
 
-/* The billing cycle on Usage: spent, held for running jobs, left and the budget, every number labelled. */
+const CHARGE_COMPONENTS = [
+  ['usage_priced_usd', 'Usage-priced'],
+  ['reserve_booked_usd', 'Booked at reserve'],
+  ['unclassified_usd', 'Unclassified'],
+];
+function cycleChargeBreakdown(basis) {
+  if (!basis) return null;
+  return h('div', { class: 'legend inline', role: 'group', 'aria-label': 'Booked charge breakdown' },
+    [...CHARGE_COMPONENTS, ['adjustments_usd', 'Adjustments']].map(([key, label]) =>
+      h('span', null, label + ' ' + fmtUsd(basis[key]))));
+}
+
 function budgetCard() {
   const m = feedData('meter');
   const card = (...kids) => h('section', { class: 'card', 'data-card': 'budget' },
-    head('API spend this billing cycle', h('span', { class: 'sub' }, 'from the cost meter')), h('div', { id: 'budget', class: 'budget' }, kids));
+    head('API budget this billing cycle'), h('div', { id: 'budget', class: 'budget' }, kids));
   if (!m) return card(h('div', { class: 'line' }, 'Cycle budget: no data yet'));
   const c = m.cycle, total = c.budget_usd || 0;
-  const spent = clamp(c.spent_usd, 0, total || c.spent_usd), reserved = clamp(c.reserved_usd, 0, Math.max(0, total - spent));
-  const balance = total - spent, spentTone = limitTone((spent + reserved) / total * 100);
+  const booked = clamp(c.spent_usd, 0, total || c.spent_usd), reserved = clamp(c.reserved_usd, 0, Math.max(0, total - booked));
+  const balance = total - booked, bookedTone = limitTone(total ? (c.spent_usd + c.reserved_usd) / total * 100 : null);
   const d = (iso) => new Date(tms(iso)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
   return card(
     h('div', { class: 'line' },
       h('span', null, 'Cycle ' + d(c.start) + ' to ' + d(c.end)),
-      legendItem(seriesColor(spentTone), 'spent ' + fmtUsd(c.spent_usd)),
+      legendItem(seriesColor(bookedTone), 'booked ' + fmtUsd(c.spent_usd)),
       legendItem(seriesColor('violet'), 'reserved ' + fmtUsd(c.reserved_usd) + ' for running jobs'),
-      total ? h('span', null, 'left ' + fmtUsd(total - spent - reserved)) : null,
+      total ? h('span', null, 'left ' + fmtUsd(total - c.spent_usd - c.reserved_usd)) : null,
       h('span', null, 'budget ' + fmtUsd(c.budget_usd))),
-    total ? h('div', { class: 'seg', role: 'img', 'aria-label': 'Budget: ' + fmtUsd(c.spent_usd) + ' spent, ' + fmtUsd(c.reserved_usd) + ' reserved of ' + fmtUsd(total) },
-      weightedSegment(spent, spentTone), weightedSegment(balance, 'violet', balance ? reserved / balance * 100 : 0)) : null);
+    total ? h('div', { class: 'seg', role: 'img', 'aria-label': 'Budget: ' + fmtUsd(c.spent_usd) + ' booked, ' + fmtUsd(c.reserved_usd) + ' reserved of ' + fmtUsd(total) },
+      weightedSegment(booked, bookedTone), weightedSegment(balance, 'violet', balance ? reserved / balance * 100 : 0)) : null,
+    cycleChargeBreakdown(c.charge_basis) ??
+      h('div', { class: 'sub' }, 'Booked charges include reported usage, conservative charges for uncertain usage, and any balance adjustments.'));
 }
 
 /* ---------- usage ---------- */
@@ -451,7 +465,7 @@ function tilesRow(m) {
         tot ? h('div', { class: 'seg', role: 'img', 'aria-label': 'Token split' }, TOK.map(([key, , tone]) => weightedSegment(now[key], tone))) : null,
         h('div', { class: 'legend inline' }, TOK.map(([key, label, tone]) => legendItem(seriesColor(tone), label + ' ' + fmtN(now[key]))))),
       sk('tokens')),
-    tile('Cost, last ' + win, fmtUsd(now.cost_usd), delta(now.cost_usd, prev.cost_usd), null, sk('cost_usd')),
+    tile('Booked charges, last ' + win, fmtUsd(now.cost_usd), delta(now.cost_usd, prev.cost_usd), null, sk('cost_usd')),
     tile('Median latency, last ' + win, fmtMs(now.p50_latency_ms), delta(now.p50_latency_ms, prev.p50_latency_ms, 'down'),
       h('div', { class: 'sub' }, 'The meter feed has no hourly latency, so no trend line.')));
 }
@@ -543,19 +557,33 @@ function trendCard(m, width) {
 function costCard(m) {
   const rows = m.by_model.slice().sort((a, b) => b.cost_usd - a.cost_usd);
   return h('div', { class: 'card', 'data-card': 'cost' },
-    head('Cost by model', h('span', { class: 'sub' }, 'this cycle')),
+    head('Booked charges by model', h('span', { class: 'sub' }, 'this cycle')),
     rows.length ? h('div', { class: 'mlist' }, rows.map((r) => h('div', { class: 'mrow' },
       h('div', { class: 'top2' }, h('span', { class: 'name' }, legendItem(seriesColor(modelTone(r.model)), r.model)), h('b', null, fmtUsd(r.cost_usd))),
-      h('div', { class: 'sub' }, fmtN(r.tokens) + ' tokens, ' + fmtN(r.requests) + ' requests, ' + Math.round(r.share * 100) + '% of cost'),
-      meterBar(r.share * 100, modelTone(r.model), r.model + ' share of cycle cost')))) : h('div', { class: 'sub' }, 'No requests this cycle.'));
+      h('div', { class: 'sub' }, fmtN(r.tokens) + ' tokens, ' + fmtN(r.requests) + ' requests, ' + Math.round(r.share * 100) + '% of booked charges'),
+      meterBar(r.share * 100, modelTone(r.model), r.model + ' share of booked model charges this cycle')))) : h('div', { class: 'sub' }, 'No requests this cycle.'));
 }
 
 function statusInfo(st) {
-  if (st === 'settled' || st === 'batch-call') return { cls: 'ok', icon: '✓' };
-  if (st === 'reserved') return { cls: 'unk', icon: '…' };
+  if (st === 'settled' || st === 'batch-call' || st === 'batch-settled') return { cls: 'ok', icon: '✓' };
+  if (st === 'reserved' || st === 'batch-open') return { cls: 'unk', icon: '…' };
   if (st === 'refused') return { cls: 'warn', icon: '!' };
   return { cls: 'bad', icon: '✕' };
 }
+const AT_RESERVE = new Set(['abandoned', 'batch-expired', 'body_error', 'orphaned', 'unpriced']);
+function bookedAmount(r) {
+  if (r.status === 'reserved' || r.status === 'batch-open') {
+    return isNum(r.reserved_usd) ? 'Reserved ' + fmtUsd(r.reserved_usd) : 'Reserved';
+  }
+  if (r.charge_basis) {
+    return [fmtUsd(r.cost_usd), CHARGE_COMPONENTS.filter(([key]) => r.charge_basis[key] > 0)
+      .map(([key, label]) => h('div', { class: 'sub' }, label + ' ' + fmtUsd(r.charge_basis[key])))];
+  }
+  const basis = r.status === 'settled' ? 'From reported usage'
+    : r.cost_usd > 0 && AT_RESERVE.has(r.status) ? 'Booked at reserve' : null;
+  return [fmtUsd(r.cost_usd), basis && h('div', { class: 'sub' }, basis)];
+}
+
 function recordsCard(m) {
   const recs = m.records.slice().sort((a, b) => tms(b.t) - tms(a.t));
   const uniq = (k) => [...new Set(recs.map((r) => r[k]).filter(Boolean))].sort();
@@ -571,7 +599,7 @@ function recordsCard(m) {
       return h('tr', null, h('td', null, localStamp(tms(r.t))), h('td', null, r.model), h('td', { class: 'free' }, r.label || ''),
         h('td', null, h('span', { class: 'badge ' + si.cls }, si.icon + ' ' + r.status + (r.http_status ? ' ' + r.http_status : ''))),
         h('td', { class: 'n' }, fmtN(r.input_tokens)), h('td', { class: 'n' }, fmtN(r.output_tokens)),
-        h('td', { class: 'n' }, fmtN((r.cache_read || 0) + (r.cache_write || 0))), h('td', { class: 'n' }, fmtUsd(r.cost_usd)),
+        h('td', { class: 'n' }, fmtN((r.cache_read || 0) + (r.cache_write || 0))), h('td', { class: 'n' }, bookedAmount(r)),
         h('td', { class: 'n' }, dur == null ? '–' : dur.toFixed(1) + ' s'));
     }));
     note.textContent = body.children.length + ' of ' + recs.length + ' records';
@@ -582,8 +610,8 @@ function recordsCard(m) {
     head('Request records', note, more.btn),
     h('div', { class: 'filters' }, select('model', 'Model'), select('status', 'Status'),
       h('input', { type: 'text', placeholder: 'Label contains', 'aria-label': 'Label', 'data-filter': 'label', value: f.label, oninput: (e) => { f.label = e.target.value; draw(); } })),
-    h('div', { class: 'tw' }, h('table', { 'data-table': 'records' },
-      h('thead', null, h('tr', null, ['Time', 'Model', 'Label', 'Status'].map((c) => h('th', null, c)), ['Input', 'Output', 'Cache', 'Cost', 'Duration'].map((c) => h('th', { class: 'n' }, c)))), body)));
+    h('div', { class: 'tw', tabindex: 0, role: 'region', 'aria-label': 'Request records' }, h('table', { 'data-table': 'records', 'aria-label': 'Metered request records' },
+      h('thead', null, h('tr', null, ['Time', 'Model', 'Label', 'Status'].map((c) => h('th', { scope: 'col' }, c)), ['Input', 'Output', 'Cache', 'Booked amount', 'Duration'].map((c) => h('th', { class: 'n', scope: 'col' }, c)))), body)));
   draw();
   return card;
 }
@@ -607,7 +635,7 @@ function heatmapCard(m) {
       if (d === 0 && dt.getUTCMonth() !== lastMonth) { lastMonth = dt.getUTCMonth(); svg.append(s('text', { x: LX + w * (C + G), y: 11 }, dt.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }))); }
       const v = rec ? rec.tokens : 0;
       const cell = s('rect', { class: 'cell', x: LX + w * (C + G), y: TY + d * (C + G), width: C, height: C, rx: 2, fill: 'var(--h' + level(v) + ')', tabindex: v ? 0 : null, 'data-date': key, 'data-level': level(v) });
-      bindTip(cell, () => [key, [{ label: 'Tokens', value: fmtN(v) }, { label: 'Requests', value: fmtN(rec ? rec.requests : 0) }, { label: 'Cost', value: fmtUsd(rec ? rec.cost_usd : 0) }]]);
+      bindTip(cell, () => [key, [{ label: 'Tokens', value: fmtN(v) }, { label: 'Requests', value: fmtN(rec ? rec.requests : 0) }, { label: 'Booked charges', value: fmtUsd(rec ? rec.cost_usd : 0) }]]);
       svg.append(cell);
     }
   }
@@ -624,7 +652,7 @@ function usageView(view) {
   const w = view.clientWidth || 960;
   const wide = innerWidth > 1100;
   put(view, codex, guard('Usage tiles', () => tilesRow(m)),
-    h('div', { class: 'grid' }, span('s7', guard('Token trend', () => trendCard(m, wide ? Math.round((w - 16) * 7 / 12 - CARD_PAD) : w - CARD_PAD))), span('s5', guard('Cost by model', () => costCard(m)))),
+    h('div', { class: 'grid' }, span('s7', guard('Token trend', () => trendCard(m, wide ? Math.round((w - 16) * 7 / 12 - CARD_PAD) : w - CARD_PAD))), span('s5', guard('Booked charges by model', () => costCard(m)))),
     guard('Request records', () => recordsCard(m)), guard('Heatmap', () => heatmapCard(m)));
 }
 
@@ -715,8 +743,8 @@ function planCard(q, plan, title, expected = []) {
       const label = planWindowLabel(w.window);
       return h('div', { class: 'win', 'data-window': plan + '/' + w.window + '/' + w.scope },
         h('div', { class: 'what' }, label, h('small', null, w.scope)),
-        h('div', { class: 'meter-cell' }, meterBar(w.used_pct, tone, label + ' ' + w.scope + ' used', weekly && elapsed != null ? elapsed * 100 : null)),
-        h('div', { class: 'when' }, h('div', null, h('b', null, fmtPct(w.used_pct) + ' used')),
+        h('div', { class: 'meter-cell' }, meterBar(w.used_pct, Object.hasOwn(planNames, plan) ? 'burn-' + plan : tone, label + ' ' + w.scope + ' used', weekly && elapsed != null ? elapsed * 100 : null)),
+        h('div', { class: 'when' }, h('div', null, h('b', { class: tone === 'warn' ? 't-warn' : null }, fmtPct(w.used_pct) + ' used')),
           h('div', { 'data-until': left == null || left < 0 ? '' : reset }, left == null ? 'No reset reported' : left < 0 ? 'reset passed' : 'resets in ' + fmtDur(left / 1000)),
           weekly ? (pace == null ? h('div', null, 'pace –') : h('div', { class: pace > 1 ? 'badge bad' : '', 'data-pace': pace.toFixed(2) }, (pace > 1 ? '▲ over pace ' : 'pace ') + pace.toFixed(2))) : null,
           stale ? h('div', { class: 'badge warn', 'data-stale': '' }, 'Stale reading ' + fmtDur((nowT - readAt) / 1000) + ' old') : null));
@@ -917,34 +945,58 @@ function providersView(view) {
   if (!hd && !cl && noRouter) { put(view, noData('router', 'Providers need the router feed, its cloud state and its health.'), noData('cloud', ''), noData('health', '')); return; }
   put(view, noRouter ? feedNote('router', 'request counts and the call strips are missing') : null, !cl ? feedNote('cloud', 'daily limits and backoff are missing') : null, !hd ? feedNote('health', 'host state is missing') : null);
   put(view, guard('Providers table', () => {
-  const events = allEvents().filter((e) => e.caller === 'voice' || e.caller === 'background');
-  const rows = [];
-  (hd ? hd.hosts : []).forEach((x) => rows.push({ name: x.name, kind: 'local', host: x }));
-  (cl ? (cl.enabled || Object.keys(cl.providers)) : []).forEach((n) => rows.push({ name: n, kind: 'cloud', prov: own(cl.providers, n) }));
-  events.forEach((e) => { if (e.route !== 'claude' && e.route !== 'codex' && !rows.some((r) => r.name === e.route)) rows.push({ name: e.route, kind: 'other' }); });
+  const rows = new Map((hd ? hd.hosts : []).map((host) => [host.name, { name: host.name, kind: 'local', host, events: [] }]));
+  const legacyRoutes = new Map();
+  for (const name of cl ? (cl.enabled || Object.keys(cl.providers)) : []) {
+    const route = 'cloud:' + name;
+    if (!rows.has(name)) legacyRoutes.set(name, route);
+    rows.set(route, { name, kind: 'cloud', prov: own(cl.providers, name), events: [] });
+  }
+  for (const e of allEvents()) {
+    if (e.caller !== 'voice' && e.caller !== 'background') continue;
+    const route = legacyRoutes.get(e.route) ?? e.route;
+    if (!rows.has(route)) {
+      if (route === 'claude' || route === 'codex') continue;
+      rows.set(route, { name: route, kind: 'other', events: [] });
+    }
+    rows.get(route).events.push(e);
+  }
   const nowS = nowMs() / 1000;
   const stateOf = (r) => {
     if (r.host) return r.host.ceded ? ['warn', '! ceded to ' + r.host.ceded] : r.host.ready === true ? ['ok', '✓ ready'] : r.host.ready === false || r.host.gate_up === false || r.host.swap_up === false ? ['bad', '✕ down'] : ['unk', 'unknown'];
-    if (r.prov) { if (r.prov.credential_refused) return ['bad', '✕ credential refused']; if (isNum(r.prov.backoff_until) && r.prov.backoff_until > nowS) return ['warn', '! backoff']; return ['ok', '✓ ready']; }
-    return ['unk', 'not reported'];
+    const p = r.prov;
+    if (!p) return ['unk', 'not reported'];
+    if (p.credential_refused) return ['bad', 'Credential refused'];
+    const modelCounts = isNum(p.model_count) && isNum(p.routable_models) && isNum(p.blocked_models);
+    const blocked = modelCounts && p.blocked_models ? p.blocked_models + ' quota-blocked' : null;
+    if (isNum(p.backoff_until) && p.backoff_until > nowS) {
+      return ['warn', modelCounts ? 'Provider in backoff' : 'Backoff reported',
+        [p.backoff_reason, blocked].filter(Boolean).join(' · ')];
+    }
+    if (!modelCounts) return ['ok', 'Ready'];
+    if (!p.model_count) return ['unk', 'No models listed'];
+    const count = p.routable_models ? p.routable_models + ' of ' + p.model_count + ' models ready' : 'No models ready';
+    return [blocked ? 'warn' : p.routable_models ? 'ok' : 'unk', count, blocked];
   };
   return h('div', { class: 'card', 'data-card': 'providers' },
     head('Providers', h('span', { class: 'sub' }, hd ? 'voice host ' + (hd.voice_host || 'none') + (hd.voice_live ? ' (live)' : ' (not live)') + (isNum(hd.waiting) ? ', ' + hd.waiting + ' waiting' : '') : 'voice host unknown')),
-    rows.length ? h('div', { class: 'tw' }, h('table', { 'data-table': 'providers' },
-      h('thead', null, h('tr', null, ['Route', 'Kind', 'State'].map((c) => h('th', null, c)), ['Requests', 'Success', 'p50'].map((c) => h('th', { class: 'n' }, c)), h('th', null, 'Last 30 calls'), h('th', null, 'Today'))),
-      h('tbody', null, rows.map((r) => {
-        const evs = events.filter((e) => e.route === r.name), st = stats(evs), sx = stateOf(r);
-        return h('tr', { 'data-route': r.name }, h('td', null, legendItem(routeColor(r.name), r.name)), h('td', null, r.kind),
-          h('td', null, h('span', { class: 'badge ' + sx[0] }, sx[1])),
+    rows.size ? h('div', { class: 'tw', tabindex: 0, role: 'region', 'aria-label': 'Provider activity' }, h('table', { 'data-table': 'providers', 'aria-label': 'Provider and model host activity' },
+      h('thead', null, h('tr', null, ['Route', 'Kind', 'State'].map((c) => h('th', { scope: 'col' }, c)), ['Requests', 'Success', 'p50'].map((c) => h('th', { class: 'n', scope: 'col' }, c)), h('th', { scope: 'col' }, 'Last 30 calls'), h('th', { scope: 'col' }, 'Today'))),
+      h('tbody', null, Array.from(rows, ([route, r]) => {
+        const st = stats(r.events), [tone, state, detail] = stateOf(r);
+        return h('tr', { 'data-route': route }, h('td', null, legendItem(routeColor(route), r.name)), h('td', null, r.kind),
+          h('td', null, h('span', { class: 'badge ' + tone }, state), detail && h('div', { class: 'sub' }, detail)),
           h('td', { class: 'n' }, fmtN(st.n)), h('td', { class: 'n' }, fmtPct(st.rate)), h('td', { class: 'n' }, fmtMs(st.p50)),
-          h('td', null, strip30(evs)), h('td', { class: 'free' }, usageToday(r.prov, r.host)));
+          h('td', null, strip30(r.events)), h('td', { class: 'free' }, usageToday(r.prov, r.host)));
       })))) : h('div', { class: 'sub' }, 'No providers reported.'));
   }));
   if (cl) put(view, guard('Models in backoff', () => {
     const nowS = nowMs() / 1000;
     const back = [];
     for (const [name, m] of Object.entries(cl.models || {})) if (isNum(m.backoff_until) && m.backoff_until > nowS) back.push({ name, until: m.backoff_until, why: m.backoff_why || m.reason || '' });
-    for (const [name, p] of Object.entries(cl.providers || {})) if (isNum(p.backoff_until) && p.backoff_until > nowS) back.push({ name: name + ' (whole provider)', until: p.backoff_until, why: p.backoff_reason || '' });
+    for (const [name, p] of Object.entries(cl.providers || {})) if (isNum(p.backoff_until) && p.backoff_until > nowS) back.push({
+      name: name + (isNum(p.model_count) ? ' (whole provider)' : ' (scope unknown)'), until: p.backoff_until, why: p.backoff_reason || '',
+    });
     return h('div', { class: 'card', 'data-card': 'backoff' }, head('Models in backoff'),
       back.length ? h('div', { class: 'tw' }, h('table', { 'data-table': 'backoff' }, h('thead', null, h('tr', null, h('th', null, 'Model'), h('th', null, 'Reason'), h('th', { class: 'n' }, 'Time left'))),
         h('tbody', null, back.sort((a, b) => a.until - b.until).map((b) => h('tr', null, h('td', { class: 'free' }, b.name), h('td', { class: 'free' }, b.why), h('td', { class: 'n', 'data-until': b.until * 1000 }, fmtDur(b.until - nowS))))))) :
@@ -1050,12 +1102,13 @@ function providerCard(p, creds) {
 function apiCreditsCard() {
   const m = feedData('meter');
   if (!m || !m.cycle || !isNum(m.cycle.budget_usd) || m.cycle.budget_usd <= 0) return null;
-  const c = m.cycle, pct = clamp(c.spent_usd / c.budget_usd * 100, 0, 100);
+  const c = m.cycle, pct = clamp((c.spent_usd + c.reserved_usd) / c.budget_usd * 100, 0, 100);
   return h('div', { class: 'card stat', 'data-summary': 'api-credits' }, head('API credits', h('span', { class: 'r' }, 'from the meter feed')),
     h('div', { class: 'l' }, 'Cycle budget'),
-    h('div', { class: 'v' }, fmtUsd(c.budget_usd - c.spent_usd - (c.reserved_usd || 0)), h('small', null, 'left of ' + fmtUsd(c.budget_usd))),
-    meterBar(pct, limitTone(pct), 'Cycle budget spent'),
-    h('div', { class: 'meta' }, 'spent ' + fmtUsd(c.spent_usd) + ', reserved ' + fmtUsd(c.reserved_usd), h('br'), resetText(c.end).replace(/^resets/, 'cycle ends')));
+    h('div', { class: 'v' }, fmtUsd(c.budget_usd - c.spent_usd - c.reserved_usd), h('small', null, 'left of ' + fmtUsd(c.budget_usd))),
+    meterBar(pct, limitTone(pct), 'Cycle budget booked or reserved'),
+    h('div', { class: 'meta' }, 'booked ' + fmtUsd(c.spent_usd) + ', reserved ' + fmtUsd(c.reserved_usd), h('br'), resetText(c.end).replace(/^resets/, 'cycle ends')),
+    cycleChargeBreakdown(c.charge_basis));
 }
 
 function winCell(w, c) {
@@ -1169,14 +1222,17 @@ async function refreshCred(id) {
 }
 
 function quotaView(view) {
-  put(view, h('div', { class: 'grid-auto cards-2' }, guard('Antigravity quota', nativePlanCards)));
   const [stop, banner] = proxyGate();
-  put(view, banner);
-  if (stop) return;
+  const d = stop ? null : feedData('proxy');
+  // Without a provider list the meter belongs beside the other independent reading.
+  const credits = guard('API credits', apiCreditsCard);
+  put(view, h('div', { class: 'grid-auto cards-2' }, guard('Antigravity quota', nativePlanCards), !d && credits), banner);
+  if (!d) {
+    if (!stop) put(view, noData('proxy', 'Waiting for the first proxy credential reading.'));
+    return;
+  }
   if (!ingressAccess) readIngressAccess();
   else if (!ingressAccess.writable) put(view, message(ingressAccess.reason || READ_ONLY));
-  const d = feedData('proxy');
-  if (!d) { put(view, noData('proxy', 'Quota needs the proxy credentials.')); return; }
   const creds = d.credentials, provs = providers(creds);
   if (S.proxyTab !== 'all' && !provs.includes(S.proxyTab)) S.proxyTab = 'all';
   const shown = S.proxyTab === 'all' ? provs : [S.proxyTab];
@@ -1194,7 +1250,7 @@ function quotaView(view) {
     h('div', { class: 'chips', role: 'tablist', 'aria-label': 'Providers' },
       [['all', 'All', creds.length]].concat(provs.map((p) => [p, p, ofProvider(creds, p).length])).map(([k, label, n]) =>
         h('button', { type: 'button', role: 'tab', 'data-ptab': k, 'aria-selected': S.proxyTab === k, onclick: () => { S.proxyTab = k; render(); } }, label, h('span', { class: 'n' }, String(n)))))));
-  put(view, guard('Provider summaries', () => h('div', { class: 'grid-auto' }, shown.map((p) => providerCard(p, ofProvider(creds, p))), S.proxyTab === 'all' ? apiCreditsCard() : null)));
+  put(view, guard('Provider summaries', () => h('div', { class: 'grid-auto' }, shown.map((p) => providerCard(p, ofProvider(creds, p))), S.proxyTab === 'all' ? credits : null)));
   put(view, h('div', { class: 'legend inline' },
     h('span', null, h('i', { class: 'key f-ok' }), 'used, on pace'), h('span', null, h('i', { class: 'key f-warn' }), 'needs attention'),
     h('span', null, h('i', { class: 'key f-bad' }), 'credential failure'), h('span', null, h('i', { class: 'key f-unk' }), 'reading unknown'),
@@ -1275,7 +1331,7 @@ const WIN_LABEL = { '5m': '5 min', '1h': '1 h', '24h': '24 h' };
 const SUMMARY = {
   projects: () => { const d = feedData('projects'); return d && plural(d.projects.length, 'open card', 'open cards') + ', ' + d.done.length + ' done'; },
   questions: () => { const d = feedData('projects'); return d && plural(openQuestions(d).length, 'question', 'questions') + ' open or deferred'; },
-  usage: () => { const m = feedData('meter'); return m && fmtN(m.tiles.now.requests) + ' requests, ' + fmtUsd(m.tiles.now.cost_usd) + ' in the last ' + m.tiles.window_h + ' h'; },
+  usage: () => { const m = feedData('meter'); return m && fmtN(m.tiles.now.requests) + ' requests, ' + fmtUsd(m.tiles.now.cost_usd) + ' booked in the last ' + m.tiles.window_h + ' h'; },
   plans: () => {
     const q = feedData('quota');
     if (!q) return null;
@@ -1301,7 +1357,6 @@ const SUMMARY = {
     const c = d.credentials;
     return plural(c.length, 'login', 'logins') + ', ' + c.filter((x) => !x.disabled && !x.unavailable).length + ' loaded, ' + c.filter((x) => credState(x) === 'warn').length + ' over pace';
   },
-  reviews: () => { const t = feedData('reviews')?.totals; return t ? plural(t.blocking || 0, 'blocking finding', 'blocking findings') + ' open' : null; },
   'review-security': () => { const w = feedData('reviews')?.advisories; return w ? plural(w.open || 0, 'advisory', 'advisories') + ' open, ' + (w.major || 0) + ' major' : null; },
   procedures: () => {
     const d = feedData('procedures');
@@ -1322,11 +1377,11 @@ function summaryLine(tab) {
 }
 
 /* Cards that stand above a tab's first page: the cycle budget on Calls and cost, the review tiles on
-   Pushes and findings. Off or without a token the page itself says so; a stopped forge-review keeps
+   Security watch. Off or without a token the page itself says so; a stopped forge-review keeps
    its last reading. */
 const PAGE_TOP = {
   usage: () => guard('API spend this billing cycle', budgetCard),
-  reviews: () => (!S.reviews.configured || !S.reviews.key_set ? null : guard('The review summary', reviewTiles)),
+  'review-security': () => (!S.reviews.configured || !S.reviews.key_set ? null : guard('The review summary', reviewTiles)),
 };
 
 /* Redrawn with every feeds reading, whichever way the page below draws itself, so the line follows its feed. */
@@ -1338,11 +1393,46 @@ function renderPageTop() {
 }
 
 /* ---------- shell ---------- */
+// Rove within each row with the arrow keys. Keep the selected tab in view on a phone
+// without scrolling the whole page back to the header on each feed refresh.
+function setupTabRow(row, panel) {
+  const tabs = [...row.querySelectorAll('[role=tab]')];
+  for (const tab of tabs) {
+    tab.id = (tab.dataset.main ? 'view-' : 'page-') + (tab.dataset.main || tab.dataset.tab);
+    tab.setAttribute('aria-controls', panel);
+    tab.tabIndex = -1;
+  }
+  row.addEventListener('keydown', (event) => {
+    const at = tabs.indexOf(event.target);
+    if (at < 0 || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    const next = { Home: 0, End: tabs.length - 1, ArrowLeft: (at + tabs.length - 1) % tabs.length,
+      ArrowRight: (at + 1) % tabs.length }[event.key];
+    if (!Number.isInteger(next)) return;
+    event.preventDefault();
+    tabs[next].click();
+    tabs[next].focus();
+  });
+}
+
+function selectTab(tab, active) {
+  const changed = active && tab.tabIndex !== 0;
+  tab.tabIndex = active ? 0 : -1;
+  tab.setAttribute('aria-selected', String(active));
+  if (!active) return;
+  $(tab.getAttribute('aria-controls')).setAttribute('aria-labelledby', tab.id);
+  if (changed) {
+    const row = tab.parentElement;
+    const bounds = row.getBoundingClientRect(), rect = tab.getBoundingClientRect();
+    if (rect.left < bounds.left) row.scrollLeft += rect.left - bounds.left;
+    else if (rect.right > bounds.right) row.scrollLeft += rect.right - bounds.right;
+  }
+}
+
 function renderNav() {
   const main = MAIN_OF.get(S.tab);
-  document.querySelectorAll('[data-main]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.main === main.id)));
+  document.querySelectorAll('[data-main]').forEach((b) => selectTab(b, b.dataset.main === main.id));
   for (const m of NAV.values()) m.nav.hidden = m !== main;
-  main.nav.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === S.tab)));
+  main.nav.querySelectorAll('[data-tab]').forEach((b) => selectTab(b, b.dataset.tab === S.tab));
   $('tab-title').textContent = main.label;
   $('tab-blurb').textContent = main.blurb;
 }
@@ -1364,7 +1454,10 @@ function render() {
     return;
   }
   if (S.loaded && REVIEW_TABS.includes(S.tab)) {
-    if (view.dataset.current !== S.tab) openReviews(view, S.tab);
+    if (view.dataset.current !== S.tab || S.legacyReviews) {
+      openReviews(view, S.tab, { expandRecent: S.legacyReviews });
+      S.legacyReviews = false;
+    }
     return;
   }
   // The canvas is built once and redrawn in place, so a reading keeps a drag and a run's animation.
@@ -1391,6 +1484,7 @@ function render() {
 }
 
 function tick() {
+  if (S.loaded && ORACLE_TABS.includes(S.tab) && nowMs() >= oracleState.nextResolutionExpiry) return render();
   if (S.loaded) guard('The header', renderHeader);
   document.querySelectorAll('[data-until]').forEach((el) => {
     if (!el.dataset.until) return;
@@ -1520,10 +1614,8 @@ function hashOf(tab) {
    it (#quota, #questions); or a tab alone, which opens its first page (a tab wins over a page of the
    same name, so #providers opens Quotas, not Model hosts). A tab's Overview is gone, so
    an old main/overview opens the tab's first page too. */
-/* A malformed escape (#% or a cut UTF-8 sequence) names no tab, like an unknown hash. */
-function tabOfHash(hash) {
-  let text;
-  try { text = decodeURIComponent(hash); } catch { return null; }
+function tabOfHash(text) {
+  if (legacyReviewHash(text)) return 'review-security';
   const [first, slug] = text.split('/');
   const main = NAV.get(first);
   if (slug === 'overview') return main?.pages[0].tab ?? null;
@@ -1541,8 +1633,13 @@ function navigate(tab, project = '') {
   readTab();
 }
 
+const legacyReviewHash = (text) => text === 'security/pushes' || text === 'reviews';
 function readTab() {
-  S.tab = tabOfHash(location.hash.slice(1)) ?? (filteredProject() ? 'questions' : firstOf('projects'));
+  // Routing and the disclosure a legacy link opens must use the same decoded fragment.
+  let link = '';
+  try { link = decodeURIComponent(location.hash.slice(1)); } catch { /* Malformed fragments use the default page. */ }
+  S.legacyReviews = legacyReviewHash(link);
+  S.tab = tabOfHash(link) ?? (filteredProject() ? 'questions' : firstOf('projects'));
   // An old or bare hash is rewritten to tab/slug in place, so the history keeps one entry.
   const canonical = '#' + hashOf(S.tab);
   if (location.hash && location.hash !== canonical) history.replaceState(null, '', canonical);
@@ -1585,6 +1682,8 @@ function swipeEnd(e) {
 }
 
 function boot() {
+  setupTabRow(document.querySelector('.top .tabs'), 'section-pages');
+  for (const m of NAV.values()) setupTabRow(m.nav, 'view');
   // A tab opens on its first page; a page row button opens its page.
   document.querySelectorAll('[data-main]').forEach((b) => b.addEventListener('click', () => navigate(firstOf(b.dataset.main))));
   document.querySelectorAll('[data-subnav] [data-tab]').forEach((b) => b.addEventListener('click', () => navigate(b.dataset.tab, b.dataset.tab === S.tab ? filteredProject() || '' : '')));

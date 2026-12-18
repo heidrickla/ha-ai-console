@@ -8,10 +8,12 @@ use serde_json::{Map, Value, json};
 
 use super::{R, bad, capable, need};
 
-/// The one host the templates reach.
-const HOST: &str = "example-gpu";
 const MAX_PACKAGES: usize = 40;
 
+/// A host name: a lowercase label of letters, digits, `.`, `_` and `-`, as the ask's key spells it.
+/// The oracle CLI decides which hosts its templates reach and refuses any other.
+static HOST: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[a-z0-9][a-z0-9._-]{0,62}$").unwrap());
 static KEY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-z0-9:._-]{1,120}$").unwrap());
 /// A held driver package: hyphen-separated words of a-z and 0-9, or a dotted version, so it ends
 /// in a letter or digit (a trailing `-` or `+` is an apt action, and `.` only appears in a
@@ -93,10 +95,7 @@ pub(crate) fn submission(v: &Value) -> Result<Value, String> {
             None => continue,
         };
         match *name {
-            "host" if value != HOST => {
-                return Err(bad("params", name, &format!("expected {HOST}")));
-            }
-            "host" => {}
+            "host" => matching(value, "params", name, &HOST, "expected a host name")?,
             "packages" => packages(value)?,
             _ => matching(
                 value,

@@ -247,10 +247,20 @@ function pcPickRun(name) {
 }
 const pcRunActive = (r) => !!r && !PC_FINISHED.has(r.status);
 
+const PC_TONES = {
+  run: 'working', running: 'working', wait: 'dependency', paused: 'dependency',
+  ok: 'ok', done: 'ok', bad: 'bad', failed: 'bad', stopped: 'bad',
+  skip: 'unk', pin: 'violet', warn: 'warn', dependency: 'dependency',
+};
+const pcTone = (state) => own(PC_TONES, state) ?? 'unk';
+
 function pcEndState(ev) {
   if (ev.source === 'pinned') return 'pin';
   if (ev.source === 'disabled' || ev.status === 'skip') return 'skip';
-  return ev.status === 'fail' || ev.status === 'rejected' ? 'bad' : 'ok';
+  if (/fail|rejected/.test(ev.status)) return 'bad';
+  if (ev.status === 'await' || ev.status === 'wait' || ev.status === 'stop' || ev.status === 'report-unavailable') return 'dependency';
+  if (ev.status === 'drift-found') return 'warn';
+  return 'ok';
 }
 
 /* One event's change to the run as drawn; a step-end returns the edge its packet travels. */
@@ -280,12 +290,12 @@ function pcApplyEvent(r, ev, live) {
   } else if (ev.event === 'gate-wait') {
     node(ev.step).st = 'wait';
     r.gate = { step: ev.step, question: ev.question };
-    r.log.push(['wait', ev.step, 'waiting for your answer']);
+    r.log.push(['wait', ev.step, 'waiting for your answer', 'warn']);
   } else if (ev.event === 'run-end') {
     r.ended = ev.status || 'done';
     r.stage = '';
     r.gate = null;
-    r.log.push([r.ended === 'done' ? 'ok' : 'bad', '', 'Run ' + r.ended]);
+    r.log.push([r.ended === 'done' ? 'ok' : 'bad', '', 'Run ' + r.ended, pcTone(r.ended)]);
   }
   return null;
 }
@@ -303,8 +313,7 @@ function pcLoadTrail(run, trail) {
   run.walked.clear();
   let previous;
   for (const entry of trail) {
-    const state = entry.result === 'skip' ? 'skip' : entry.result === 'await' ? 'wait'
-      : /fail|rejected/.test(entry.result) ? 'bad' : 'ok';
+    const state = entry.result === 'await' ? 'wait' : pcEndState({ status: entry.result });
     run.nodes[entry.step] = { st: state };
     run.io[entry.step] = { recorded: entry };
     run.log.push([state, entry.step, entry.result + ' · ' + localStamp(tms(entry.at))]);
@@ -314,6 +323,7 @@ function pcLoadTrail(run, trail) {
 }
 /* A run's status as drawn: its events first, so a run is not called done before they are shown. */
 const pcRunStatus = (r) => r.ended ?? (r.queue.length || r.pumping ? 'running' : r.status);
+const pcRunTone = (r) => r.gate ? 'warn' : pcTone(pcRunStatus(r));
 
 /* New events join the run's queue in seq order. A run opened mid-way replays without the delays;
    later events animate, one at a time, a step-end's packet before the next event. */
@@ -336,7 +346,7 @@ async function pcPump(r) {
     while (r.queue.length && PC.run === r) {
       const edge = pcApplyEvent(r, r.queue.shift(), true);
       pcPaint();
-      if (edge && r.queue.length < PC_CATCH_UP) await pcPacket(edge);
+      if (edge && r.queue.length < PC_CATCH_UP && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) await pcPacket(edge);
     }
   } finally {
     r.pumping = false;
@@ -550,6 +560,7 @@ function pcLockButtons(p, n, busy) {
 
 function pcNodeEl(p, n, pending) {
   const st = pcState(n.id);
+  const tone = PC.run?.gate?.step === n.id ? 'warn' : pcTone(st);
   const busy = pcPendingOn(p, n.id, pending);
   const refused = PC.refused.get(p.name + '/' + n.id);
   const terminal = n.kind === 'done';
@@ -557,14 +568,14 @@ function pcNodeEl(p, n, pending) {
   const flash = PC.run?.nodes[n.id]?.flash;
   const cls = ['pc-node', PC.chosen.has('step/' + n.id) ? 'sel' : '', n.lock?.locked ? 'locked' : '', n.lock?.changed ? 'changed' : '', n.disabled ? 'disabled' : '',
     pcProposalsOn(p, n.id).length ? 'proposal' : '', pcIsGate(n) ? 'gate' : '', n.pin ? 'pinned' : '', terminal ? 'terminal' : '',
-    st === 'wait' ? 'waiting' : '', st === 'run' ? 'running' : '', flash && performance.now() - flash < 600 ? 'done' : '',
+    st === 'wait' ? 'waiting' : '', st === 'run' ? 'running' : '', st === 'ok' && flash && performance.now() - flash < 600 ? 'done' : '',
     busy ? 'pending' : '', refused ? 'refused' : ''].filter(Boolean).join(' ');
   const [x, y] = PC.pos[n.id];
   const run = PC.run?.nodes[n.id];
-  const width = st === 'ok' || st === 'pin' || st === 'bad' || st === 'skip' ? 100 : 0;
+  const width = ['ok', 'pin', 'bad', 'skip', 'warn', 'dependency'].includes(st) ? 100 : 0;
   const ordinaryOut = !terminal && (!ports || PC.graph.edges.some((e) => e.from === n.id && pcPortIndex(e) < 0));
   return h('div', { class: cls, style: `left:${x}px;top:${y}px;height:${pcHeight(PC.graph, n.id)}px;--pc-port-top:${PC_H / 2}px`,
-    'data-step': n.id, 'data-item': 'step/' + n.id, 'data-state': st || null },
+    'data-step': n.id, 'data-item': 'step/' + n.id, 'data-state': st || null, 'data-tone': tone },
     h('div', { class: 'pc-hd in', 'aria-hidden': 'true' }),
     ordinaryOut ? h('div', { class: 'pc-hd out', 'aria-hidden': 'true' }) : null,
     h('button', { class: 'pc-nh', type: 'button', 'aria-label': 'Select step ' + n.id,
@@ -573,7 +584,7 @@ function pcNodeEl(p, n, pending) {
       ports ? h('span', { class: 'pc-tag branch' }, n.branch.kind) : null,
       n.pin ? h('span', { class: 'pc-tag ' + (n.pin.stale ? 'stale' : 'pin'), title: n.pin.stale ? 'The block changed since this output was pinned; test runs ignore it' : null }, n.pin.stale ? 'stale pin' : 'pinned') : null,
       busy ? h('span', { class: 'pc-tag busy', 'data-pending': '' }, 'pending') : null,
-      h('span', { class: 'pc-st ' + st, title: st || 'not run' })),
+      h('span', { class: 'pc-st ' + st, 'data-tone': tone, title: st || 'not run' })),
     h('div', { class: 'pc-nb' }, h('div', { class: 'pc-cmd', title: n.title }, n.title),
       h('div', { class: 'pc-prog' + (st === 'run' && !run?.expected ? ' ind' : '') }, h('b', { style: 'width:' + width + '%' })),
       terminal ? null : h('div', { class: 'pc-tg' }, pcLockButtons(p, n, busy),
@@ -615,7 +626,7 @@ function pcIo(p, n) {
   const ev = PC.run?.io[n.id];
   if (ev?.recorded) {
     return [h('div', { class: 'pc-kv' }, h('span', { class: 'dim' }, 'Result'),
-      h('b', { class: 'mono' }, ev.recorded.result)),
+      h('b', { class: 'mono', 'data-tone': pcTone(pcEndState({ status: ev.recorded.result })) }, ev.recorded.result)),
     h('div', { class: 'pc-kv' }, h('span', { class: 'dim' }, 'Recorded'),
       h('b', { class: 'mono' }, localStamp(tms(ev.recorded.at))))];
   }
@@ -623,7 +634,7 @@ function pcIo(p, n) {
     const lines = (o) => Object.entries(o || {}).map(([k, v]) => k + ': ' + (typeof v === 'string' ? v : JSON.stringify(v))).join('\n');
     return [h('div', { class: 'pc-kv' }, h('span', { class: 'dim' }, 'Exit'), h('b', { class: 'mono ' + (ev.exit === 0 ? 't-ok' : ev.exit == null ? 'faint' : 't-bad') }, ev.exit ?? 'none')),
       h('div', { class: 'pc-kv' }, h('span', { class: 'dim' }, 'Duration'), h('b', { class: 'mono' }, fmtMs(ev.duration_ms))),
-      h('div', { class: 'pc-kv' }, h('span', { class: 'dim' }, 'Source'), h('b', { class: 'mono' }, ev.source + ', ' + ev.status)),
+      h('div', { class: 'pc-kv' }, h('span', { class: 'dim' }, 'Source'), h('b', { class: 'mono', 'data-tone': pcTone(pcEndState(ev)) }, ev.source + ', ' + ev.status)),
       h('div', { class: 'pc-lbl' }, 'Input'), h('pre', null, lines(ev.input) || 'none'),
       h('div', { class: 'pc-lbl' }, 'Output'), h('pre', null, lines(ev.outputs) || 'none'),
       h('div', { class: 'pc-lbl' }, 'Stderr'), h('pre', { class: ev.stderr ? 't-warn' : 'faint' }, ev.stderr || 'empty')];
@@ -631,7 +642,8 @@ function pcIo(p, n) {
   if (PC.runPick) return [h('p', { class: 'sub' }, 'This block has no recorded result in the selected run.')];
   const last = n.last;
   if (last) {
-    return [h('div', { class: 'pc-kv' }, h('span', { class: 'dim' }, 'Status'), h('b', { class: 'mono ' + (last.status === 'ok' ? 't-ok' : 't-bad') }, last.status)),
+    return [h('div', { class: 'pc-kv' }, h('span', { class: 'dim' }, 'Status'),
+      h('b', { class: 'mono', 'data-tone': pcTone(pcEndState(last)) }, last.status)),
       h('div', { class: 'pc-kv' }, h('span', { class: 'dim' }, 'Exit'), h('b', { class: 'mono' }, last.exit ?? 'none')),
       h('div', { class: 'pc-kv' }, h('span', { class: 'dim' }, 'Duration'), h('b', { class: 'mono' }, fmtMs(last.duration_ms))),
       h('p', { class: 'sub' }, 'From ' + last.run + '. Its input and output show while that run is the one shown.')];
@@ -868,9 +880,22 @@ function pcGateCard(p) {
       refusal ? h('p', { class: 't-bad', role: 'alert' }, refusal) : null));
 }
 
+function pcTestResultCounts(r) {
+  if (r?.mode !== 'test') return null;
+  const results = Object.values(r.io).filter((ev) => ev.event === 'step-end');
+  if (!results.length) return null;
+  const sources = [['live', 'live read'], ['faked', 'simulated action'], ['pinned', 'pinned result']];
+  return h('p', { class: 'sub pc-test-results', 'data-test-result-counts': '' },
+    sources.flatMap(([source, label], i) => [
+      i ? ', ' : '',
+      h('span', { 'data-result-source': source }, plural(results.filter((ev) => ev.source === source).length, label, label + 's')),
+    ]));
+}
+
 function pcRunCard(p) {
   const r = PC.run;
   const runs = pcRunsOf(p.name);
+  const counts = pcTestResultCounts(r);
   const tally = { ok: 0, pin: 0, skip: 0, bad: 0 };
   for (const n of Object.values(r?.nodes ?? {})) if (n.st in tally) tally[n.st]++;
   const pick = runs.length ? h('select', { 'aria-label': 'Run shown', 'data-run-pick': '', onchange: (e) => { PC.runPick = e.target.value || null; pcUpdate(); } },
@@ -878,12 +903,15 @@ function pcRunCard(p) {
     runs.map((x) => h('option', { value: x.id, selected: x.id === PC.runPick },
       (x.mode === 'test' ? 'Test' : 'Live') + ' · ' + localStamp(tms(x.started_at || x.updated_at)) + ' · ' + x.status))) : null;
   return h('div', { class: 'card', 'data-run': r?.id ?? '' },
-    head('Run history', r ? h('span', { 'data-run-status': pcRunStatus(r) }, pcRunStatus(r)) : 'not run'),
+    head('Run history', r ? h('span', { class: 'pill ' + pcRunTone(r), 'data-run-status': pcRunStatus(r), 'data-tone': pcRunTone(r) }, pcRunStatus(r)) : 'not run'),
     pick,
     r?.definition && r.definition !== p.sha256
       ? h('p', { class: 'sub' }, 'This run used an earlier definition. The canvas shows the current workflow.') : null,
-    r ? h('p', { class: 'sub' }, (r.mode === 'real' ? 'A real run. ' : '') + tally.ok + ' passed, ' + tally.pin + ' pinned, ' + tally.skip + ' skipped' + (tally.bad ? ', ' + tally.bad + ' failed' : '')) : null,
-    h('pre', { class: 'pc-log' }, r ? r.log.map(([cls, step, text]) => cls ? [h('span', { class: cls }, cls.padEnd(5) + ' ' + step), '  ' + text + '\n'] : text + '\n')
+    counts,
+    r ? h('p', { class: 'sub' }, (r.mode === 'real' ? 'A real run. ' : '') + tally.ok + ' passed, '
+      + (counts ? '' : tally.pin + ' pinned, ') + tally.skip + ' skipped' + (tally.bad ? ', ' + tally.bad + ' failed' : '')) : null,
+    h('pre', { class: 'pc-log' }, r ? r.log.map(([cls, step, text, tone]) => cls
+      ? [h('span', { class: cls, 'data-tone': tone ?? pcTone(cls) }, cls.padEnd(5) + ' ' + step), '  ' + text + '\n'] : text + '\n')
       : 'Run test sequence runs the procedure as a rehearsal: read steps live, every change faked, disabled blocks skipped, pinned blocks standing in with their output, and approval gates waiting for your answer.'));
 }
 
@@ -1085,6 +1113,7 @@ function pcPaint() {
   d.grow.hidden = PC.vert;
   d.runState.textContent = r ? (r.stage && pcRunStatus(r) === 'running' ? r.stage : pcRunStatus(r)) : 'Idle';
   d.runState.dataset.runState = r ? pcRunStatus(r) : 'idle';
+  d.runState.dataset.tone = r ? pcRunTone(r) : 'unk';
   d.stage.classList.toggle('v', PC.vert);
   if (!PC.drag) {
     const active = document.activeElement;

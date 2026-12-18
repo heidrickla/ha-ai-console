@@ -1,7 +1,7 @@
 /* ---------- Reviews: forge-review, read and changed through the console's own server ---------- */
 const reviewRequest = (path, body, method) => requestJson('api/reviews/' + path, body, method);
 const SEVERITY_TONE = { critical: 'bad', major: 'bad', minor: 'warn', info: 'unk' };
-const OUTCOME_TONE = { passed: 'ok', blocked: 'bad', waived: 'violet', skipped: 'unk', incomplete: 'bad' };
+const OUTCOME_TONE = { passed: 'ok', blocked: 'bad', waived: 'violet', skipped: 'unk', incomplete: 'bad', pending: 'working' };
 const EFFECTS = [['suppress', 'Suppress'], ['lower', 'Lower one step'], ['raise', 'Raise one step'], ['note', 'Reviewer note only']];
 const SCOPES = [['path', 'Path glob'], ['repo', 'Repo'], ['language', 'Language'], ['global', 'Global']];
 const MATCHES = [['rule', 'Tool rule'], ['fingerprint', 'One finding'], ['none', 'Reviewers only']];
@@ -21,22 +21,33 @@ function reviewGate() {
   return [false, null];
 }
 
-/* The four tiles from the reviews feed: blocking, minor recorded, learnings to approve, security watch. */
+function showReviewTarget(target) {
+  if (target === 'learnings') { navigate('review-learnings'); return; }
+  const watch = document.querySelector('[data-review-page="review-security"]');
+  const card = watch?.querySelector(target === 'security' ? '#review-advisories' : '#review-recent');
+  if (card) card.dispatchEvent(new CustomEvent('review-target', { detail: target }));
+  else if (watch) watch.dataset.reviewTarget = target;
+}
+
 function reviewTiles() {
   const d = feedData('reviews');
   if (!d) return noData('reviews', 'The summary needs a forge-review reading.');
   const t = d.totals || {};
-  const fig = (n, label) => h('div', null, h('b', null, isNum(n) ? fmtN(n) : '–'), h('span', null, label));
-  const later = () => h('p', null, 'Not available yet');
-  const tile = (key, tone, title, ...body) => h('div', { class: 'tile ' + tone, 'data-review-tile': key }, h('h3', null, title), body);
+  const fig = (n, label) => h('span', null, h('b', null, isNum(n) ? fmtN(n) : '–'), h('span', null, label));
+  const figs = (...figures) => h('span', { class: 'figs' }, figures);
+  const later = () => h('span', { class: 'sub' }, 'Not available yet');
+  const tile = (key, tone, title, body) => manageButton([h('span', { class: 'review-tile-title' }, title), body], () => showReviewTarget(key), {
+    class: 'tile review-tile ' + tone, 'data-review-tile': key,
+    'aria-controls': key === 'learnings' ? null : key === 'security' ? 'review-advisories' : 'review-recent',
+    disabled: S.reviews?.stopped && key !== 'learnings',
+  });
   const learn = d.learnings, watch = d.advisories;
-  return h('div', { class: 'tiles' },
-    tile('blocking', t.blocking ? 'bad' : 'ok', ['Blocking', h('span', { class: 'badge bad' }, 'major')],
-      h('div', { class: 'figs' }, fig(t.blocking, 'open'), fig(t.blocking_repos, 'repos'))),
-    tile('minor', 'warn', 'Minor, recorded', h('div', { class: 'figs' }, fig(t.minor, 'open'), fig(t.minor_repos, 'repos'))),
-    tile('learnings', 'violet', 'Learnings', learn ? h('div', { class: 'figs' }, fig(learn.candidates, 'to approve'), fig(learn.active, 'active')) : later()),
-    tile('security', watch && watch.major ? 'bad' : '', 'Security watch',
-      watch ? h('div', { class: 'figs' }, fig(watch.major, 'major open'), fig(watch.open, 'open')) : later()));
+  return h('div', { class: 'tiles review-overview' },
+    tile('blocking', t.blocking ? 'bad' : 'ok', 'Blocking', figs(fig(t.blocking, 'open'), fig(t.blocking_repos, 'repos'))),
+    tile('minor', t.minor ? 'warn' : 'ok', 'Minor', figs(fig(t.minor, 'open'), fig(t.minor_repos, 'repos'))),
+    tile('learnings', 'violet', 'Learnings', learn ? figs(fig(learn.candidates, 'to approve'), fig(learn.active, 'active')) : later()),
+    tile('security', watch ? (watch.major ? 'bad' : watch.open ? 'warn' : 'ok') : 'unk', 'Security Watch',
+      watch ? figs(fig(watch.major, 'major open'), fig(watch.open, 'open')) : later()));
 }
 
 /* A page forge-review cannot serve yet says so instead of an error. */
@@ -69,8 +80,10 @@ function reasonButton(title, note, label, send, required = true) {
   return [open, box];
 }
 
-/* ---------- Pushes ---------- */
-const reviewState = { push: null, repo: '', outcome: '', view: 'findings' };
+/* ---------- Recent reviews ---------- */
+const reviewFilters = { push: null, repo: '', outcome: '', finding: '', search: '' };
+const REVIEW_OUTCOMES = [['', 'Any outcome'], ['blocked', 'Blocked'], ['passed', 'Passed'], ['waived', 'Waived'],
+  ['incomplete', 'Incomplete'], ['skipped', 'Skipped'], ['pending', 'Pending']];
 
 function outcomePills(p) {
   const outcome = p.outcome || 'pending';
@@ -85,37 +98,126 @@ function countsText(p) {
   return p.outcome === 'incomplete' || p.outcome === 'skipped' ? p.reason || p.outcome : '0';
 }
 
-async function pushesPage(box) {
+function recentReviews(expanded) {
   const list = h('div');
   const detail = h('div');
-  const repos = feedData('reviews')?.repos || [];
-  const repo = dropdown([['', 'All repos'], ...repos.map((r) => [r, r])], reviewState.repo);
-  const outcome = dropdown([['', 'Any outcome'], ...['blocked', 'passed', 'waived', 'incomplete', 'skipped', 'pending'].map((o) => [o, o[0].toUpperCase() + o.slice(1)])], reviewState.outcome);
-  async function showList() {
-    reviewState.repo = repo.value;
-    reviewState.outcome = outcome.value;
-    const query = 'limit=50' + (repo.value ? '&repo=' + encodeURIComponent(repo.value) : '') + (outcome.value ? '&outcome=' + outcome.value : '');
-    const rows = await reviewRequest('pushes?' + query);
-    if (!rows.some((p) => p.id === reviewState.push)) reviewState.push = rows[0]?.id ?? null;
-    list.replaceChildren(rows.length ? h('div', { class: 'tw' }, h('table', { class: 'stack-sm' },
-      h('tr', null, h('th', null, 'Push'), h('th', null, 'Repo'), h('th', null, 'Gate'), h('th', { class: 'n' }, 'Findings')),
-      rows.map((p) => h('tr', { 'data-push': p.id, class: p.id === reviewState.push ? 'on' : null },
-        cell('Push', h('button', { type: 'button', class: 'linkish m', 'aria-pressed': p.id === reviewState.push, onclick: () => { reviewState.push = p.id; reviewState.view = 'findings'; showList().catch(fail); } }, short(p.head)),
-          h('div', { class: 'review-src' }, (p.source || '') + ' · ' + clock(p.created_at))),
-        cell('Repo', p.repo),
-        cell('Gate', h('span', { class: 'review-pills' }, outcomePills(p))),
-        h('td', { class: 'n m', 'data-l': 'Findings' }, countsText(p))))))
-      : h('p', { class: 'sub' }, 'No pushes match.'));
-    if (reviewState.push != null) await pushDetail(detail, reviewState.push, showList);
-    else detail.replaceChildren();
+  const scope = h('p', { class: 'sub' });
+  const feedRepos = feedData('reviews')?.repos;
+  const repoNames = feedRepos ?? (reviewFilters.repo ? [reviewFilters.repo] : []);
+  const repoChoices = (names) => [['', 'All repos'], ...names.map((name) => [name, name])];
+  const repo = dropdown(repoChoices(repoNames), reviewFilters.repo);
+  const outcome = dropdown(REVIEW_OUTCOMES, reviewFilters.outcome);
+  const finding = dropdown([['', 'Any findings'], ['blocking', 'Blocking'], ['minor', 'Minor']], reviewFilters.finding);
+  const search = control('search', { value: reviewFilters.search, placeholder: 'Repo, commit, or subject', spellcheck: false });
+  const filters = { repo, outcome, finding, search };
+  for (const [key, field] of Object.entries(filters)) field.dataset.reviewFilter = key;
+
+  const summary = h('summary', { class: 'review-recent-summary' }, 'Recent reviews');
+  const card = h('details', { id: 'review-recent', class: 'card s12 review-recent', open: expanded, 'data-card': 'review-pushes' }, summary,
+    h('div', { class: 'manage-actions' }, formField('Search', search), formField('Repo', repo),
+      formField('Outcome', outcome), formField('Findings', finding)), scope,
+    h('div', { class: 'grid review-recent-grid' }, span('s5', list), span('s7', detail)));
+
+  let listRead = 0;
+  let detailRead = 0;
+  let selected = null;
+  let rows = [];
+  let listReady = false;
+  let reposRequest;
+  const getRepos = () => reposRequest ??= reviewRequest('repos').finally(() => { reposRequest = null; });
+
+  function markSelected(id) {
+    for (const row of list.querySelectorAll('[data-push]')) {
+      const active = row.dataset.push === String(id);
+      row.classList.toggle('on', active);
+      row.querySelector('button').setAttribute('aria-pressed', String(active));
+    }
   }
-  const fail = (e) => list.replaceChildren(reviewFailure(e, 'pushes'));
-  repo.addEventListener('change', () => showList().catch(fail));
-  outcome.addEventListener('change', () => showList().catch(fail));
-  box.replaceChildren(
-    reviewCard('review-pushes', 'Pushes', 's5', h('div', { class: 'manage-actions' }, formField('Repo', repo), formField('Outcome', outcome)), list),
-    span('s7', detail));
-  await showList();
+
+  async function select(id) {
+    markSelected(id);
+    if (selected === id) return;
+    selected = id;
+    reviewFilters.push = id;
+    const read = ++detailRead;
+    const current = () => card.isConnected && read === detailRead;
+    detail.replaceChildren(...(id == null ? [] : [message('Loading review…')]));
+    if (id == null) return;
+    try { await pushDetail(detail, id, refresh, current); }
+    catch (e) { if (current()) detail.replaceChildren(reviewFailure(e, 'this review')); }
+  }
+
+  function draw() {
+    if (!listReady) return;
+    const words = search.value.trim().toLowerCase();
+    const shown = rows.filter((p) => !words || [p.repo, p.head, p.subject].join(' ').toLowerCase().includes(words));
+    list.replaceChildren(shown.length ? h('div', { class: 'tw' }, h('table', { class: 'stack-sm' },
+      h('tr', null, h('th', null, 'Push'), h('th', null, 'Repo'), h('th', null, 'Gate'), h('th', { class: 'n' }, 'Findings')),
+      shown.map((p) => h('tr', { 'data-push': p.id },
+        cell('Push', h('button', { type: 'button', class: 'linkish m', 'aria-pressed': 'false', 'aria-label': 'Review ' + short(p.head) + ' in ' + p.repo,
+          onclick: () => select(p.id) }, short(p.head)),
+        h('div', { class: 'review-src' }, [p.source, clock(p.created_at)].filter(Boolean).join(' · '))),
+        cell('Repo', p.repo), cell('Gate', h('span', { class: 'review-pills' }, outcomePills(p))),
+        h('td', { class: 'n m', 'data-l': 'Findings' }, countsText(p))))))
+      : h('p', { class: 'sub' }, 'No reviews match.'));
+    return select(shown.find((p) => p.id === reviewFilters.push)?.id ?? shown[0]?.id ?? null);
+  }
+
+  async function refresh() {
+    if (!card.isConnected) return;
+    for (const [key, field] of Object.entries(filters)) reviewFilters[key] = field.value;
+    const { repo: name, outcome: gate, finding: kind } = reviewFilters;
+    const read = ++listRead;
+    listReady = false;
+    selected = null;
+    detailRead++;
+    detail.replaceChildren();
+    scope.textContent = kind ? 'Latest review in each covered repository' : 'Up to 50 recent reviews';
+    search.placeholder = kind ? 'Repo or commit' : 'Repo, commit, or subject';
+    list.replaceChildren(message('Loading reviews…'));
+    try {
+      if (kind) {
+        // Use the same latest covered push per repo as the summary totals.
+        const repos = await getRepos();
+        if (!card.isConnected || read !== listRead) return;
+        rows = repos.filter((r) => r.covered && !r.opt_out && r.newest_push)
+          .map((r) => ({ ...r.newest_push, repo: r.name }))
+          .filter((p) => (!name || p.repo === name) && (!gate || p.outcome === gate) &&
+            (kind === 'blocking' ? p.outcome === 'blocked' : p.counts?.minor > 0))
+          .sort((a, b) => b.id - a.id);
+      } else {
+        const query = 'limit=50' + (name ? '&repo=' + encodeURIComponent(name) : '') + (gate ? '&outcome=' + gate : '');
+        const recent = await reviewRequest('pushes?' + query);
+        if (!card.isConnected || read !== listRead) return;
+        rows = recent;
+      }
+      listReady = true;
+      await draw();
+    } catch (e) { if (card.isConnected && read === listRead) list.replaceChildren(reviewFailure(e, 'reviews')); }
+  }
+
+  function start() {
+    if (listRead) return;
+    if (!feedRepos) getRepos().then((repos) => {
+      if (!card.isConnected) return;
+      const names = [...new Set([...repos.map((r) => r.name), repo.value].filter(Boolean))].sort();
+      const options = dropdown(repoChoices(names), repo.value);
+      repo.replaceChildren(...options.children);
+    }).catch(() => {});
+    refresh();
+  }
+  for (const field of [repo, outcome, finding]) field.addEventListener('change', refresh);
+  search.addEventListener('input', () => { reviewFilters.search = search.value; draw(); });
+  card.addEventListener('toggle', () => { if (card.open) start(); });
+  card.addEventListener('review-target', (event) => {
+    card.open = true;
+    repo.value = outcome.value = search.value = '';
+    finding.value = event.detail;
+    if (listRead) refresh(); else start();
+    card.scrollIntoView?.({ block: 'start' });
+    finding.focus({ preventScroll: true });
+  });
+  return [card, start];
 }
 
 function findingRow(f, push, waivable, reload) {
@@ -210,8 +312,10 @@ function blastView(id, b) {
     }, { class: 'ghost' })), prompt);
 }
 
-async function pushDetail(box, id, reload) {
-  const [d, blast] = await Promise.all([reviewRequest('pushes/' + id), reviewRequest('pushes/' + id + '/blast').catch((e) => e)]);
+async function pushDetail(box, id, reload, current) {
+  const blastRead = reviewRequest('pushes/' + id + '/blast').catch((e) => e);
+  const d = await reviewRequest('pushes/' + id);
+  if (!current()) return;
   const p = d.push;
   const blocking = new Set((d.blocking || []).map((f) => f.id));
   const kept = d.findings.filter((f) => f.state !== 'dropped');
@@ -220,8 +324,9 @@ async function pushDetail(box, id, reload) {
   const context = kept.filter((f) => f.scope === 'context').length;
   const waivers = (d.waivers || []).map((w) => h('div', { class: 'review-tri', 'data-waiver': w.id }, 'Waived ' + w.fingerprint.slice(0, 8) + ' by ' + w.client + ': ' + w.text));
   const raw = h('div', { 'aria-live': 'polite' });
-  const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Push detail' },
-    [['findings', 'Findings ' + kept.length], ['blast', blastChip(blast)], ['raw', 'Raw output']].map(([key, label]) => manageButton(label, () => { reviewState.view = key; pushDetail(box, id, reload).catch((e) => box.replaceChildren(reviewFailure(e, 'this push'))); }, { 'aria-pressed': reviewState.view === key, class: null })));
+  const blastResult = h('div', null, message('Loading blast radius…'));
+  let blast;
+  let rawRead = 0;
   const findings = () => [
     p.outcome === 'incomplete' ? h('div', { class: 'banner error', 'data-incomplete': '' }, '✕ Incomplete: ' + (p.reason || 'a tool did not complete'),
       failed.length ? h('div', { class: 'sub' }, failed.map((t) => t.tool + ': ' + t.error).join('; ')) : null) : null,
@@ -234,16 +339,37 @@ async function pushDetail(box, id, reload) {
   ];
   const rawView = () => [h('div', { class: 'chips' }, (d.tools || []).map((t) =>
     manageButton(t.tool, async () => {
+      const read = ++rawRead;
       raw.replaceChildren(message('Reading…'));
       try {
         const text = await readReply('api/reviews/pushes/' + id + '/raw/' + encodeURIComponent(t.tool), { text: true });
-        raw.replaceChildren(h('pre', { 'data-raw': t.tool }, text || 'Empty output.'));
-      } catch (e) { raw.replaceChildren(reviewFailure(e, 'this output')); }
+        if (current() && read === rawRead) raw.replaceChildren(h('pre', { 'data-raw': t.tool }, text || 'Empty output.'));
+      } catch (e) { if (current() && read === rawRead) raw.replaceChildren(reviewFailure(e, 'this output')); }
     }, { class: t.error ? 'bad' : null, title: t.disabled ? 'Switched off: not run' : null, disabled: t.disabled || null }))), raw];
-  box.replaceChildren(reviewCard('review-push', [short(p.head) + ' · ' + p.repo], 's12',
+  function drawBlast() {
+    if (!blast) return;
+    try { blastResult.replaceChildren(blastView(id, blast)); }
+    catch (e) { blastResult.replaceChildren(reviewFailure(e, 'the blast radius')); }
+  }
+  const views = { findings, blast: () => { drawBlast(); return blastResult; }, raw: rawView };
+  const buttons = Object.fromEntries([['findings', 'Findings ' + kept.length], ['blast', blastChip(null)], ['raw', 'Raw output']]
+    .map(([key, label]) => [key, manageButton(label, () => show(key))]));
+  function show(key) {
+    for (const [name, button] of Object.entries(buttons)) button.setAttribute('aria-pressed', String(key === name));
+    for (const child of [...card.children].slice(frameCount)) child.remove();
+    put(card, views[key]());
+  }
+  const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Push detail' }, Object.values(buttons));
+  const card = reviewCard('review-push', [short(p.head) + ' · ' + p.repo], 's12',
     h('div', { class: 'sub' }, [p.subject, p.files + ' files', 'gate ' + (d.threshold || 'major')].filter(Boolean).join(' · ')),
-    h('div', { class: 'review-pills' }, outcomePills(p)), chips,
-    reviewState.view === 'raw' ? rawView() : reviewState.view === 'blast' ? blastView(id, blast) : findings()));
+    h('div', { class: 'review-pills' }, outcomePills(p)), chips);
+  const frameCount = card.children.length;
+  box.replaceChildren(card);
+  show('findings');
+  blast = await blastRead;
+  if (!current()) return;
+  buttons.blast.textContent = blastChip(blast);
+  if (blastResult.isConnected) drawBlast();
 }
 
 /* ---------- Learnings ---------- */
@@ -401,34 +527,66 @@ async function rulesPage(box) {
 
 /* ---------- Security watch ---------- */
 const ADVISORY_TONE = { open: 'warn', 'fix-requested': 'violet', fixed: 'ok' };
-async function securityPage(box, state = 'open') {
-  // Older Forge Review versions can serve the list without recognizing the historical selector.
-  const historical = state === 'historical';
-  const advisories = await reviewRequest('advisories' + (state && !historical ? '?state=' + state : ''));
-  const rows = historical ? advisories.filter((a) => a.state === 'historical') : advisories;
-  const pick = dropdown([['open', 'Open'], ['fix-requested', 'Fix requested'], ['fixed', 'Fixed'], ['historical', 'Historical'], ['', 'All']], state);
-  pick.addEventListener('change', () => securityPage(box, pick.value).catch((e) => box.replaceChildren(reviewFailure(e, 'the security watch'))));
+function securityPage(box, { expandRecent = false } = {}) {
+  const pick = dropdown([['active', 'All open'], ['open', 'Open without a fix request'], ['fix-requested', 'Fix requested'], ['fixed', 'Fixed'], ['historical', 'Historical'], ['', 'All']], 'active');
+  const list = h('div');
   const note = h('div', { 'aria-live': 'polite' });
-  box.replaceChildren(reviewCard('review-security', 'Security watch', 's12', h('div', { class: 'sub' }, 'Nightly over every covered repo; a new major opens a fix work item.'),
-    formField('State', pick),
-    rows.length ? h('div', { class: 'tw' }, h('table', { class: 'stack-sm' },
-      h('tr', null, h('th', null, 'Advisory'), h('th', null, 'Repo'), h('th', null, 'Package'), h('th', null, 'Severity'), h('th', null, 'State')),
-      rows.map((a) => h('tr', { 'data-advisory': a.id }, cell('Advisory', h('span', { class: 'm' }, a.advisory), h('div', { class: 'review-src' }, 'first seen ' + localStamp(tms(a.first_seen)))),
-        cell('Repo', a.repo), cell('Package', h('span', { class: 'm' }, [a.package, a.version].filter(Boolean).join(' '))),
-        cell('Severity', h('span', { class: 'badge ' + (SEVERITY_TONE[a.severity] || 'unk') }, a.severity)),
-        cell('State', h('span', { class: 'pill ' + (ADVISORY_TONE[a.state] || 'unk') }, a.state === 'historical' ? 'Historical' : a.state)))))) : h('p', { class: 'sub' }, 'No advisories in this state.'),
+  const advisoriesCard = reviewCard('review-security', 'Dependency advisories', 's12',
+    h('div', { class: 'sub' }, 'Checks run nightly across covered repos. New major advisories open fix work items.'),
+    formField('State', pick), list,
     writeControls(h('div', { class: 'btns' }, reviewAction('Run watch now', note, async () => {
       await reviewRequest('watch/run', {});
-      note.replaceChildren(message('The watch is running; new advisories show when it ends.', 'ok'));
-    }))), note));
+      note.replaceChildren(message('The watch is running. New advisories appear when it ends.', 'working'));
+    }))), note);
+  advisoriesCard.id = 'review-advisories';
+  advisoriesCard.addEventListener('review-target', () => {
+    pick.value = 'active';
+    showAdvisories();
+    advisoriesCard.scrollIntoView?.({ block: 'start' });
+    pick.focus({ preventScroll: true });
+  });
+
+  let listRead = 0;
+  async function showAdvisories() {
+    const read = ++listRead;
+    const state = pick.value;
+    const current = () => box.isConnected && read === listRead;
+    const byState = ['open', 'fix-requested', 'fixed'].includes(state);
+    list.replaceChildren(message('Loading advisories…'));
+    try {
+      const advisories = await reviewRequest('advisories' + (byState ? '?state=' + state : ''));
+      if (!current()) return;
+      // Match the feed's outstanding count. Older servers lack a historical selector.
+      const rows = advisories.filter((a) => state === 'active'
+        ? a.state === 'open' || a.state === 'fix-requested'
+        : !state || a.state === state);
+      list.replaceChildren(rows.length ? h('div', { class: 'tw' }, h('table', { class: 'stack-sm' },
+        h('tr', null, h('th', null, 'Advisory'), h('th', null, 'Repo'), h('th', null, 'Package'), h('th', null, 'Severity'), h('th', null, 'State')),
+        rows.map((a) => h('tr', { 'data-advisory': a.id }, cell('Advisory', h('span', { class: 'm' }, a.advisory), h('div', { class: 'review-src' }, 'first seen ' + localStamp(tms(a.first_seen)))),
+          cell('Repo', a.repo), cell('Package', h('span', { class: 'm' }, [a.package, a.version].filter(Boolean).join(' '))),
+          cell('Severity', h('span', { class: 'badge ' + (SEVERITY_TONE[a.severity] || 'unk') }, a.severity)),
+          cell('State', h('span', { class: 'pill ' + (ADVISORY_TONE[a.state] || 'unk') }, a.state === 'historical' ? 'Historical' : a.state === 'fix-requested' ? 'Fix requested' : a.state)))))) : h('p', { class: 'sub' }, 'No advisories in this state.'));
+    } catch (e) { if (current()) list.replaceChildren(reviewFailure(e, 'the security watch')); }
+  }
+  pick.addEventListener('change', showAdvisories);
+  const [recent, start] = recentReviews(expandRecent);
+  box.replaceChildren(advisoriesCard, recent);
+  showAdvisories();
+  const target = box.dataset.reviewTarget;
+  if (target) {
+    delete box.dataset.reviewTarget;
+    showReviewTarget(target);
+  }
+  if (recent.open) start();
 }
 
 /* ---------- Scanners ---------- */
 async function scannersPage(box) {
-  const [tools, rules] = await Promise.all([reviewRequest('scanners'), reviewRequest('scanners/rules').catch((e) => e)]);
+  const [tools, rules] = await Promise.all([reviewRequest('scanners').catch((e) => e), reviewRequest('scanners/rules').catch((e) => e)]);
   const reload = async () => { await scannersPage(box); };
   const toolNote = h('div', { 'aria-live': 'polite' });
-  const pack = reviewCard('review-scanners', 'Scanner pack', 's12', h('div', { class: 'sub' }, 'Run in the pinned scanner image; median over each tool\'s last 20 runs'),
+  const pack = reviewCard('review-scanners', 'Scanner pack', 's12', tools instanceof Error ? reviewFailure(tools, 'the scanner settings') : [
+    h('div', { class: 'sub' }, 'Run in the pinned scanner image; median over each tool\'s last 20 runs'),
     h('div', { class: 'tw' }, h('table', { class: 'stack-sm' },
       h('tr', null, h('th', null, 'Tool'), h('th', null, 'Image'), h('th', { class: 'n' }, 'Median'), h('th', null, 'Enabled')),
       tools.map((t) => {
@@ -439,7 +597,7 @@ async function scannersPage(box) {
         }));
         return h('tr', { 'data-tool': t.tool }, cell('Tool', t.tool), cell('Image', h('span', { class: 'm' }, t.image || '–')),
           h('td', { class: 'n m', 'data-l': 'Median' }, isNum(t.median_seconds) ? fmtMs(t.median_seconds * 1000) : '–'), cell('Enabled', writeControls(on)));
-      }))), toolNote);
+      }))), toolNote]);
   const ruleEditor = (r = {}) => {
     const name = control('text', { value: r.name || '', spellcheck: false, placeholder: 'rule-id' });
     const yaml = h('textarea', { class: 'manage-code', rows: 8, spellcheck: false });
@@ -469,10 +627,10 @@ async function scannersPage(box) {
   box.replaceChildren(pack, custom);
 }
 
-const reviewPages = { reviews: [pushesPage, 'pushes'], 'review-learnings': [learningsPage, 'learnings'], 'review-rules': [rulesPage, 'rules'],
+const reviewPages = { 'review-learnings': [learningsPage, 'learnings'], 'review-rules': [rulesPage, 'rules'],
   'review-security': [securityPage, 'the security watch'], 'review-scanners': [scannersPage, 'the scanner settings'] };
 
-async function openReviews(view, tab) {
+async function openReviews(view, tab, options) {
   view.dataset.current = tab;
   const [stop, block] = reviewGate();
   if (stop) { view.replaceChildren(block); return; }
@@ -480,9 +638,9 @@ async function openReviews(view, tab) {
   const body = h('div', { class: 'grid', 'data-review-page': tab }, message('Loading…'));
   view.replaceChildren(access, body);
   if (!ingressAccess) await readIngressAccess();
-  if (view.dataset.current !== tab) return;
+  if (!body.isConnected || view.dataset.current !== tab) return;
   if (!ingressAccess.writable) access.replaceChildren(message(ingressAccess.reason || READ_ONLY));
   const [page, what] = reviewPages[tab];
-  try { await page(body); }
+  try { await page(body, options); }
   catch (e) { body.replaceChildren(reviewFailure(e, what)); }
 }

@@ -183,11 +183,17 @@ fn doc_cadence() -> Vec<Cadence> {
 }
 
 #[test]
-fn one_row_of_six_tabs_with_no_overview_page() {
+fn one_navigation_bar_of_six_tabs_with_no_overview_page() {
     let p = page();
     let main = regex::Regex::new(r#"data-main="([^"]+)""#).unwrap();
-    // The tab row is in the header; the script below only refers to it.
-    let header = &p[..p.find("</header>").unwrap()];
+    // Limit markup checks to the header. The inline CSS also contains navigation selectors.
+    let header = p
+        .split_once("<header ")
+        .unwrap()
+        .1
+        .split_once("</header>")
+        .unwrap()
+        .0;
     let mains: Vec<&str> = main
         .captures_iter(header)
         .map(|c| c.get(1).unwrap().as_str())
@@ -230,8 +236,8 @@ fn one_row_of_six_tabs_with_no_overview_page() {
 }
 
 #[test]
-fn every_page_of_the_old_navigation_is_reachable_on_exactly_one_tab() {
-    // The 18 views of 0.8.2's three tab rows (the Reviews top tab and its Pushes were one view).
+fn the_original_views_have_one_home_and_reviews_are_inside_security_watch() {
+    // Security Watch now hosts both the advisories and the old Reviews view.
     let old = [
         "projects",
         "questions",
@@ -239,7 +245,6 @@ fn every_page_of_the_old_navigation_is_reachable_on_exactly_one_tab() {
         "plans",
         "routes",
         "providers",
-        "reviews",
         "quota",
         "proxy-usage",
         "accounts",
@@ -252,7 +257,14 @@ fn every_page_of_the_old_navigation_is_reachable_on_exactly_one_tab() {
         "review-security",
         "review-scanners",
     ];
-    let tabs = tabs(&page());
+    let p = page();
+    let tabs = tabs(&p);
+    let security = tabs.iter().find(|t| t.id == "security").unwrap();
+    assert_eq!(
+        security.pages[0],
+        ("review-security".into(), "watch".into())
+    );
+    assert!(p.contains("security/pushes") && p.contains("review-recent"));
     let views: Vec<&str> = tabs
         .iter()
         .flat_map(|t| t.pages.iter().map(|(v, _)| v.as_str()))
@@ -264,6 +276,7 @@ fn every_page_of_the_old_navigation_is_reachable_on_exactly_one_tab() {
             "{v} is on exactly one tab"
         );
     }
+    assert!(!views.contains(&"reviews"), "no duplicate reviews screen");
     // The Plans page's harness and drift cards and the config's API keys became pages of their own.
     for v in ["harness", "drift", "api-keys"] {
         assert!(views.contains(&v), "{v}");

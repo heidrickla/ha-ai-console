@@ -796,6 +796,7 @@ fn console_and_oracle_reconcile_a_closed_answer_and_later_priority() {
                     .unwrap();
                     assert_eq!(body["params"]["name"], "memory_update");
                     assert_eq!(body["params"]["arguments"]["id"], "fixture-project");
+                    assert_eq!(body["params"]["arguments"]["revision"], 1);
                     let content: Value = serde_json::from_str(
                         body["params"]["arguments"]["changes"]["content"]
                             .as_str()
@@ -822,6 +823,8 @@ fn console_and_oracle_reconcile_a_closed_answer_and_later_priority() {
     feed["inbox_results"] = json!([]);
     feed["inbox_done"] = json!([]);
     feed["at"] = json!(crate::clock::format_rfc3339(tick));
+    // An old running step would send an unrelated stall notice during sync.
+    feed["projects"][0]["updated_at"] = feed["at"].clone();
     assert_eq!(post(producer, "/api/feed/projects", &feed).0, 204);
     assert_eq!(post(producer, "/api/feed/quota", &quota).0, 204);
 
@@ -842,9 +845,16 @@ fn console_and_oracle_reconcile_a_closed_answer_and_later_priority() {
         .clone();
     closed["state"] = json!("closed");
     closed["correction"] = Value::Null;
+    // Oracle stores control on the owning session. Seed it with the card so sync
+    // can only write the priority update, without first migrating the fixture.
+    let card = &feed["projects"][0];
+    let owner = card["seen"]["owner"].as_str().unwrap();
     let cached = json!({"records":{
+        (format!("Session {owner}")):{"id":"fixture-session","revision":1,"content":{
+            "key":owner,"host":card["orchestrator"]["host"],"control":card["control"],"seen_at":feed["at"]
+        }},
         "Oracle answer q-open":{"id":"fixture-answer","revision":2,"content":closed},
-        "Project decision-oracle":{"id":"fixture-project","revision":1,"content":stored_card(&feed["projects"][0])}
+        "Project decision-oracle":{"id":"fixture-project","revision":1,"content":stored_card(card)}
     }});
     std::fs::write(index.join("index.json"), cached.to_string()).unwrap();
 
@@ -864,7 +874,10 @@ fn console_and_oracle_reconcile_a_closed_answer_and_later_priority() {
             .args(["--kill-after=1s", "20s"])
             .arg(&oracle)
             .args(["--json", "sync"])
+            .env_clear()
+            .env("HOME", &data.0)
             .env("ORACLE_DATA", &index)
+            .env("ORACLE_CLAUDE_TMP", &transcripts[0])
             .env("ORACLE_CONSOLE_URL", &console_url)
             .env("ORACLE_MEMORY_URL", &memory_url)
             .env("AGENT_MEMORY_TOKEN_CLAUDE", "fixture")
@@ -880,10 +893,19 @@ fn console_and_oracle_reconcile_a_closed_answer_and_later_priority() {
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
         );
-        assert_eq!(
-            serde_json::from_slice::<Value>(&output.stdout).unwrap()["inbox"]["applied"],
-            applied
-        );
+        let sync: Value = serde_json::from_slice(&output.stdout).unwrap();
+        for part in ["projects", "inbox", "stalls", "feed"] {
+            assert_eq!(sync[part]["state"], "ok", "{sync}");
+        }
+        assert_eq!(sync["inbox"]["applied"], applied);
+        assert_eq!(sync["stalls"]["sent"], 0);
+        let stored: Value =
+            serde_json::from_slice(&std::fs::read(index.join("index.json")).unwrap()).unwrap();
+        let records = &stored["records"];
+        assert_eq!(records["Project decision-oracle"]["revision"], 2);
+        assert_eq!(records["Project decision-oracle"]["content"]["priority"], 2);
+        assert_eq!(records[format!("Session {owner}")]["revision"], 1);
+        assert_eq!(records.as_object().unwrap().len(), 3);
     }
     let view = view();
     assert_eq!(pending(&view), json!([]));
@@ -1124,7 +1146,7 @@ fn a_restored_console_that_reuses_an_id_takes_the_outcome_of_each_identity() {
         serde_json::from_str(include_str!("../../../../fixtures/projects.json")).unwrap();
     let wire = console_at(&live.0, &clock);
     assert_eq!(publish_projects(&wire, &feed), 204);
-    // HA is backed up before Lewis's first control.
+    // HA is backed up before the owner's first control.
     copy_dir(&live.0, &backup.0);
     let first = post_control(&wire, "000000000000000000000000000000f1", "down");
     feed["inbox_results"] =
@@ -1421,7 +1443,7 @@ fn a_service_ask_needs_its_token_and_the_clis_capability() {
         assert_eq!(status, 401, "{refused:?}");
         assert!(!reply.to_string().contains(ASK_TOKEN));
     }
-    // Through ingress, as Lewis, an ask still needs a token.
+    // Through ingress, as the owner, an ask still needs a token.
     assert_eq!(
         wire.request(
             INGRESS_GATEWAY,
@@ -1515,9 +1537,19 @@ fn a_service_ask_is_saved_once_per_op_from_validated_params() {
         (with(&["key"], Value::Null), "key"),
         (with(&["service"], json!("other-service")), "service"),
         (with(&["command"], json!("reboot")), "command"),
-        (with(&["params"], json!("example-gpu")), "params"),
+        (with(&["params"], json!("gpu-host")), "params"),
         (
-            with(&["params", "host"], json!("other-example-host")),
+            with(&["params", "host"], json!("gpu-host; reboot")),
+            "params.host",
+        ),
+        (with(&["params", "host"], json!("-gpu-host")), "params.host"),
+        (with(&["params", "host"], json!("GPU-HOST")), "params.host"),
+        (
+            with(&["params", "host"], json!("h".repeat(64))),
+            "params.host",
+        ),
+        (
+            with(&["params", "host"], json!(["gpu-host"])),
             "params.host",
         ),
         (with(&["params", "host"], Value::Null), "params.host"),
@@ -1587,7 +1619,7 @@ fn a_service_ask_is_saved_once_per_op_from_validated_params() {
     reload["params"].as_object_mut().unwrap().remove("packages");
     reload["params"].as_object_mut().unwrap().remove("loaded");
     assert_eq!(ask(&wire, Some(&bearer), &reload).0, 400);
-    // Every nvidia package held on example-gpu (gpumonitor's src/driver_fixtures/showhold.txt).
+    // Every nvidia package held on the reference GPU host (gpumonitor's src/driver_fixtures/showhold.txt).
     let held = json!([
         "libnvidia-cfg1-580-server",
         "libnvidia-common-580-server",
@@ -1623,6 +1655,10 @@ fn a_service_ask_is_saved_once_per_op_from_validated_params() {
     let mut unloaded = with(&["params", "loaded"], Value::Null);
     unloaded["op"] = json!("0000000000000000000000000000b001");
     assert_eq!(ask(&wire, Some(&bearer), &unloaded).0, 200);
+    // Any host name is taken; the oracle CLI decides which hosts its templates reach.
+    let mut elsewhere = with(&["params", "host"], json!("gpu-host-2.lan"));
+    elsewhere["op"] = json!("0000000000000000000000000000b003");
+    assert_eq!(ask(&wire, Some(&bearer), &elsewhere).0, 200);
 
     // The fixture's asks are saved as the CLI reads them, the service from the token.
     let shared: Value =
@@ -1701,20 +1737,8 @@ fn a_service_ask_is_saved_once_per_op_from_validated_params() {
     assert_eq!(
         rows,
         [
-            json!([
-                "ask",
-                "driver-watch:example-gpu:update:580.211.01",
-                "gpu-driver-upgrade",
-                "asked",
-                false
-            ]),
-            json!([
-                "ask",
-                "driver-watch:example-gpu:reload:580.95.05-580.196.07",
-                "gpu-driver-reload",
-                "asked",
-                false
-            ]),
+            json!(["ask", asks[0]["key"], "gpu-driver-upgrade", "asked", false]),
+            json!(["ask", asks[1]["key"], "gpu-driver-reload", "asked", false]),
         ]
     );
     assert!(
@@ -1739,7 +1763,7 @@ fn a_service_waits_with_at_most_ten_undecided_asks() {
     let body = |n: u32| {
         let mut body = posted_asks()[0].clone();
         body["op"] = json!(format!("{n:032x}"));
-        body["key"] = json!(format!("driver-watch:example-gpu:update:580.{n}"));
+        body["key"] = json!(format!("driver-watch:gpu-host:update:580.{n}"));
         body
     };
     let mut saved = Vec::new();

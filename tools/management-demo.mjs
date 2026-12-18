@@ -65,6 +65,13 @@ const logs = [
   '[2026-11-17 08:00:22] [demo-103] [info ] codex routed an existing session',
 ];
 
+const registeredModels = {
+  'codex-main.json': ['gpt-6-sol', 'gpt-6-luna'],
+  'claude-main.json': ['claude-sonnet-5-5'],
+  'gemini-main.json': ['gemini-3-flash'],
+  'copilot-main.json': ['copilot/gpt-4.1', 'copilot/gpt-4o', 'copilot/gpt-4o-mini'],
+};
+
 export function managementFixture(path, res, send) {
   switch (path) {
     case '/v8/management/config':
@@ -78,6 +85,12 @@ export function managementFixture(path, res, send) {
       res.setHeader('ETag', version);
       send(200, { 'harness-keys': ['codex', 'claude-code', 'opencode'].map((harness) => ({ key: key(harness), harness })) });
       return true;
+    case '/v8/management/credentials/models': {
+      const name = new URL(res.req.url, 'http://fixture.invalid').searchParams.get('name');
+      const models = Object.hasOwn(registeredModels, name) ? registeredModels[name] : [];
+      send(200, { models: models.map((id) => ({ id })) });
+      return true;
+    }
     case '/v8/management/observability/logs':
       send(200, { lines: logs });
       return true;

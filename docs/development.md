@@ -15,7 +15,11 @@ npm ci --prefix tools
 node tools/page-check.mjs
 ```
 
-The page checks load each view in jsdom with fixtures. Extend the relevant fixture and check for behavior changes. The optional Oracle interoperability test requires `ORACLE_INTEROP_BIN` pointing to a compatible Oracle CLI; run it with `cargo nextest run --manifest-path ai_console/console/Cargo.toml --run-ignored all`.
+The page checks load each view in jsdom with fixtures. Extend the relevant fixture and check for behavior changes. Run the cross-repository test when changing project controls or the inbox. It needs a Decision Oracle CLI with session records. The fixture uses a temporary home and loopback services. It submits an answer to a closed question and a priority change, syncs again, then removes the local receipts and replays the inbox. Only the priority change should write to the project, once. The regular suite skips this check because the CLI ships separately.
+
+```sh
+ORACLE_INTEROP_BIN="$(command -v oracle)" cargo nextest run --locked --manifest-path ai_console/console/Cargo.toml --run-ignored only console_and_oracle_reconcile
+```
 
 For a local development install, set `HA_SSH` to the SSH target and run `bash tools/deploy.sh`. It copies the app folder at HEAD to `/local_apps` and reloads the store; then install or update AI Console under Local apps and start it. Supervisor builds the image for the host architecture.
 

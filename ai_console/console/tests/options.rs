@@ -157,7 +157,7 @@ fn check_user_ids_are_a_list_of_one_word_ids_and_default_to_none() {
 
 #[test]
 fn service_tokens_name_their_service_and_never_print() {
-    let token = "fixture-test-only-value-0000";
+    let token = "[redacted credential-field 28 chars]";
     let o = parse(
         Some(&format!(
             r#"{{"service_tokens":[" driver-watch={token} ","loops=other-0123456789abcdef01234"]}}"#

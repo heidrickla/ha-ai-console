@@ -1,4 +1,4 @@
-// Checks the deployed Console in headless Chrome the way Lewis checks it on his phone: phone and tablet with touch
+// Checks the deployed Console in headless Chrome the way the owner checks it on a phone: phone and tablet with touch
 // input, and desktop. Run after every deploy: `node tools/live-check.mjs [--ingress] [base-url] [--verbose] [--shots <dir>]`.
 // Every request other than GET or HEAD is answered 403 inside Chrome and counted, except the two writes the --ingress
 // act check sends on purpose.

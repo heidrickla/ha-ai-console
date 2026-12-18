@@ -148,23 +148,22 @@ async function accountsPage(box) {
 
   const rows = data.accounts.filter((row) => row.kind === 'subscription');
   const health = (row) => {
-    const status = row.requires_sign_in ? 'Sign-in required' : row.disabled ? 'Disabled'
-      : coolingDown(row) ? 'Cooling down' : row.unavailable ? 'Unavailable'
-      : row.status === 'active' && row.demoted ? 'Demoted' : row.status || 'Unknown';
+    const status = row.blocker || (row.status === 'active' && row.demoted ? 'Demoted' : row.status || 'Unknown');
     const tone = status.toLowerCase() === 'unknown' ? 'unk' : status === 'active' ? 'ok'
-      : status === 'error' || status === 'Unavailable' ? 'bad' : 'warn';
+      : ['error', 'Unavailable', 'Login refused'].includes(status) ? 'bad' : 'warn';
     return { status, tone };
   };
   const accounts = rows.map((row) => ({ row, ...health(row) }));
-  const ready = accounts.filter(({ tone }) => tone === 'ok').length;
+  const active = rows.filter((row) => row.status === 'active' && !row.blocker).length;
   const list = managementCard('accounts', 'Connected subscriptions',
-    rows.length ? [h('div', { class: 'sub' }, ready + ' of ' + rows.length + ' ready'),
+    rows.length ? [h('div', { class: 'sub' }, active + ' of ' + rows.length + ' active logins'),
       h('div', { class: 'seg', 'aria-hidden': 'true' }, accounts.map(({ tone }) => segment(100, tone))),
       accounts.map(({ row, status, tone }) => {
       const cooling = row.cooldowns || [];
       const localNote = h('div');
       return h('div', { class: 'manage-row' }, h('div', null, h('b', null, row.account),
         h('div', { class: 'sub' }, providerLabel(row.provider), row.plan ? ' · ' + row.plan : ''),
+        row.inference_verified_at && h('div', { class: 'sub' }, 'Login last verified ', localStamp(tms(row.inference_verified_at))),
         cooling.map((c) => h('div', { class: 'sub' }, c.model_key || 'Account', c.retry_at ? ' · ' + resetText(c.retry_at) : ' · Cooldown')),
         !cooling.length && row.retry_at ? h('div', { class: 'sub' }, resetText(row.retry_at)) : null,
         localNote),
@@ -379,6 +378,58 @@ async function testerPage(box) {
   const key = dropdown([['', 'Choose a key'], ...keys.keys.map((k) => [k.id, k.id + ' · ' + (k.harness || 'Unbound')])], '');
   const model = control('text', { placeholder: 'Model or alias', spellcheck: false });
   const prompt = h('textarea', { rows: 4, placeholder: 'Enter a test prompt' });
+  const accountsByName = accounts.accounts.map((a) => [a.id, providerLabel(a.provider) + ' · ' + a.account]);
+  const catalogAccount = dropdown([['', 'Choose an account'], ...accountsByName], '');
+  const registered = dropdown([['', 'Choose a registered model']], '');
+  registered.disabled = true;
+  const catalogStatus = h('div', { class: 'sub', role: 'status' });
+  let catalog = null;
+  let catalogRequest = 0;
+  let chosenModel = '';
+  function showCatalog() {
+    const models = catalog?.models || [];
+    const harness = keys.keys.find((k) => k.id === key.value)?.harness?.toLowerCase();
+    const options = models.map((item) => {
+      const blocker = item.blocker || (item.claude_only && harness !== 'claude-code' ? 'Claude Code key required' : '');
+      return h('option', { value: item.id, disabled: !!blocker, 'data-model-blocker': blocker || null },
+        item.id, blocker ? ' · ' + blocker : item.text_chat ? ' · Text chat only' : '');
+    });
+    registered.replaceChildren(h('option', { value: '' }, 'Choose a registered model'), ...options);
+    registered.disabled = !models.length;
+    if (options.some((option) => option.value === chosenModel && !option.disabled && model.value === chosenModel)) {
+      registered.value = chosenModel;
+    } else if (chosenModel && model.value === chosenModel) {
+      model.value = '';
+      chosenModel = '';
+    }
+  }
+  catalogAccount.addEventListener('change', async () => {
+    const account = catalogAccount.value;
+    const request = ++catalogRequest;
+    catalog = null;
+    showCatalog();
+    catalogStatus.textContent = account ? 'Reading registered models…' : '';
+    if (!account) return;
+    try {
+      const data = await proxyRequest('models?account=' + encodeURIComponent(account));
+      if (request !== catalogRequest || !box.isConnected) return;
+      catalog = data;
+      showCatalog();
+      const evidence = data.inference_verified_at ? 'Login last verified ' + localStamp(tms(data.inference_verified_at)) + '.' : '';
+      const billing = data.billing === 'free' ? 'Free login.' : data.billing === 'paid' ? 'Paid login.' : 'Billing unknown.';
+      const registration = data.models.length ? 'Registry read. The proxy checks eligibility when you send.' : 'No models listed for this account.';
+      catalogStatus.textContent = [data.blocker || registration, billing, data.demoted ? 'Pace demoted.' : '',
+        evidence, data.truncated ? 'More models may be available. You can type an exact ID.' : ''].filter(Boolean).join(' ');
+    } catch {
+      if (request === catalogRequest && box.isConnected) catalogStatus.textContent = 'Could not read registered models. You can type a model ID.';
+    }
+  });
+  key.addEventListener('change', showCatalog);
+  registered.addEventListener('change', () => {
+    const selected = registered.selectedOptions[0];
+    if (selected && !selected.disabled && selected.value) model.value = chosenModel = selected.value;
+  });
+  model.addEventListener('input', () => { chosenModel = ''; registered.value = ''; });
   async function test(mode, data) {
     const r = await proxyRequest('test/' + mode, data);
     note.replaceChildren(h('div', { class: 'manage-actions' }, h('span', {
@@ -386,16 +437,21 @@ async function testerPage(box) {
     }, 'HTTP ' + r.status), h('span', { class: 'sub' }, r.latency_ms + ' ms'), r.model && h('b', null, r.model)),
     h('pre', null, r.preview || 'No response body.'));
   }
-  const credential = dropdown([['', 'Choose a credential'], ...accounts.accounts.map((a) => [a.id, providerLabel(a.provider) + ' · ' + a.account])], '');
+  const credential = dropdown([['', 'Choose a credential'], ...accountsByName], '');
   const method = dropdown([['GET', 'GET'], ['POST', 'POST']], 'GET');
   const auth = dropdown([['bearer', 'Bearer'], ['api-key', 'x-api-key'], ['none', 'None']], 'bearer');
   const url = control('url', { placeholder: 'Provider endpoint URL', spellcheck: false });
   const data = h('textarea', { rows: 3, placeholder: '{}', spellcheck: false });
-  const modelCard = managementCard('test-model', 'Model request', writeControls(h('div', { class: 'manage-stack' },
-    formField('Client key and harness', key), formField('Model', model), formField('Prompt', prompt),
-    actionButton('Send model request', note, () => test('model', {
-      key: key.value, model: model.value, prompt: prompt.value,
-    })))));
+  const sendModel = actionButton('Send model request', note, () => test('model', {
+    key: key.value, model: model.value, prompt: prompt.value,
+  }));
+  const modelCard = managementCard('test-model', 'Model request', h('div', { class: 'manage-stack' },
+    writeControls(formField('Client key and harness', key)),
+    formField('Browse models by account', catalogAccount), formField('Registered model', registered,
+      h('small', { class: 'sub' }, 'Selecting a model fills its ID. The proxy chooses the login when you send.')),
+    catalogStatus,
+    writeControls(h('div', { class: 'manage-stack' }, formField('Model or alias', model), formField('Prompt', prompt),
+      sendModel))));
   const upstreamCard = managementCard('test-upstream', 'Upstream request', writeControls(h('div', { class: 'manage-stack' },
     formField('Proxy credential', credential), formField('URL', url),
     h('div', { class: 'manage-fields' }, formField('Method', method), formField('Credential header', auth)),

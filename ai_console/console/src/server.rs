@@ -391,7 +391,7 @@ async fn answer(
         } else if let Some(action) = oracle {
             let sender = service
                 .as_deref()
-                .map_or(OracleSender::Lewis, OracleSender::Service);
+                .map_or(OracleSender::Owner, OracleSender::Service);
             app.oracle_write(action, sender, &body)
         } else if let Some(action) = procedure {
             app.procedure_write(action, ha_user.as_deref().unwrap_or_default(), &body)

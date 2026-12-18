@@ -350,6 +350,21 @@ fn worker_state_and_stalled_fields_are_optional_and_closed() {
         json!(1),
     );
     assert_eq!(validate(Kind::Projects, &stalled), Ok(()));
+    let path = "projects.0.steps.1.stalled.alarm";
+    for reason in [json!(null), json!("owner offline")] {
+        let alarm = json!({"at":"2026-11-27T05:31:00Z","notice":reason});
+        let feed = with(stalled.clone(), path, alarm);
+        assert_eq!(validate(Kind::Projects, &feed), Ok(()));
+    }
+    for alarm in [
+        json!(true),
+        json!({"at":"later"}),
+        json!({"at":"2026-11-27T05:31:00Z","notice":7}),
+    ] {
+        let feed = with(stalled.clone(), path, alarm);
+        let err = validate(Kind::Projects, &feed).unwrap_err();
+        assert!(err.contains("alarm"), "{err}");
+    }
     let err = validate(
         Kind::Projects,
         &with(
@@ -408,6 +423,26 @@ fn the_live_router_answers_are_accepted() {
         validate(Kind::Cloud, &fixture_json("live-cloud.json")),
         Ok(())
     );
+}
+
+#[test]
+fn cloud_model_availability_counts_are_optional_and_nonnegative() {
+    let mut cloud = fixture_json("cloud.json");
+    assert_eq!(validate(Kind::Cloud, &cloud), Ok(()));
+    let provider = &mut cloud["providers"]["openrouter"];
+    provider["model_count"] = json!(3);
+    provider["routable_models"] = json!(1);
+    provider["blocked_models"] = json!(1);
+    assert_eq!(validate(Kind::Cloud, &cloud), Ok(()));
+    for (field, invalid) in [
+        ("model_count", json!(-1)),
+        ("routable_models", json!(1.5)),
+        ("blocked_models", json!("1")),
+    ] {
+        let mut invalid_cloud = cloud.clone();
+        invalid_cloud["providers"]["openrouter"][field] = invalid;
+        names_field(Kind::Cloud, &invalid_cloud, field);
+    }
 }
 
 #[test]
@@ -646,6 +681,136 @@ fn every_field_the_page_reads_is_checked_in_quota_and_meter() {
 }
 
 #[test]
+fn meter_charge_basis_is_optional_and_types_are_strict_when_present() {
+    let legacy = fixture_json("meter.json");
+    assert_eq!(validate(Kind::Meter, &legacy), Ok(()));
+    let mut meter = legacy;
+    meter["cycle"]["charge_basis"] = json!({
+        "usage_priced_usd": 17.68, "reserve_booked_usd": 2, "unclassified_usd": 1,
+        "adjustments_usd": -0.25,
+    });
+    meter["records"][0]["charge_basis"] = json!({
+        "usage_priced_usd": 0.0021, "reserve_booked_usd": 0, "unclassified_usd": 0,
+    });
+    let mut open = meter["records"][0].clone();
+    open.as_object_mut().unwrap().remove("charge_basis");
+    open["status"] = json!("batch-open");
+    open["cost_usd"] = json!(0);
+    open["reserved_usd"] = json!(7.5);
+    meter["records"].as_array_mut().unwrap().push(open);
+    assert_eq!(validate(Kind::Meter, &meter), Ok(()));
+    for (path, value, field) in [
+        ("cycle.charge_basis", json!(null), "cycle.charge_basis"),
+        ("cycle.spent_usd", json!(20.44), "cycle.charge_basis"),
+        ("cycle.spent_usd", json!(20.42), "cycle.charge_basis"),
+        (
+            "records.0.cost_usd",
+            json!(0.0022),
+            "records[0].charge_basis",
+        ),
+        (
+            "records.0.cost_usd",
+            json!(0.0020),
+            "records[0].charge_basis",
+        ),
+        ("records.0.cost_usd", json!(null), "records[0].cost_usd"),
+        (
+            "cycle.charge_basis",
+            json!({}),
+            "cycle.charge_basis.usage_priced_usd",
+        ),
+        (
+            "cycle.charge_basis.reserve_booked_usd",
+            json!(-1),
+            "cycle.charge_basis.reserve_booked_usd",
+        ),
+        (
+            "cycle.charge_basis.adjustments_usd",
+            json!("-0.25"),
+            "cycle.charge_basis.adjustments_usd",
+        ),
+        (
+            "records.0.charge_basis.unclassified_usd",
+            json!(-1),
+            "records[0].charge_basis.unclassified_usd",
+        ),
+        (
+            "records.0.charge_basis.adjustments_usd",
+            json!(1),
+            "records[0].charge_basis.adjustments_usd",
+        ),
+        (
+            "records.0.reserved_usd",
+            json!(1),
+            "records[0].reserved_usd",
+        ),
+        (
+            "records.1.reserved_usd",
+            json!(-1),
+            "records[1].reserved_usd",
+        ),
+        (
+            "records.1.reserved_usd",
+            json!(null),
+            "records[1].reserved_usd",
+        ),
+        (
+            "records.1.status",
+            json!("settled"),
+            "records[1].reserved_usd",
+        ),
+    ] {
+        rejects(Kind::Meter, &with(meter.clone(), path, value), field);
+    }
+    rejects(
+        Kind::Meter,
+        &without(meter, "records.0.cost_usd"),
+        "records[0].cost_usd",
+    );
+}
+
+#[test]
+fn meter_charge_basis_accepts_independent_rounding_and_signed_adjustments() {
+    let mut meter = fixture_json("meter.json");
+    // The producer sums the ledger before rounding the components and totals to six places.
+    for amount in [
+        0.000000499_f64,
+        0.000000501,
+        0.0494326,
+        1.0342215,
+        123.4433225,
+    ] {
+        let round = |n: f64| (n * 1e6).round() / 1e6;
+        for adjustment in [amount, -amount, -4.0 * amount] {
+            meter["cycle"]["spent_usd"] = json!(round(amount * 3.0 + adjustment));
+            meter["cycle"]["charge_basis"] = json!({
+                "usage_priced_usd": round(amount), "reserve_booked_usd": round(amount),
+                "unclassified_usd": round(amount), "adjustments_usd": round(adjustment)
+            });
+            meter["records"][0]["cost_usd"] = json!(round(amount * 3.0));
+            meter["records"][0]["charge_basis"] = json!({
+                "usage_priced_usd": round(amount), "reserve_booked_usd": round(amount),
+                "unclassified_usd": round(amount)
+            });
+            assert_eq!(validate(Kind::Meter, &meter), Ok(()));
+        }
+    }
+}
+
+#[test]
+fn a_router_accepts_upstream_failed_in_a_cloud_attempt() {
+    let mut router = fixture_json("router.json");
+    let event = &mut router["events"][1];
+    event["route"] = json!("cloud:openrouter");
+    event["error"] = json!("upstream failed");
+    event["attempts"] = json!([
+        {"provider":"openrouter", "model":"openrouter/test", "status":200,
+          "latency_ms":10, "error":"upstream failed"},
+    ]);
+    assert_eq!(validate(Kind::Router, &router), Ok(()));
+}
+
+#[test]
 fn an_event_needs_non_empty_names() {
     let r = fixture_json("routes.json");
     rejects(
@@ -720,6 +885,28 @@ fn burn_resting_on_the_default_and_each_steps_figure_are_accepted_and_checked() 
     old = without(old, "projects.0.steps.3.burn");
     old = with(old, "projects.0.burn_to_finish.basis", json!("estimate"));
     validate(Kind::Projects, &old).unwrap();
+}
+
+#[test]
+fn question_closure_is_optional_and_requires_an_unambiguous_time() {
+    let mut feed = fixture_json("projects.json");
+    let field = "questions[0].closed_at";
+    for t in [
+        Value::Null,
+        json!("2026-12-14T21:35:00-06:00"),
+        json!("2026-12-15T03:35:00Z"),
+    ] {
+        feed["questions"][0]["closed_at"] = t;
+        assert_eq!(validate(Kind::Projects, &feed), Ok(()));
+    }
+    for t in [
+        json!("2026-12-14 21:35"),
+        json!(false),
+        json!(1_795_000_000),
+    ] {
+        feed["questions"][0]["closed_at"] = t;
+        names_field(Kind::Projects, &feed, field);
+    }
 }
 
 #[test]

@@ -27,3 +27,9 @@ paths = ["ai_console/console/Cargo.toml", "ai_console/console/Cargo.lock", "ai_c
 name = "page"
 command = ["bash", "-c", "npm ci --prefix tools --silent && node tools/page-check.mjs"]
 paths = ["ai_console/console/src/web/**", "tools/**", "fixtures/**"]
+
+# Documentation and screenshots: no personal hostname in the prose and no whitespace errors in the staged text.
+[[gate]]
+name = "docs"
+command = ["bash", "-c", "! git grep -nIiE 'homeassistant-[0-9]' -- README.md docs/*.md ai_console/DOCS.md ai_console/CHANGELOG.md ai_console/translations && git diff --cached --check"]
+paths = ["README.md", "docs/**", "ai_console/DOCS.md", "ai_console/CHANGELOG.md", "ai_console/translations/**", "gates.toml"]

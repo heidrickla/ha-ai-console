@@ -93,6 +93,12 @@ if (mode === 'mock') {
   const reviewFixture = fx('forge-review.json');
   const captured = Math.max(...reviewFixture['/api/pushes'].map((p) => Date.parse(p.finished_at || p.created_at)));
   const reviews = shift(reviewFixture, Date.now() - captured);
+  // Synthetic entries keep the overview and the state-filtered list consistent.
+  reviews['/api/advisories'] = [
+    { id: 41, advisory: 'DEMO-0041', repo: 'inventory', package: 'inventory-client', version: '2.8.4', severity: 'major', state: 'open', first_seen: iso(Date.now() - 36e5) },
+    { id: 40, advisory: 'DEMO-0040', repo: 'dispatch', package: 'task-export', version: '1.2.6', severity: 'minor', state: 'open', first_seen: iso(Date.now() - 4 * 36e5) },
+    { id: 39, advisory: 'DEMO-0039', repo: 'dispatch', package: 'task-export', version: '1.1.0', severity: 'minor', state: 'historical', first_seen: iso(Date.now() - 14 * 864e5) },
+  ];
   // Blast radius: push 9 carries the live ready pack, 3 the failed and 1 the retried pending shape.
   const blast = fx('forge-review-blast.json');
   Object.assign(reviews, {
@@ -112,6 +118,9 @@ if (mode === 'mock') {
       if (!/^Bearer \S/.test(req.headers.authorization || '')) return send(401, { error: 'bearer token required' });
       if (req.method !== 'GET') return send(200, { ok: true });
       let answer = reviews[u.pathname];
+      if (u.pathname === '/api/advisories' && u.searchParams.get('state')) {
+        answer = answer.filter((a) => a.state === u.searchParams.get('state'));
+      }
       if (u.pathname === '/api/pushes') {
         // forge-review's own filters: a repo, an outcome (null is pending), and a limit.
         const { repo, outcome, limit } = Object.fromEntries(u.searchParams);

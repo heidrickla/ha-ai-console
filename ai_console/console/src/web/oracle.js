@@ -11,12 +11,14 @@ function savedDismissed() {
 // The page draws the inbox as the console serves it. `record` is the console's state of each item
 // as last read (null before the first reading): pending, or decided with its outcome. `recordError`
 // says why the latest reading had none. `failed` is what the console recorded as rejected,
-// undeliverable, delivered by hand or stopped holding, each shown until Lewis dismisses it; `dismissed` holds the keys he dismissed.
+// undeliverable, delivered by hand or stopped holding. Old answer notices move to history.
+// `dismissed` holds the keys the owner dismissed.
 // `refusals` holds, per key (a project's controls, a question's answer), the reason the console
 // gave for refusing a send, until the next send or a dismissal.
 const oracleState = {
   pending: [], failed: [], drafts: new Map(), disclosures: new Set(), cancelling: new Map(), exact: true,
-  record: null, recordError: null, dismissed: savedDismissed(), refusals: new Map(),
+  boardFilter: 'all', boardSearch: { text: '' },
+  nextResolutionExpiry: Infinity, record: null, recordError: null, dismissed: savedDismissed(), refusals: new Map(),
 };
 
 // The outbox: the one state the console cannot give back, a send it has not acknowledged. Each
@@ -67,16 +69,17 @@ function changeOutbox(key, op, change) {
 }
 // A key with an unacknowledged send takes no new one.
 const submitting = (key) => { const entry = outbox()[key]; return !!entry && !entry.expired; };
-// [label, segment fill, dot]. Amber is kept for what waits on Lewis, red for what is blocked, and
-// running work is blue so it stays apart from done (teal).
+// [label, segment fill, dot]. Amber is kept for what waits on the owner, red for what is blocked, and
+// running work is blue. Completed steps are green.
 const stepStyle = {
-  done: ['Done', 'ok', 'ok'], running: ['Running', 'blue', 'blue'], get waiting() { return [waitingLabel(), 'warn', 'warn']; }, pending: ['Pending', 'unk', 'unk'],
-  blocked: ['Blocked', 'bad', 'bad'], cancelled: ['Cancelled', 'unk', 'unk'],
+  done: ['Done', 'ok', 'ok'], running: ['Running', 'working', 'working'], get waiting() { return [waitingLabel(), 'warn', 'warn']; },
+  pending: ['Pending', 'pending', 'unk'],
+  blocked: ['Blocked', 'bad', 'bad'], cancelled: ['Cancelled', 'skipped', 'unk'],
 };
 // A cancel's reason is one line of at most this many characters.
 const CANCEL_REASON_MAX = 200;
-const projectStyle = { active: ['Active', 'ok'], blocked: ['Blocked', 'bad'], get waiting() { return [waitingLabel(), 'warn']; } };
-// A status or state from a newer CLI that this page does not know is shown as waiting on Lewis,
+const projectStyle = { active: ['Active', 'working'], blocked: ['Blocked', 'bad'], get waiting() { return [waitingLabel(), 'warn']; } };
+// A status or state from a newer CLI that this page does not know is shown as waiting on the owner,
 // so it is counted and looked at rather than dropped.
 const stepKind = (status) => Object.hasOwn(stepStyle, status) ? status : 'waiting';
 const projectKind = (state) => Object.hasOwn(projectStyle, state) ? state : 'waiting';
@@ -84,10 +87,10 @@ const questionStyle = {
   open: ['Open', 'warn'], deferred: ['Deferred', 'warn'], oracle: ['Oracle answered', 'violet'],
   answered: ['Answered', 'ok'], closed: ['Closed', 'unk'],
 };
-const controlStyle = { running: ['Running', 'ok'], paused: ['Paused', 'warn'], halted: ['Halted', 'bad'] };
+const controlStyle = { running: ['Resuming', 'working'], paused: ['Paused', 'warn'], halted: ['Halted', 'bad'] };
 const requestedControl = { pause: 'paused', resume: 'running', halt: 'halted' };
-const planColors = { claude: 'violet', codex: 'teal' };
-const planNames = { claude: 'Claude', codex: 'Codex' };
+const planNames = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' };
+const estimatedPlans = ['claude', 'codex'];
 const pill = (text, tone, attrs) => h('span', { class: 'pill ' + tone, ...attrs }, text);
 const oracleButton = (text, attrs) => h('button', { type: 'button', ...attrs }, text);
 const questionLink = (id) => '?' + new URLSearchParams(id ? { project: id } : {}) + '#questions';
@@ -277,13 +280,15 @@ function oracleFeed(view, hint, cards) {
   if (oracleState.recordError) {
     put(view, h('p', { class: 'banner error', 'data-oracle-key': 'record-error', 'data-oracle-record-error': '' }, 'Oracle inbox: ' + oracleState.recordError));
   }
+  const questions = questionWindow(data?.questions ?? []);
   const drawn = data ? cards(data) : new Set();
-  const failures = liveFailures().filter((item) => !drawn.has(itemCard(item)));
+  const failures = liveFailures().filter((item) => !drawn.has(itemCard(item)) &&
+    !(item.kind === 'answer' && questions.expired.has(item.target)));
   if (failures.length) put(view, h('div', { class: 'banner error row', 'data-oracle-key': 'results', 'data-oracle-results': '' },
     h('ul', { class: 'oracle-list', role: 'status', 'data-oracle-key': 'list' }, failures.map((item) =>
       h('li', { 'data-oracle-key': receiptKey(item) }, failedText(item) + (item.target ? ' (' + item.target + ')' : '')))),
     oracleButton('Dismiss', { class: 'ghost', 'data-oracle-key': 'dismiss', onclick: () => dismissResults(failures.map(receiptKey)) })));
-  return data;
+  return { data, questions };
 }
 
 // A dismissed failure leaves its card and the banner, and stays dismissed while the console holds it.
@@ -297,10 +302,14 @@ function dismissResults(ids) {
 // stopped holding, each until dismissed; only one delivered by hand is not a failure.
 function receiptOutcomes(key) {
   const failed = liveFailures().filter((item) => itemCard(item) === key);
+  return outcomeList(failed);
+}
+
+function outcomeList(failed, context) {
   if (!failed.length) return null;
   return h('ul', { class: 'oracle-list', role: 'status', 'data-oracle-key': 'outcomes' }, failed.map((item) =>
     h('li', { class: item.outcome === 'delivered_by_hand' ? 'row' : 'row t-bad', 'data-oracle-key': receiptKey(item), 'data-oracle-outcome': item.outcome },
-      h('span', null, failedText(item)),
+      h('span', null, context?.(item), failedText(item)),
       oracleButton('Dismiss', { class: 'ghost', 'data-oracle-key': 'dismiss', onclick: () => dismissResults([receiptKey(item)]) }))));
 }
 
@@ -387,7 +396,15 @@ function burnText(plan) {
   return rate + ' over ' + plan.burn_window_h + ' h';
 }
 
-function antigravityWeeklyCards() {
+function weeklyMeter(id, pct, flag) {
+  const [name, scope] = id.split('/');
+  return h('span', { class: 'oracle-mini-plan', 'data-quota-plan': id },
+    h('span', null, planNames[name] + (scope ? ' · ' + scope : '')),
+    h('span', { class: flag ? 't-warn' : null }, isNum(pct) ? fmtPct(pct) + ' used' : 'Unknown', flag ? ' · ' + flag : ''),
+    h('span', { class: 'bar', 'aria-hidden': 'true' }, barFill(pct, 'burn-' + name)));
+}
+
+function antigravityWeeklyCards(meters) {
   const q = antigravityQuota();
   if (!q) return [noData('antigravity', 'Native Antigravity weekly usage has not been read yet.')];
   if (q.errors.length) return planCards(q);
@@ -395,32 +412,38 @@ function antigravityWeeklyCards() {
   if (!weeks.length) return [noData('antigravity', 'Native Antigravity weekly usage has not been reported.')];
   return weeks.map((w) => {
     const stale = (nowMs() - tms(q.at)) / 1000 > SOURCES.antigravity.reading;
+    meters?.push(weeklyMeter('antigravity/' + w.scope, w.used_pct, stale ? 'stale' : null));
     return h('section', { class: 'card oracle-week stack', 'data-week': 'antigravity/' + w.scope },
       head('Antigravity · ' + w.scope + ' weekly', w.resets_at ? resetCountdown(w.resets_at) : h('span', { class: 'sub' }, 'No reset reported')),
       h('div', { class: 'oracle-reading' }, fmtPct(w.used_pct) + ' used · ' + fmtPct(100 - w.used_pct) + ' left'),
-      meterBar(w.used_pct, limitTone(w.used_pct, stale), 'Antigravity ' + w.scope + ' weekly usage'),
+      meterBar(w.used_pct, 'burn-antigravity', 'Antigravity ' + w.scope + ' weekly usage'),
       h('div', { class: 'sub' }, 'Daily burn and project demand are not estimated for this native quota group.'),
       stale ? pill('Reading is old', 'warn') : null);
   });
 }
 
 function weeklyTiles(data) {
-  return h('div', { class: 'tiles oracle-tiles' }, Object.keys(planNames).map((id) => {
+  const meters = [];
+  const cards = estimatedPlans.map((id) => {
     const plan = data.plans.find((reading) => reading.plan === id);
     const label = planNames[id];
     const need = data.need[id + '_pct'];
     const left = plan ? Math.max(0, 100 - plan.used_pct) : null;
     const over = left !== null && need > left;
+    meters.push(weeklyMeter(id, plan?.used_pct, over ? 'over plan' : null));
     return h('section', { class: 'card oracle-week stack', 'data-week': id, 'data-over': String(over) },
       head(label + ' weekly plan', plan ? resetCountdown(plan.resets_at) : null),
       h('div', { class: 'row oracle-week-totals' },
         h('span', { class: 'oracle-reading' }, plan ? fmtPct(plan.used_pct) + ' used' : 'Usage unavailable'),
         h('span', { class: 'sub', 'data-burn-reading': plan?.burn_basis || (plan?.burn_pct_per_day == null ? 'none' : 'measured') }, burnText(plan))),
-      meterBar(plan?.used_pct, limitTone(plan?.used_pct, over), label + ' weekly usage'),
+      meterBar(plan?.used_pct, 'burn-' + id, label + ' weekly usage'),
       h('div', { class: 'row oracle-week-totals' },
         h('span', { class: over ? 't-warn' : 'dim' }, fmtPct(need) + ' needed · ' + (left === null ? 'remaining unknown' : fmtPct(left) + ' left')),
         over ? pill('Over remaining quota', 'warn') : null));
-  }).concat(antigravityWeeklyCards()));
+  }).concat(antigravityWeeklyCards(meters));
+  return span('oracle-plans', oracleDetails('weekly-quota', [
+    h('span', { class: 'oracle-plan-title' }, 'Weekly usage'), h('span', { class: 'oracle-mini-plans' }, meters),
+  ], h('div', { class: 'tiles oracle-tiles', 'data-oracle-key': 'weeks' }, cards)));
 }
 
 // Why a cancel's stop notice was not sent, as the card holds it, on the cancelled step or Done row.
@@ -446,6 +469,15 @@ function workerStateMark(step) {
   return h('span', { class: 'sub', 'data-step-worker-state': step.worker_state, 'data-oracle-key': 'worker-state' }, 'Worker ' + state.toLowerCase());
 }
 const runningStep = (step) => step.status === 'running';
+// A post confirms the broker accepted the notice. Only a read receipt can confirm it was read.
+function stallNotice(step) {
+  const alarm = step.stalled?.alarm;
+  if (step.worker_state !== 'stalled' || !alarm?.at) return null;
+  const when = localStamp(tms(alarm.at));
+  return h('span', { class: 'sub', 'data-step-stall-notice': '', 'data-oracle-key': 'stall-notice' },
+    alarm.notice == null ? 'Notice posted ' + when : when + ' · ' + alarm.notice);
+}
+
 // Why a running step is not stalled: when its worker's log was last written and which log it was.
 function activityLine(step) {
   const at = runningStep(step) ? tms(step.activity?.at) : NaN;
@@ -458,7 +490,14 @@ const stepLabel = (step) => step.label || step.title;
 // A step is stuck when its own status is blocked, or a step it waits for is blocked or cancelled and so may not finish.
 // Waiting for a pending or running step is ordinary order and is not drawn as blocked.
 const stuckDeps = (step) => (step.blocked_by || []).filter((d) => d.status === 'blocked' || d.status === 'cancelled');
-const isStuck = (step) => stepKind(step.status) === 'blocked' || stuckDeps(step).length > 0;
+const waitsForDependency = (step) => ['pending', 'running'].includes(step.status) &&
+  (step.blocked_by?.length > 0 || step.worker_state === 'blocked');
+const isStuck = (step) => step.status === 'blocked' || (waitsForDependency(step) && stuckDeps(step).length > 0);
+// Keep raw states for actions and use one presentation for the bar, row and badge.
+function stepPresentation(step) {
+  if (waitsForDependency(step)) return ['Dependency', 'dependency', 'dependency'];
+  return stepStyle[stepKind(step.status)];
+}
 const ownNote = (step) => stepKind(step.status) === 'blocked';
 const stuckNote = (step) => ownNote(step) ? step.note
   : 'Waiting for ' + stuckDeps(step).map((d) => (d.label || d.title) + ' (' + d.status + ')').join(', ');
@@ -474,6 +513,18 @@ function dependencyLine(step) {
   return after.length ? h('p', { class: 'sub', 'data-step-after': '', 'data-oracle-key': 'after' }, 'After: ' + after.map(name).join(', ')) : null;
 }
 
+function stepCounts(steps) {
+  const counts = new Map();
+  for (const step of steps) {
+    const [label, fill] = stepPresentation(step);
+    const entry = counts.get(fill) || { label, count: 0 };
+    entry.count++;
+    counts.set(fill, entry);
+  }
+  return h('div', { class: 'oracle-step-key' }, [...counts].map(([fill, { label, count }]) =>
+    h('span', { 'data-step-count': fill }, h('i', { class: 'f-' + fill }), count + ' ' + label)));
+}
+
 function stepList(project, cancel) {
   const { id, steps } = project;
   const disclosure = 'project-steps:' + id;
@@ -484,11 +535,16 @@ function stepList(project, cancel) {
   return h('div', { 'data-oracle-key': 'steps' },
     h('h3', { class: 'oracle-label', 'data-oracle-key': 'label' }, 'Steps', h('span', { class: 'sub', 'data-oracle-key': 'count' },
       done + ' of ' + (steps.length - cancelled) + ' done' + (cancelled ? ' · ' + cancelled + ' cancelled' : ''))),
-    steps.length ? h('div', { class: 'seg', 'aria-hidden': 'true' }, steps.map((step) =>
-      segment(100, stepStyle[stepKind(step.status)][1], { 'data-step-segment': stepKind(step.status) }))) : null,
+    steps.length ? h('div', { class: 'seg', role: 'img', 'aria-label': steps.map((step, i) =>
+      (i + 1) + '. ' + stepLabel(step) + ' — ' + stepPresentation(step)[0]).join(', ') }, steps.map((step) => {
+      const [label, fill] = stepPresentation(step);
+      return segment(100, fill, { 'data-step-segment': stepKind(step.status), title: label + ' · ' + stepLabel(step) });
+    })) : null,
     steps.length ? h('div', { class: 'oracle-step-toggle', 'data-oracle-key': 'toggle' },
+      stepCounts(steps),
       oracleButton(expanded ? 'Collapse' : 'Expand', {
         class: 'ghost', 'data-oracle-key': 'button', 'data-step-toggle': '', 'aria-expanded': expanded, 'aria-controls': panel,
+        'aria-label': (expanded ? 'Collapse' : 'Expand') + ' steps for ' + project.title,
         onclick: () => {
           if (expanded) oracleState.disclosures.delete(disclosure);
           else oracleState.disclosures.add(disclosure);
@@ -498,7 +554,7 @@ function stepList(project, cancel) {
     steps.length ? h('div', { id: panel, hidden: !expanded, 'data-oracle-key': 'panel' },
       h('ul', { class: 'oracle-list oracle-steps', 'data-oracle-key': 'list' }, steps.map((step, index) => {
         const kind = stepKind(step.status);
-        const [label, , dot] = stepStyle[kind];
+        const [label, , dot] = stepPresentation(step);
         const worker = workerLabel(step.worker);
         const key = 'step:' + index + ':' + step.title;
         const displayTitle = stepLabel(step);
@@ -509,8 +565,9 @@ function stepList(project, cancel) {
             h('span', { 'data-oracle-key': 'title', 'data-step-kind': step.kind || null, title: stepBurnTitle(step) }, displayTitle),
             details ? oracleDetails('step-detail:' + id + ':' + key, 'Details',
               h('p', { 'data-oracle-key': 'title', 'data-step-original-title': '' }, step.title), step.label ? note : null) : null),
-          h('span', { class: 'sub', 'data-step-badge': '', 'data-oracle-key': 'badge' }, label),
+          h('span', { class: 'sub t-' + dot, 'data-step-badge': '', 'data-oracle-key': 'badge' }, label),
           workerStateMark(step),
+          stallNotice(step),
           activityLine(step),
           worker ? h('span', { class: 'sub', 'data-step-worker': '', 'data-oracle-key': 'worker' }, worker + ' · ' + step.worker.id) : null,
           cancel(step, index)];
@@ -519,8 +576,9 @@ function stepList(project, cancel) {
             h('p', { class: 'sub', 'data-step-cancel': '', 'data-oracle-key': 'cancel' }, cancelLine(step.cancel)), noticeLine(step.cancel, 'data-step-notice'));
         }
         const after = dependencyLine(step);
-        if (kind !== 'blocked' && !after) return h('li', { class: 'row' + (kind === 'waiting' ? ' oracle-step-waiting' : ''), 'data-step': kind, 'data-oracle-key': key }, line);
-        const tone = isStuck(step) ? ' oracle-step-blocked' : kind === 'waiting' ? ' oracle-step-waiting' : '';
+        const tone = waitsForDependency(step) ? ' oracle-step-dependency'
+          : kind === 'blocked' ? ' oracle-step-blocked' : kind === 'waiting' ? ' oracle-step-waiting' : '';
+        if (kind !== 'blocked' && !after) return h('li', { class: 'row' + tone, 'data-step': kind, 'data-oracle-key': key }, line);
         return h('li', { class: 'stack' + tone, 'data-step': kind, 'data-oracle-key': key }, h('div', { class: 'row', 'data-oracle-key': 'line' }, line),
           kind === 'blocked' && !step.label ? note : null, after);
       })), stepCancelConfirm(project)) : h('p', { class: 'sub', 'data-oracle-key': 'none' }, 'No steps listed.'));
@@ -539,20 +597,20 @@ function lastActiveMs(step) {
 // span when the feed says when. A feed from before worker states has only the status.
 function workedNow(step) {
   const last = lastActiveMs(step);
-  return runningStep(step) && (step.worker_state ?? 'running') === 'running' && !(last != null && nowMs() - last > STALL_MS);
+  return runningStep(step) && !waitsForDependency(step) && (step.worker_state ?? 'running') === 'running' && !(last != null && nowMs() - last > STALL_MS);
 }
 
 // The pill of a step being worked now: who works it (Running when no worker is recorded) and the step.
 // One line at any width: the step truncates, and its full title is the tooltip.
 const stepChip = (step) => pill([h('span', { class: 'chip-kind' }, workerLabel(step.worker) || 'Running'), h('span', { class: 'dim chip-text' }, stepLabel(step)), h('span', { class: 'dim chip-state' }, 'working')],
-  'ok', { 'data-step-chip': step.worker?.kind || '', title: stepLabel(step) });
+  'working', { 'data-step-chip': step.worker?.kind || '', title: stepLabel(step) });
 
 // One line like a worker chip: the role truncates, and the full model, role and state are the tooltip.
 // A model's state is set by hand and nothing clears "working", so on a card with no step being
 // worked now it reads idle.
 function modelChips(models, worked) {
   if (!models.length) return null;
-  const status = { working: 'ok', idle: 'unk', done: 'ok' };
+  const status = { working: 'working', idle: 'unk', done: 'ok' };
   return h('div', { class: 'oracle-models-box' }, h('h3', { class: 'oracle-label' }, 'Models'),
     h('div', { class: 'row oracle-models' }, models.map((m) => {
       const state = m.state === 'working' && !worked ? 'idle' : m.state;
@@ -567,7 +625,7 @@ function modelChips(models, worked) {
 const BASIS_LABEL = { measured: 'Measured', estimate: 'Estimate', default: 'Partly on the no-history default' };
 function projectBurn(burn) {
   const open = burn.open_steps, defaults = burn.default_steps || {};
-  const labels = Object.keys(planNames).map((id) => {
+  const labels = Object.keys(planNames).filter((id) => Array.isArray(burn[id + '_pct'])).map((id) => {
     const [low, high] = burn[id + '_pct'];
     const onDefault = defaults[id] || 0;
     const none = open > 0 && onDefault === open;
@@ -580,9 +638,9 @@ function projectBurn(burn) {
   const sub = open === 0 ? 'Nothing left' : labels.every((l) => l.none) ? 'No history yet' : BASIS_LABEL[burn.basis] || 'Estimate';
   return h('div', { 'data-basis': burn.basis },
     h('h3', { class: 'oracle-label' }, 'Burn to finish', h('span', { class: 'sub', 'data-burn-basis': '' }, sub)),
-    h('div', { class: 'seg', 'aria-hidden': 'true' }, labels.map(({ id, high, none }) => weightedSegment(high, none ? 'unk' : planColors[id]))),
+    h('div', { class: 'seg', 'aria-hidden': 'true' }, labels.map(({ id, high, none }) => weightedSegment(high, none ? 'unk' : 'burn-' + id))),
     h('div', { class: 'legend inline' }, labels.map(({ id, label, none }) => h('span', { 'data-burn-plan': id, 'data-burn-none': none ? '' : null },
-      legendItem(seriesColor(none ? 'dim' : planColors[id]), label)))));
+      legendItem(seriesColor(none ? 'dim' : 'burn-' + id), label)))));
 }
 
 // An open step's kind and figure, for its tooltip: what its share of the card's burn rests on.
@@ -596,7 +654,7 @@ function stepBurnTitle(step) {
   };
   const sofar = step.burn.so_far;
   const used = sofar && Object.keys(planNames).filter((id) => sofar[id + '_pct'] != null).map((id) => planNames[id] + ' ' + fmtPct(sofar[id + '_pct']));
-  return step.kind + ': ' + Object.keys(planNames).map(plan).join(', ') + (used && used.length ? '; used so far ' + used.join(', ') : '');
+  return step.kind + ': ' + Object.keys(planNames).filter((id) => step.burn[id]?.left_pct).map(plan).join(', ') + (used && used.length ? '; used so far ' + used.join(', ') : '');
 }
 
 // Pause, Resume and Note need a route the CLI checks; the server applies the same rule. The page
@@ -617,7 +675,7 @@ function projectControls(p, pending, canCancel) {
   const busy = !ingressAccess?.writable || submitting(key);
   const session = p.orchestrator?.session;
   const routeReason = sessionRoute(p);
-  // A session control goes to the session shown when Lewis began it: Pause and Resume when clicked,
+  // A session control goes to the session shown when the owner began it: Pause and Resume when clicked,
   // a note when typing started. A rebind in between makes the server refuse it rather than
   // redirect it.
   const action = (type, extra = {}) => sendOracle(key, 'control', { project: p.id, action: type, ...extra }, type === 'note');
@@ -626,7 +684,9 @@ function projectControls(p, pending, canCancel) {
   const cancelled = pending.find((item) => item.action === 'cancel' && !item.step);
   return h('div', { class: 'stack oracle-controls', 'data-oracle-key': 'controls' },
     h('div', { class: 'row oracle-control-state', role: 'status', 'data-oracle-key': 'state' },
-      pill(controlStyle[status][0] + (latest ? ', syncing' : ''), controlStyle[status][1], { 'data-control-state': status }),
+      // A running control grants permission to work. Only step activity means work is in progress.
+      pill(controlStyle[status][0] + (latest && status !== 'running' ? ', syncing' : ''), controlStyle[status][1],
+        { 'data-control-state': status, hidden: status === 'running' && !latest }),
       h('span', { class: 'sub' }, 'Priority ' + p.priority),
       order ? h('span', { class: 'sub' }, 'Move ' + order.action + ', syncing') : null,
       note ? h('span', { class: 'sub' }, 'Note queued') : null),
@@ -734,7 +794,7 @@ function projectOrder(projects, controls) {
     if (item.action === 'down') priorities.set(item.target, priority + 1);
   }
   return projects.map((p) => ({ ...p, priority: priorities.get(p.id) }))
-    .sort((a, b) => Number(b.steps.some(runningStep)) - Number(a.steps.some(runningStep)) ||
+    .sort((a, b) => Number(b.steps.some(workedNow)) - Number(a.steps.some(workedNow)) ||
       a.priority - b.priority || (a.id < b.id ? -1 : Number(a.id > b.id)));
 }
 
@@ -765,7 +825,8 @@ function waitingCard(groups, board, answers) {
   const count = groups.reduce((sum, group) => sum + group.questions.length, 0);
   const blocked = board.flatMap((p) => p.steps.filter(isStuck).map((step) => ({ p, step })));
   return h('section', { class: 'card s12 stack oracle-waiting' + (count ? ' on' : ''), 'data-oracle-key': 'waiting', 'data-waiting': count, 'data-blocked-steps': blocked.length },
-    head(waitingLabel(), count ? pill(count + ' waiting', 'warn') : null, blocked.length ? pill(blocked.length + ' blocked', 'bad') : null),
+    oracleDetails('needs-attention', head(waitingLabel(),
+      pill(count + ' waiting', count ? 'warn' : 'unk'), blocked.length ? pill(blocked.length + ' blocked', 'bad') : null),
     count ? h('ul', { class: 'oracle-list', 'data-oracle-key': 'list' }, groups.map((group) => h('li', { class: 'stack', 'data-oracle-key': 'group:' + group.id, 'data-waiting-project': group.id },
       h('div', { class: 'row', 'data-oracle-key': 'row' }, h('i', { class: 'dot ' + (group.state === 'blocked' ? 'bad' : 'warn') }), h('b', null, group.title),
         group.state === 'waiting' ? pill('Waiting', 'warn') : group.state === 'blocked' ? pill('Blocked', 'bad') : null,
@@ -778,12 +839,66 @@ function waitingCard(groups, board, answers) {
       h('p', { class: 'sub' }, 'Nothing waits on ' + ownerName() + '.'),
     blocked.length ? oracleDetails('waiting-blocked', 'Blocked (' + blocked.length + ')',
       h('ul', { class: 'oracle-list', 'data-oracle-key': 'blocked', 'data-blocked-list': '' }, blocked.map(({ p, step }, i) =>
-        h('li', { class: 'sub', 'data-oracle-key': 'blocked:' + i, 'data-blocked': p.id }, p.title + ' · ' + stepLabel(step) + (step.label && ownNote(step) ? '' : ' (' + stuckNote(step) + ')'))))) : null);
+        h('li', { class: 'sub', 'data-oracle-key': 'blocked:' + i, 'data-blocked': p.id }, p.title + ' · ' + stepLabel(step) + (step.label && ownNote(step) ? '' : ' (' + stuckNote(step) + ')'))))) : null));
+}
+
+// A project can be running one step and blocked on another. The scopes overlap.
+function boardMatches(p, questions, scope) {
+  switch (scope) {
+    case 'running': return p.steps.some(workedNow);
+    case 'waiting': return questions.has(p.id) || projectKind(p.state) === 'waiting' || p.steps.some((s) => stepKind(s.status) === 'waiting');
+    case 'dependency': return p.steps.some(waitsForDependency);
+    case 'blocked': return p.state === 'blocked' || p.steps.some(ownNote);
+    default: return true;
+  }
+}
+
+function boardSelection(feed) {
+  const questions = new Set(openQuestions(feed).map((q) => q.project));
+  const query = oracleState.boardSearch.text.trim().toLowerCase();
+  const filtered = query ? feed.projects.filter((p) => [
+    p.title, p.id, p.state_reason, ...p.steps.flatMap((s) => [s.title, s.label, s.note, workerLabel(s.worker), s.worker?.id]),
+  ].some((field) => field && String(field).toLowerCase().includes(query))) : feed.projects;
+  const scopes = [['all', 'All'], ['running', 'In progress'], ['waiting', 'Waiting'], ['dependency', 'Dependency'], ['blocked', 'Blocked']];
+  const options = scopes.map(([id, label]) => ({
+    id, label, projects: filtered.filter((p) => boardMatches(p, questions, id)),
+  }));
+  const selected = new Set(options.find((it) => it.id === oracleState.boardFilter).projects.map((p) => p.id));
+  return { options, selected };
+}
+
+function boardControls(selection) {
+  const draft = oracleState.boardSearch;
+  const clear = () => {
+    draft.text = '';
+    oracleState.boardFilter = 'all';
+    const input = $('card-search');
+    input.value = '';
+    input.focus();
+    render();
+  };
+  return h('div', { class: 'oracle-filters', 'data-oracle-key': 'filters', role: 'search', 'aria-label': 'Open projects' },
+    oracleEditor(h('input', { id: 'card-search', type: 'search', value: draft.text, 'data-oracle-key': 'search',
+      placeholder: 'Find a card, step or worker', 'aria-label': 'Find a card, step or worker',
+      oninput: (e) => { draft.text = e.currentTarget.value; render(); },
+      onkeydown: (e) => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); clear(); } },
+    }), draft),
+    h('div', { class: 'chips', 'data-oracle-key': 'scopes', role: 'group', 'aria-label': 'Filter open cards' },
+      selection.options.map(({ id, label, projects }) => oracleButton([label, h('span', { class: 'n' }, projects.length)], {
+        'data-oracle-key': id, 'data-card-scope': id, 'aria-pressed': id === oracleState.boardFilter,
+        onclick: () => { oracleState.boardFilter = id; render(); },
+      }))),
+    oracleButton('Clear', { class: 'ghost', 'data-oracle-key': 'clear', 'data-clear-filter': '',
+      hidden: !draft.text && oracleState.boardFilter === 'all', onclick: clear }),
+    h('span', { class: 'oracle-sr', role: 'status', 'data-oracle-key': 'count' }, plural(selection.selected.size, 'matching project', 'matching projects')));
 }
 
 function projectsView(view) {
-  const data = oracleFeed(view, 'The board appears when the oracle sends its projects.',
-    (feed) => new Set(feed.projects.map((p) => 'project:' + p.id)));
+  let selection;
+  const { data } = oracleFeed(view, 'The board appears when the oracle sends its projects.', (feed) => {
+    selection = boardSelection(feed);
+    return new Set([...selection.selected].map((id) => 'project:' + id));
+  });
   if (!data) { put(view, h('div', { class: 'tiles oracle-tiles' }, antigravityWeeklyCards())); return; }
   const controls = oracleState.pending.filter((item) => item.kind === 'control');
   const answers = new Set(oracleState.pending.filter((item) => item.kind === 'answer').map((item) => item.target));
@@ -796,25 +911,27 @@ function projectsView(view) {
   else oracleAccess(view);
   if (ordered.length || groups.length) put(view, waitingCard(groups, ordered, answers));
   const open = openQuestions(data);
-  // The cards sit in one board in priority order, which packBoards lays out in columns.
-  if (ordered.length) put(view, h('div', { class: 'oracle-board', 'data-oracle-key': 'board', 'data-board': '' }, ordered.map((p) => {
+  const matches = ordered.filter((p) => selection.selected.has(p.id));
+  if (ordered.length) put(view, boardControls(selection));
+  if (ordered.length && !matches.length) put(view, h('p', { class: 'empty block' }, 'No open projects match these filters.'));
+  // Keep the board in priority order even when the filter hides some cards.
+  if (matches.length) put(view, h('div', { class: 'oracle-board', 'data-oracle-key': 'board', 'data-board': '' }, matches.map((p) => {
     const count = open.filter((q) => q.project === p.id).length;
     const state = projectKind(p.state);
     const reason = typeof p.state_reason === 'string' && p.state_reason.trim();
-    const running = p.steps.filter(runningStep);
     const worked = p.steps.filter(workedNow);
     const blocked = p.steps.filter(isStuck);
     const workers = [...new Set(p.steps.filter((step) => step.status !== 'done' && step.status !== 'cancelled')
       .map((step) => workerLabel(step.worker)).filter(Boolean))];
-    return h('article', { class: 'card stack oracle-card', 'data-oracle-key': 'project:' + p.id, 'data-project-card': p.id, 'data-project-state': state, 'data-project-running': running.length > 0 },
+    return h('article', { class: 'card stack oracle-card', 'data-oracle-key': 'project:' + p.id, 'data-project-card': p.id, 'data-project-state': state, 'data-project-running': worked.length > 0 },
       head(p.title, p.source === 'derived' ? pill('Derived', 'unk', { 'data-derived': '' }) : null,
-        running.length ? pill('In Progress', 'ok', { 'data-project-progress': '', 'data-project-badge': state === 'active' ? state : null }) : null,
-        !running.length || state !== 'active' ? pill(projectStyle[state][0], projectStyle[state][1], { 'data-project-badge': state }) : null,
+        worked.length ? pill('In progress', 'in-progress', { 'data-project-progress': '', 'data-project-badge': state === 'active' ? state : null }) : null,
+        !worked.length || state !== 'active' ? pill(projectStyle[state][0], projectStyle[state][1], { 'data-project-badge': state }) : null,
         p.stalled > 0 ? pill(p.stalled + ' stalled', 'warn', { 'data-project-stalled': '' }) : null),
       reason ? h('p', { class: 'sub', 'data-oracle-key': 'state-reason', 'data-project-state-reason': '' }, reason) : null,
       workers.length ? h('p', { class: 'sub', 'data-oracle-key': 'workers', 'data-project-workers': '' }, 'Workers: ' + workers.join(', ')) : null,
       worked.length ? h('div', { class: 'row oracle-models', 'data-oracle-key': 'running' }, worked.map(stepChip)) : null,
-      blocked.length ? h('div', { class: 'oracle-blocked', 'data-oracle-key': 'blocked' }, blocked.map((step) => h('p', { class: 't-bad', 'data-project-note': '' }, stepLabel(step) + (step.label && ownNote(step) ? '' : ': ' + stuckNote(step))))) : null,
+      blocked.length ? h('div', { class: 'oracle-blocked', 'data-oracle-key': 'blocked' }, blocked.map((step) => h('p', { class: ownNote(step) ? 't-bad' : 't-dependency', 'data-project-note': '' }, stepLabel(step) + (step.label && ownNote(step) ? '' : ': ' + stuckNote(step))))) : null,
       stepList(p, stepCancel(p, controls.filter((item) => item.target === p.id), canCancel)),
       releasedNotes(p.released, p.steps), unrecognizedNote(p.unrecognized),
       modelChips(p.models, worked.length > 0), projectBurn(p.burn_to_finish),
@@ -938,7 +1055,7 @@ const RUN_ENDS = {
 };
 
 function runBlock(run) {
-  const end = RUN_ENDS[run.state];
+  const end = own(RUN_ENDS, run.state);
   const stamp = (s) => localStamp(s * 1000).slice(-8);
   const copy = () => navigator.clipboard?.writeText(run.command).catch(() => {});
   const facts = !end ? [] : [
@@ -946,18 +1063,18 @@ function runBlock(run) {
     isNum(run.duration_s) ? fmtDur(run.duration_s) : null,
     isNum(run.finished_at) ? 'at ' + stamp(run.finished_at) : null,
   ].filter(Boolean);
-  const result = !end ? null : h('div', { class: 'stack oracle-run-end oracle-run-' + end.tone, 'data-run-result': run.state },
-    h('div', { class: 'row', role: 'status' },
+  const result = !end ? null : h('div', { class: 'stack oracle-run-end oracle-run-' + end.tone, 'data-run-result': run.state, 'data-oracle-key': 'result' },
+    h('div', { class: 'row', role: 'status', 'data-oracle-key': 'status' },
       h('span', { class: 'pill oracle-run-pill' }, h('span', { class: 'dot ' + (end.tone === 'unk' ? '' : end.tone) }), end.word),
       facts.length ? h('span', { class: 'sub' }, facts.join(' \u00b7 ')) : null),
     run.reason || end.note ? h('p', { class: 'sub oracle-answer' }, run.reason || end.note) : null,
     run.tail ? h('pre', { 'data-run-tail': '' }, run.tail) : null);
   return h('div', { class: 'stack', 'data-oracle-key': 'run', 'data-run': run.state },
     h('pre', { 'data-run-command': '' }, run.command),
-    h('div', { class: 'row' },
+    h('div', { class: 'row', 'data-oracle-key': 'tools' },
       h('span', { class: 'sub' }, run.root ? 'runs on the workstation as root, passkey required' : 'runs on the workstation as the configured user'),
       oracleButton('Copy', { class: 'ghost', 'data-oracle-key': 'copy', 'data-run-copy': '', onclick: copy })),
-    run.state === 'running' ? h('p', { class: 'sub', role: 'status', 'data-run-running': '' },
+    run.state === 'running' ? h('p', { class: 'sub t-working', role: 'status', 'data-run-running': '', 'data-oracle-key': 'running' },
       'Running on the workstation' + (isNum(run.started_at) ? ', started ' + stamp(run.started_at) : '')) : null,
     result);
 }
@@ -1043,22 +1160,58 @@ function morningSummary(summary, titles, filter) {
       isNum(item.confidence) ? h('span', { class: 'sub' }, fmtPct(item.confidence * 100) + ' confidence') : null))) : null);
 }
 
-function questionGroups(data, titles, filter) {
+const QUESTION_LIFETIME = 7 * 86400000;
+// Keep legacy closures without a timestamp. Asked_at can be months before a decision.
+function resolutionExpiry(q) {
+  const stamps = [q.answer?.at, q.closed_at].map(tms).filter(isNum);
+  if (isNum(q.run?.finished_at)) stamps.push(q.run.finished_at * 1000);
+  return stamps.length ? Math.max(...stamps) + QUESTION_LIFETIME : Infinity;
+}
+
+// Both the project banner and the question list use the same cutoff. A decided
+// delivery notice has its own history and cannot reopen a settled question.
+function questionWindow(questions) {
+  oracleState.nextResolutionExpiry = Infinity;
   const answers = new Map(oracleState.pending.filter((item) => item.kind === 'answer').map((item) => [item.target, item]));
+  const expired = new Map();
+  const settled = new Set();
+  const now = nowMs();
+  const sends = outbox();
+  for (const q of questions) {
+    const terminal = q.state === 'answered' || q.state === 'closed';
+    const key = 'question:' + q.qid;
+    // Local commands start only on a Run click. Declining or closing leaves an unused one
+    // marked ready. Root requests can still have an outstanding passkey outcome.
+    const unused = q.run?.state === 'ready' && !q.run.root;
+    const resolved = terminal && !answers.has(q.qid) &&
+      !sends[key] && !oracleState.refusals.has(key) && (!q.run || unused || Object.hasOwn(RUN_ENDS, q.run.state));
+    if (!resolved) continue;
+    const expiry = resolutionExpiry(q);
+    if (expiry <= now) expired.set(q.qid, q);
+    else {
+      settled.add(q.qid);
+      oracleState.nextResolutionExpiry = Math.min(oracleState.nextResolutionExpiry, expiry);
+    }
+  }
+  return { expired, settled, answers };
+}
+
+function questionGroups(data, titles, filter, { expired, settled, answers }) {
+  const failed = new Set(liveFailures().filter((item) => item.kind === 'answer').map((item) => item.target));
   const grouped = new Map();
   for (const q of data.questions) {
-    if (filter && q.project !== filter) continue;
+    if ((filter && q.project !== filter) || expired.has(q.qid)) continue;
+    const resolved = settled.has(q.qid) && !failed.has(q.qid);
     const id = q.project || '';
-    if (!grouped.has(id)) grouped.set(id, []);
-    grouped.get(id).push(q);
+    if (!grouped.has(id)) grouped.set(id, { current: [], resolved: [] });
+    const group = grouped.get(id);
+    (resolved ? group.resolved : group.current).push(q);
   }
   const order = Object.keys(questionStyle);
-  return [...grouped].map(([id, group]) => {
-    const sorted = group.sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state));
-    // A question whose answer failed stays in view with the reason until it is dismissed.
-    const failed = new Set(liveFailures().filter((item) => item.kind === 'answer').map((item) => item.target));
-    const current = sorted.filter((q) => ['open', 'deferred', 'oracle'].includes(q.state) || failed.has(q.qid) || q.run?.state === 'running');
-    const resolved = sorted.filter((q) => !current.includes(q));
+  const byState = (a, b) => order.indexOf(a.state) - order.indexOf(b.state);
+  return [...grouped].map(([id, { current, resolved }]) => {
+    current.sort(byState);
+    resolved.sort(byState);
     return h('section', { class: 'stack oracle-group', 'data-oracle-key': 'group:' + id, 'data-question-group': id },
       h('h2', null, projectTitle(titles, id)), current.map((q) => questionCard(q, answers.get(q.qid))),
       resolved.length ? oracleDetails('resolved:' + id, 'Resolved (' + resolved.length + ')',
@@ -1068,16 +1221,30 @@ function questionGroups(data, titles, filter) {
 
 function questionsView(view) {
   const filter = filteredProject();
-  const data = oracleFeed(view, 'Questions appear when the oracle sends its projects.',
+  const { data, questions } = oracleFeed(view, 'Questions appear when the oracle sends its projects.',
     (feed) => new Set(feed.questions.filter((q) => !filter || q.project === filter).map((q) => 'question:' + q.qid)));
   if (!data) return;
   const titles = new Map([...data.projects, ...data.done].map((p) => [p.id, p.title]));
   if (data.summary) put(view, morningSummary(data.summary, titles, filter));
   if (filter) put(view, h('div', { class: 'row', 'data-oracle-key': 'filter', 'data-project-filter': filter },
     h('span', { class: 'dim' }, 'Showing ' + projectTitle(titles, filter)), oracleLink('All projects', '', { 'data-oracle-key': 'all' })));
-  const groups = questionGroups(data, titles, filter);
-  if (groups.length) oracleAccess(view);
+  const groups = questionGroups(data, titles, filter, questions);
+  if (groups.length) {
+    oracleAccess(view);
+    put(view, h('p', { class: 'oracle-retention sub', 'data-oracle-key': 'retention' },
+      'Resolved questions stay here for 7 days. Their history is kept.'));
+  }
   put(view, groups.length ? groups : h('p', { class: 'empty block' }, 'No questions for this view.'));
+  const history = liveFailures().filter((item) => {
+    const q = item.kind === 'answer' && questions.expired.get(item.target);
+    return q && (!filter || q.project === filter);
+  });
+  if (history.length) put(view, h('section', { class: 'card oracle-archive', 'data-oracle-key': 'answer-history', 'data-answer-history': '' },
+    oracleDetails('answer-history', 'Earlier delivery notices (' + history.length + ')',
+      outcomeList(history, (item) => {
+        const q = questions.expired.get(item.target);
+        return h('b', null, projectTitle(titles, q.project) + ' · ' + (q.header || q.qid) + ' · ');
+      }))));
   if (data.profile) {
     const p = data.profile;
     put(view, h('footer', { class: 'row sub oracle-profile', 'data-profile': '' },

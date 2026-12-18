@@ -193,6 +193,51 @@ fn stats(v: &Value, path: &str) -> R {
     )
 }
 
+fn nonnegative_amount(v: &Value, path: &str, key: &str) -> Result<f64, String> {
+    v.get(key)
+        .and_then(Value::as_f64)
+        .filter(|n| n.is_finite() && *n >= 0.0)
+        .ok_or_else(|| bad(path, key, "expected a non-negative number"))
+}
+
+fn meter_charge_basis(v: &Value, path: &str, cycle: bool) -> R {
+    if v.get("charge_basis").is_none() {
+        return Ok(());
+    }
+    let basis = object(v, path, "charge_basis")?;
+    let basis_path = join(path, "charge_basis");
+    let mut parts = 0.0;
+    for key in ["usage_priced_usd", "reserve_booked_usd", "unclassified_usd"] {
+        parts += nonnegative_amount(basis, &basis_path, key)?;
+    }
+    let total = if cycle {
+        parts += basis["adjustments_usd"]
+            .as_f64()
+            .ok_or_else(|| bad(&basis_path, "adjustments_usd", "expected a number"))?;
+        v["spent_usd"]
+            .as_f64()
+            .ok_or_else(|| bad(path, "spent_usd", "expected a number"))?
+    } else {
+        if basis.get("adjustments_usd").is_some() {
+            return Err(bad(
+                &basis_path,
+                "adjustments_usd",
+                "only allowed for the cycle",
+            ));
+        }
+        nonnegative_amount(v, path, "cost_usd")?
+    };
+    // The meter rounds up to four components and their total independently to six places.
+    if !parts.is_finite() || (parts - total).abs() > 0.000_003 {
+        return Err(bad(
+            path,
+            "charge_basis",
+            "components do not match the reported total",
+        ));
+    }
+    Ok(())
+}
+
 fn meter(v: &Value) -> R {
     let cycle = object(v, "", "cycle")?;
     time(cycle, "cycle", "start", true)?;
@@ -203,6 +248,7 @@ fn meter(v: &Value) -> R {
         &["budget_usd", "spent_usd", "reserved_usd"],
         &[],
     )?;
+    meter_charge_basis(cycle, "cycle", true)?;
     let tiles = object(v, "", "tiles")?;
     need(tiles, "tiles", "window_h")?;
     positive(tiles, "tiles", "window_h")?;
@@ -251,7 +297,22 @@ fn meter(v: &Value) -> R {
                 "cache_write",
                 "cost_usd",
             ],
-        )
+        )?;
+        let open = matches!(r["status"].as_str(), Some("reserved" | "batch-open"));
+        if r.get("reserved_usd").is_some() {
+            nonnegative_amount(r, p, "reserved_usd")?;
+            if !open {
+                return Err(bad(p, "reserved_usd", "only allowed for open reservations"));
+            }
+        }
+        if open && r.get("charge_basis").is_some() {
+            return Err(bad(
+                p,
+                "charge_basis",
+                "only allowed for finalized requests",
+            ));
+        }
+        meter_charge_basis(r, p, false)
     })?;
     each(v, "", "daily", true, |r, p| {
         date(r, p, "date")?;
@@ -370,6 +431,11 @@ fn cloud(v: &Value) -> R {
             &[],
             &["requests_today", "tokens_today", "backoff_until"],
         )?;
+        for key in ["model_count", "routable_models", "blocked_models"] {
+            if present(row, &p, key)?.is_some() {
+                unsigned(row, &p, key)?;
+            }
+        }
         string(row, &p, "backoff_reason", false)?;
         boolean(row, &p, "credential_refused")?;
         match present(row, &p, "request_limit")? {
@@ -552,6 +618,7 @@ fn question(v: &Value, path: &str) -> R {
     name(v, path, "qid", true)?;
     name(v, path, "project", false)?;
     time(v, path, "asked_at", true)?;
+    time(v, path, "closed_at", false)?;
     string(v, path, "header", false)?;
     string(v, path, "question", true)?;
     need(v, path, "multi")?;
@@ -579,7 +646,9 @@ fn question(v: &Value, path: &str) -> R {
         string(oracle, &p, "reasons", false)?;
     }
     if let Some(answer) = present(v, path, "answer")? {
-        selection(answer, &join(path, "answer"))?;
+        let p = join(path, "answer");
+        selection(answer, &p)?;
+        time(answer, &p, "at", false)?;
     }
     if let Some(run) = present(v, path, "run")? {
         let p = join(path, "run");
@@ -716,6 +785,11 @@ fn project(v: &Value, path: &str, has_outcomes: bool) -> R {
                 return Err(bad(p, "stalled", "expected an object"));
             }
             time(stalled, &path, "since", true)?;
+            if let Some(alarm) = present(stalled, &path, "alarm")? {
+                let path = join(&path, "alarm");
+                time(alarm, &path, "at", true)?;
+                string(alarm, &path, "notice", false)?;
+            }
         }
         // Prerequisites, met or not: a CLI before dependencies sends neither.
         for key in ["depends_on", "blocked_by"] {
@@ -754,6 +828,9 @@ fn project(v: &Value, path: &str, has_outcomes: bool) -> R {
     let p = join(path, "burn_to_finish");
     range(burn, &p, "claude_pct")?;
     range(burn, &p, "codex_pct")?;
+    if present(burn, &p, "antigravity_pct")?.is_some() {
+        range(burn, &p, "antigravity_pct")?;
+    }
     choice(burn, &p, "basis", BASES)?;
     // A CLI before step kinds sends neither count.
     if present(burn, &p, "open_steps")?.is_some() {
@@ -1064,7 +1141,7 @@ pub(crate) fn capable(feed: &Value, capability: &str) -> bool {
 /// A cancel closes the card whatever its route and halts nothing, and a step cancel needs a step
 /// that is still work to do. A step is its position and its title.
 fn cancellable(v: &Value, project: &Value) -> R {
-    // A cancel applies only to the card Lewis saw: its id, kind, owner and plan revision must be
+    // A cancel applies only to the card the owner saw: its id, kind, owner and plan revision must be
     // the feed's now, compared in the CLI's order and refused with the CLI's reasons.
     let current = &project["seen"];
     if !current.is_object() {

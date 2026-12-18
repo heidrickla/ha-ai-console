@@ -26,13 +26,13 @@
 <!-- Each tab's pages: data-tab names the view a page draws, data-slug its part of the URL hash,
      data-feeds the feeds the page reads. A tab opens on its first page. A tab's freshness strip and
      the notice's tabs are made from data-feeds; the page check fails a page that reads a feed it does
-     not list. #pagetop holds the page's summary line and, on Calls and cost and on Pushes and
-     findings, the cycle budget and the review tiles; it is redrawn with every feeds reading. -->
+     not list. #pagetop holds each summary and the Calls and cost budget or Security Watch totals. -->
+<div id="section-pages" role="tabpanel">
 <section id="tabhead" class="wrap tabhead">
   <div class="tabtitle"><h2 id="tab-title"></h2><span id="tab-blurb" class="sub"></span></div>
   <div id="fresh" class="fresh" role="list" aria-label="Data on this tab"></div>
   <nav class="subtabs" role="tablist" aria-label="Projects pages" data-subnav="projects" hidden
-    data-blurb="Every project card, every question waiting for your answer, and the procedures' step graphs.">
+    data-blurb="Track work, answer questions and run procedures.">
     <button role="tab" type="button" data-tab="projects" data-slug="cards" data-feeds="projects antigravity">Cards</button>
     <button role="tab" type="button" data-tab="questions" data-slug="questions" data-feeds="projects">Questions</button>
     <button role="tab" type="button" data-tab="procedures" data-slug="procedures" data-feeds="procedures procedure-runs">Procedures</button>
@@ -60,7 +60,6 @@
   </nav>
   <nav class="subtabs" role="tablist" aria-label="Security pages" data-subnav="security" hidden
     data-blurb="Code review, the security watch and the scanners.">
-    <button role="tab" type="button" data-tab="reviews" data-slug="pushes" data-feeds="reviews">Pushes and findings</button>
     <button role="tab" type="button" data-tab="review-security" data-slug="watch" data-feeds="reviews">Security watch</button>
     <button role="tab" type="button" data-tab="review-scanners" data-slug="scanners" data-feeds="">Scanners</button>
     <button role="tab" type="button" data-tab="review-rules" data-slug="rules" data-feeds="">Review rules</button>
@@ -73,7 +72,8 @@
   </nav>
 </section>
 <section id="pagetop" class="wrap pagetop" hidden></section>
-<main id="view" class="wrap"></main>
+<main><div id="view" class="wrap" role="tabpanel"></div></main>
+</div>
 <div id="tip" class="tip" role="status" hidden></div>
 <div id="build-notice" class="build-notice" role="status" data-build-notice hidden></div>
 <script>/*SCRIPT*/</script>

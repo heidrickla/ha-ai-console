@@ -52,6 +52,7 @@ fn accounts_mask_subscription_identity_and_respect_login_option() {
             "auth_index":"fixture-index", "id":"fixture-file.json", "name":"fixture-file.json",
             "provider":"codex", "account_type":"oauth", "email":"person@example.invalid",
             "source":"file", "status":"active", "id_token":{"plan_type":"pro","unused":"opaque-value"},
+            "inference_verified":true, "last_inference_verified_at":"2026-12-11T12:00:00Z",
             "pace":{"demoted":true}
         }]})),
         ("GET", "/v8/management/config?view=console") => {
@@ -88,6 +89,10 @@ fn accounts_mask_subscription_identity_and_respect_login_option() {
     assert_eq!(output["accounts"][0]["plan"], "pro");
     assert_eq!(output["accounts"][0]["demoted"], true);
     assert_eq!(output["accounts"][0]["removable"], true);
+    assert_eq!(
+        output["accounts"][0]["inference_verified_at"],
+        "2026-12-11T12:00:00Z"
+    );
     assert!(!output.to_string().contains("fixture-file.json"));
     assert!(!output.to_string().contains("opaque-value"));
     assert!(
@@ -246,6 +251,82 @@ fn log_tails_filter_level_and_mask_tokens_before_returning() {
     assert!(file.to_string().contains("[masked]") && !file.to_string().contains(MANAGEMENT));
     assert!(!file.to_string().contains("early"));
     assert!(!file.to_string().contains("other-value"));
+}
+
+#[test]
+fn model_catalog_reads_the_selected_registry_and_projects_known_limitations() {
+    let app = serve_mock(|method, path, headers, body| {
+        assert_eq!(method, "GET");
+        assert!(body.is_empty());
+        assert!(headers.contains(&format!("authorization: bearer {MANAGEMENT}")));
+        match path {
+            path if path.starts_with("/v8/management/credentials?auth_index=") => {
+                json_answer(json!({"files":[
+                    {"auth_index":"copilot-index", "id":"provider&name?.json", "provider":"copilot",
+                     "status":"active", "account_type":"oauth", "billing":"free", "account":"opaque-value",
+                     "inference_verified":true, "last_inference_verified_at":"2026-12-11T12:00:00Z",
+                     "model_refusals":[{"model":"refused", "reason":"opaque-value"}],
+                     "cooldowns":[{"scope":"model", "model_key":"cooling"}],
+                     "models":{"excluded":[{"id":"unavailable", "reason":"opaque-value"}]}},
+                    {"auth_index":"meta-index", "id":"meta.json", "provider":"meta", "status":"active",
+                     "account_type":"oauth", "billing":"free"},
+                    {"auth_index":"disabled-index", "id":"disabled.json", "provider":"devin", "disabled":true},
+                    {"auth_index":"missing-index", "id":"missing.json", "provider":"xai", "billing":"paid", "billing_source":"invalid"}
+                ]}))
+            }
+            "/v8/management/credentials/models?name=provider%26name%3F.json" => {
+                json_answer(json!({"models":[
+                    {"id":"copilot/gpt-4.1", "display_name":"opaque-value", "extra":"opaque-value"},
+                    {"id":"copilot/cooling"}, {"id":"copilot/refused"}, {"id":"copilot/gpt-4.1"},
+                    {"id":"copilot/claude-haiku"}, {"id":"alias", "owned_by":"Anthropic"}, {"id":"\r\nInvalid"}
+                ]}))
+            }
+            "/v8/management/credentials/models?name=meta.json" => {
+                json_answer(json!({"models":[{"id":"muse-spark-1.2"}]}))
+            }
+            "/v8/management/credentials/models?name=missing.json" => {
+                json_answer(json!({"models":[]}))
+            }
+            _ => panic!("unexpected registry request {path}"),
+        }
+    });
+    let catalog = result(call(&app, "models?account=copilot-index", None));
+    assert_eq!(catalog["billing"], "free");
+    assert_eq!(catalog["inference_verified_at"], "2026-12-11T12:00:00Z");
+    assert!(!catalog.to_string().contains("opaque-value"));
+    assert!(!catalog.to_string().contains("provider&name?.json"));
+    let models = catalog["models"].as_array().unwrap();
+    let model = |id: &str| models.iter().find(|entry| entry["id"] == id).unwrap();
+    assert_eq!(models.len(), 6);
+    assert!(model("copilot/gpt-4.1")["blocker"].is_null());
+    assert_eq!(model("copilot/cooling")["blocker"], "Model is cooling down");
+    assert_eq!(
+        model("copilot/refused")["blocker"],
+        "Refused by the provider"
+    );
+    assert_eq!(
+        model("copilot/unavailable")["blocker"],
+        "Excluded by the account catalog"
+    );
+    assert_eq!(model("copilot/claude-haiku")["claude_only"], true);
+    assert_eq!(model("alias")["claude_only"], true);
+
+    let meta = result(call(&app, "models?account=meta-index", None));
+    assert_eq!(meta["models"][0]["text_chat"], true);
+    assert!(meta["inference_verified_at"].is_null());
+    let disabled = result(call(&app, "models?account=disabled-index", None));
+    assert_eq!(disabled["blocker"], "Disabled");
+    assert_eq!(disabled["models"], json!([]));
+    let missing = result(call(&app, "models?account=missing-index", None));
+    assert!(missing["billing"].is_null());
+    assert!(missing["blocker"].is_null());
+    assert_eq!(missing["models"], json!([]));
+    assert_eq!(call(&app, "models?account=unknown", None).status, 404);
+    assert_eq!(
+        call(&app, "models?account=provider%26name", None).status,
+        400
+    );
+    assert!(route("POST", "/api/proxy/models").is_none());
 }
 
 #[test]
