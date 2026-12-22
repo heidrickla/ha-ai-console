@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.30.0 - 2026-12-22
+
+- A new install shows an administrator a setup card that lists the addresses refused so far with an Allow button, makes the signed-in user the owner, and creates service tokens that are shown once. Existing installs do not show it.
+- The option description and documentation name every feed that `push_sources` covers.
+
 ## 0.29.0
 
 - A service ask takes any host name of lowercase letters, digits, `.`, `_` and `-`; the oracle CLI decides which hosts its templates reach.

@@ -2,7 +2,7 @@
 //! lowercased headers and body go to a handler, whose answer is written back.
 
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::TcpListener;
+use std::net::{TcpListener, TcpStream};
 use std::ops::Deref;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -43,6 +43,25 @@ pub fn serve_mock_with(
     point: impl FnOnce(&mut Config, String),
     handler: impl Fn(&str, &str, &str, &str) -> MockAnswer + Send + 'static,
 ) -> MockApp {
+    serve(point, move |conn| answer(conn, &handler))
+}
+
+/// A mock that can answer a pull while page connections remain in flight.
+pub fn serve_mock_parallel_with(
+    point: impl FnOnce(&mut Config, String),
+    handler: impl Fn(&str, &str, &str, &str) -> MockAnswer + Send + Sync + 'static,
+) -> MockApp {
+    let handler = Arc::new(handler);
+    serve(point, move |conn| {
+        let handler = handler.clone();
+        std::thread::spawn(move || answer(conn, &*handler));
+    })
+}
+
+fn serve(
+    point: impl FnOnce(&mut Config, String),
+    accept: impl Fn(TcpStream) + Send + 'static,
+) -> MockApp {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     static SEQUENCE: AtomicUsize = AtomicUsize::new(0);
     let scratch = std::env::temp_dir().join(format!(
@@ -57,36 +76,43 @@ pub fn serve_mock_with(
     );
     std::thread::spawn(move || {
         for conn in listener.incoming() {
-            let mut conn = conn.unwrap();
-            conn.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
-            let mut reader = BufReader::new(&mut conn);
-            let mut line = String::new();
-            reader.read_line(&mut line).unwrap();
-            let mut headers = String::new();
-            loop {
-                let mut line = String::new();
-                if reader.read_line(&mut line).unwrap() == 0 || line == "\r\n" {
-                    break;
-                }
-                headers.push_str(&line);
-            }
-            let headers = headers.to_ascii_lowercase();
-            let length = headers
-                .lines()
-                .find_map(|s| s.strip_prefix("content-length:"))
-                .and_then(|s| s.trim().parse::<usize>().ok())
-                .unwrap_or_default();
-            let mut data = vec![0; length];
-            reader.read_exact(&mut data).unwrap();
-            let mut words = line.split_ascii_whitespace();
-            let (verb, path) = (words.next().unwrap(), words.next().unwrap());
-            let (status, extra, body) =
-                handler(verb, path, &headers, std::str::from_utf8(&data).unwrap());
-            write!(conn, "HTTP/1.1 {status} Test\r\nContent-Length: {}\r\nConnection: close\r\n{extra}\r\n{body}", body.len()).unwrap();
+            accept(conn.unwrap());
         }
     });
     MockApp {
         app: App::new(config, Arc::new(|| 0)),
         scratch,
     }
+}
+
+fn answer(mut conn: TcpStream, handler: impl Fn(&str, &str, &str, &str) -> MockAnswer) {
+    conn.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
+    let mut reader = BufReader::new(&mut conn);
+    let mut line = String::new();
+    reader.read_line(&mut line).unwrap();
+    let mut headers = String::new();
+    loop {
+        let mut line = String::new();
+        if reader.read_line(&mut line).unwrap() == 0 || line == "\r\n" {
+            break;
+        }
+        headers.push_str(&line);
+    }
+    let headers = headers.to_ascii_lowercase();
+    let length = headers
+        .lines()
+        .find_map(|s| s.strip_prefix("content-length:"))
+        .and_then(|s| s.trim().parse::<usize>().ok())
+        .unwrap_or_default();
+    let mut data = vec![0; length];
+    reader.read_exact(&mut data).unwrap();
+    let mut words = line.split_ascii_whitespace();
+    let (verb, path) = (words.next().unwrap(), words.next().unwrap());
+    let (status, extra, body) = handler(verb, path, &headers, std::str::from_utf8(&data).unwrap());
+    write!(
+        conn,
+        "HTTP/1.1 {status} Test\r\nContent-Length: {}\r\nConnection: close\r\n{extra}\r\n{body}",
+        body.len()
+    )
+    .unwrap();
 }

@@ -7,11 +7,15 @@ use std::sync::Arc;
 use ai_console::app::{App, Config};
 use ai_console::clock::now_unix;
 use ai_console::options;
+use ai_console::pull::{S6_ENV, supervisor_token};
 use ai_console::server::{ServerConfig, spawn};
+use ai_console::setup::Supervisor;
 
-const USAGE: &str = "usage: ai-console serve [--port 8096] [--options /data/options.json] [--data /data]
+const USAGE: &str =
+    "usage: ai-console serve [--port 8096] [--options /data/options.json] [--data /data]
 Local runs only: AI_CONSOLE_EXTRA_PUSH_SOURCES (comma-separated addresses added to push_sources),
-AI_CONSOLE_HA_URL (default http://supervisor/core/api). SUPERVISOR_TOKEN is read for Home Assistant.";
+AI_CONSOLE_HA_URL (default http://supervisor/core/api),
+AI_CONSOLE_SUPERVISOR_URL (default http://supervisor). SUPERVISOR_TOKEN is read for both.";
 
 fn flag(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -90,6 +94,11 @@ fn serve(args: &[String]) -> i32 {
     cfg.owner_user_id = opts.owner_user_id;
     cfg.check_user_ids = opts.check_user_ids;
     cfg.service_tokens = opts.service_tokens;
+    cfg.supervisor = Supervisor {
+        url: std::env::var("AI_CONSOLE_SUPERVISOR_URL")
+            .unwrap_or_else(|_| "http://supervisor".into()),
+        token: options::Secret::new(&supervisor_token(S6_ENV).unwrap_or_default()),
+    };
     let app = Arc::new(App::new(cfg, Arc::new(now_unix)));
     let puller = app.clone();
     std::thread::spawn(move || ai_console::pull::run(puller));

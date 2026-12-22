@@ -13,6 +13,7 @@ mod procedure;
 pub mod pull;
 pub mod reviews;
 pub mod server;
+pub mod setup;
 #[cfg(test)]
 mod test_upstream;
 pub mod upstream;

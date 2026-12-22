@@ -23,6 +23,7 @@ const page = html
     .replace('/*REVIEWS*/', () => readFileSync(join(web, 'reviews.js'), 'utf8'))
     .replace('/*ORACLE*/', () => readFileSync(join(web, 'oracle.js'), 'utf8'))
     .replace('/*PROCEDURE*/', () => readFileSync(join(web, 'procedure.js'), 'utf8'))
+    .replace('/*SETUP*/', () => readFileSync(join(web, 'setup.js'), 'utf8'))
     // Every feed read a page makes is noted under the tab open, for the declaration check.
     .replace('function feedOf(name) { return S.feeds[name]; }', () => 'function feedOf(name) { const r = window.__reads; if (!r.has(S.tab)) r.set(S.tab, new Set()); r.get(S.tab).add(name); return S.feeds[name]; }')
     // jsdom cannot navigate, so a reload is counted instead.
@@ -117,6 +118,13 @@ async function open(feeds, url = 'http://localhost/', blockStorage = false, clip
           const writable = oracle.writable ?? management?.writable ?? review?.writable ?? true;
           return answer(200, { writable, display_name: oracle.display_name ?? null, procedure_owner: writable && (procedure.owner ?? true) });
         }
+        // The first-run card's routes, answered from the test's own `setup(action, body)`.
+        if (path.includes('/api/setup')) {
+          const action = path.split('/api/setup')[1].slice(1) || 'read';
+          (oracle.setupCalls ||= []).push({ action, type: init.headers?.['content-type'], body: init.body && JSON.parse(init.body) });
+          const result = oracle.setup?.(action, init.body && JSON.parse(init.body)) ?? { open: false };
+          return result.error ? answer(result.status, { error: result.error }) : answer(200, result);
+        }
         if (path.includes('/api/oracle/')) {
           const body = JSON.parse(init.body);
           const kind = path.split('/').at(-1);
@@ -203,6 +211,39 @@ async function open(feeds, url = 'http://localhost/', blockStorage = false, clip
   const tab = async (name) => { doc.querySelector(`[data-tab=${name}]`).click(); await new Promise((r) => setTimeout(r, 10)); };
   const text = () => (doc.querySelector('header.top').textContent + ' ' + doc.getElementById('pagetop').textContent + ' ' + doc.getElementById('view').textContent).replace(/\s+/g, ' ');
   return { dom, doc, q, tab, text, errors, fetched, posted, dialogs, stub: oracle, close: () => dom.window.close() };
+}
+
+// Drive this page's one-shot timers on demand. Let promise callbacks settle between
+// timers so a retry scheduled after the preceding fetch starts from the right time.
+function timeoutClock(w) {
+  let time = 0;
+  let id = 0;
+  const timers = new Map();
+  const clearRealTimeout = w.clearTimeout.bind(w);
+  w.setTimeout = (callback, delay, ...args) => {
+    const handle = --id;
+    timers.set(handle, { at: time + Math.max(1, delay ?? 0), fire: () => callback(...args) });
+    return handle;
+  };
+  w.clearTimeout = (handle) => {
+    if (handle < 0) timers.delete(handle);
+    else clearRealTimeout(handle);
+  };
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  return async (ms) => {
+    const end = time + ms;
+    await settle();
+    while (true) {
+      const next = [...timers].sort(([, a], [, b]) => a.at - b.at)[0];
+      if (!next || next[1].at > end) break;
+      const [handle, timer] = next;
+      time = timer.at;
+      timers.delete(handle);
+      timer.fire();
+      await settle();
+    }
+    time = end;
+  };
 }
 
 // No native dialog in the web sources: Home Assistant's ingress iframe and embedded views (the
@@ -3776,10 +3817,11 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
     const p = await open(procFeeds(), URL_, false, undefined, undefined, null, {}, null, {});
     await sleep(40);
     const canvas = p.q('[data-canvas]')[0];
+    const advance = timeoutClock(p.dom.window);
     const widen = async (w) => {
       Object.defineProperty(canvas, 'clientWidth', { configurable: true, get: () => w });
       p.dom.window.dispatchEvent(new p.dom.window.Event('resize'));
-      await sleep(220);
+      await advance(220);
     };
     // Six stages need 6 * 260 + 180 = 1740 px, which fits 1600 px at 80% (2000) and not 1000 px (1250).
     await widen(1600);
@@ -3799,6 +3841,7 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
     const p = await open(procFeeds(), URL_, false, undefined, undefined, null, {}, null, stub);
     await sleep(40);
     const w = p.dom.window;
+    const advance = timeoutClock(w);
     const at = (el) => [parseFloat(el.style.left), parseFloat(el.style.top)];
     const [x0, y0] = at(block(p, 'publish'));
     block(p, 'publish').querySelector('.pc-nh').dispatchEvent(new w.PointerEvent('pointerdown', { bubbles: true, clientX: 0, clientY: 0, pointerId: 1 }));
@@ -3806,7 +3849,9 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
     w.dispatchEvent(new w.PointerEvent('pointerup', { clientX: 47, clientY: 306, pointerId: 1 }));
     const moved = at(block(p, 'publish'));
     check('procedures: a drag moves the block on the 20 px grid', moved[0] === x0 + 40 && moved[1] === y0 + 300, JSON.stringify([x0, y0, moved]));
-    await sleep(1200);
+    await advance(999);
+    check('procedures: the drag is still pending before one second', !p.posted.some((x) => x.path.endsWith('/api/procedure/layout')));
+    await advance(1);
     const saved = p.posted.find((x) => x.path.endsWith('/api/procedure/layout'))?.body;
     check('procedures: the layout is saved a second after the drag', saved?.procedure === 'estate-scan' && saved.mode === 'auto' && saved.direction === 'h'
       && saved.positions.publish?.join() === moved.join(), JSON.stringify(saved));
@@ -4328,11 +4373,11 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
 // HTTP 401 until Home Assistant renews the ingress session. The gap is the page's, so no source is
 // called late for it; a 401 is retried before the page says the add-on did not answer.
 {
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const feeds = allFeeds();
   const p = await open(feeds);
   const w = p.dom.window;
   const C = w.__aiConsole;
+  const advance = timeoutClock(w);
   const baseline = notice(p);
   C.S.fetchedAt -= 25 * 60 * 1000;
   C.tick();
@@ -4342,18 +4387,26 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
   let refusals = 2;
   w.fetch = async (u, init) => String(u).includes('api/feeds') && refusals-- > 0 ? { ok: false, status: 401, text: async () => '' } : real(u, init);
   C.load();
-  await sleep(50);
+  await advance(50);
   check('resume: the first 401 is retried, not reported', p.q('#notice [data-offline]').length === 0 && C.S.offline === null, notice(p));
   // The 15 s poll lands while a retry is scheduled: it waits for the retry instead of spending one.
   C.load();
-  await sleep(20);
+  await advance(20);
   check('resume: a poll during a scheduled retry sends nothing', refusals === 1, String(refusals));
-  await sleep(3300);
+  await advance(929);
+  check('resume: a 401 waits a full second before retrying', refusals === 1, String(refusals));
+  await advance(1);
+  check('resume: the first retry runs after one second', refusals === 0, String(refusals));
+  await advance(1999);
+  check('resume: the second retry waits two seconds', refusals === 0, String(refusals));
+  await advance(1);
   check('resume: the retry after the session renews clears the notice', refusals < 0 && C.S.offline === null && notice(p) === baseline, notice(p));
   refusals = 10;
   C.S.fetchedAt -= 25 * 60 * 1000;
   w.document.dispatchEvent(new w.Event('visibilitychange'));
-  await sleep(7400);
+  await advance(6999);
+  check('persistent 401: the last retry waits four more seconds', refusals === 7 && C.S.offline === null, String(refusals));
+  await advance(1);
   check('persistent 401: after the retries the page says the add-on did not answer, once, with the reading age', /The add-on did not answer \(HTTP 401\)\. Showing the last reading, from 25m/.test(notice(p))
     && p.q('#notice [data-notice]').length === 0 && p.q('#notice [data-behind]').length === 0, notice(p));
   check('behind: no script errors', p.errors.length === 0, p.errors.join('\n'));
@@ -4377,6 +4430,72 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
   q.dom.window.__aiConsole.tick();
   check('behind: a source late at the last answer is still named', q.q('#notice [data-notice]').map((e) => e.dataset.notice).join() === 'projects', notice(q));
   q.close();
+}
+
+// The first-run card: shown while setup is open, driven from the console's answers, and never on an
+// install whose setup is not open.
+{
+  const wait = () => new Promise((r) => setTimeout(r, 30));
+  const state = { open: true, owner: 'none', allowed: [], services: [], refused: [
+    { address: '192.0.2.40', wanted: ['answers', 'projects', 'quota'], count: 3, at: NOW }] };
+  let refuse = null;
+  const oracle = { setup(action, body) {
+    if (action !== 'read' && refuse) return refuse;
+    if (action === 'allow') { state.allowed.push(body.address); state.refused = []; }
+    if (action === 'owner') state.owner = 'you';
+    if (action === 'token') { state.services.push(body.name); return { ...state, token: 'f'.repeat(64) }; }
+    if (action === 'finish') state.open = false;
+    return { ...state };
+  } };
+  const p = await open(allFeeds(), undefined, undefined, undefined, undefined, null, oracle);
+  await wait();
+  const card = () => p.doc.getElementById('setup');
+  const said = () => card().textContent.replace(/\s+/g, ' ');
+  const button = (t) => [...card().querySelectorAll('button')].find((b) => b.textContent === t);
+  const press = async (t) => { button(t).click(); await wait(); };
+  check('setup: the card shows above the tabs with the refused address and what it tried', !card().hidden
+    && /192\.0\.2\.40Tried to send projects, quota and read your answers, 3 times/.test(said()), said());
+  const name = card().querySelector('input');
+  name.value = 'backup-job';
+  p.dom.window.__aiConsole.load();
+  await wait();
+  check('setup: a poll keeps a name being typed', card().querySelector('input') === name && name.value === 'backup-job');
+  refuse = { status: 502, error: 'The Supervisor cannot be reached, so nothing was changed.' };
+  await press('Allow');
+  check('setup: a failed change says why and keeps the address', /nothing was changed/.test(said()) && !!button('Allow') && !button('Allow').disabled, said());
+  refuse = null;
+  await press('Allow');
+  check('setup: Allow sends that address and then lists it as allowed', oracle.setupCalls.filter((c) => c.action === 'allow').at(-1).body.address === '192.0.2.40'
+    && !button('Allow') && /Allowed: 192\.0\.2\.40/.test(said()), said());
+  await press('Make me the owner');
+  check('setup: the owner button goes once there is an owner', !button('Make me the owner') && /You are the owner/.test(said()), said());
+  await press('Create token');
+  const shown = () => card().querySelector('[data-setup-token]');
+  check('setup: a new token is shown with its service named', shown()?.value === 'f'.repeat(64) && /Token for backup-job/.test(said()) && name.value === '');
+  p.dom.window.__aiConsole.load();
+  await wait();
+  check('setup: a poll keeps the token until it is dismissed', shown()?.value.length === 64);
+  await press('Dismiss');
+  check('setup: a dismissed token is gone from the page', !shown() && !p.doc.documentElement.outerHTML.includes('f'.repeat(64)));
+  check('setup: every change is sent as JSON', oracle.setupCalls.filter((c) => c.action !== 'read').every((c) => c.type === 'application/json' && c.body));
+  await press('Finish setup');
+  const reads = () => oracle.setupCalls.filter((c) => c.action === 'read').length;
+  const before = reads();
+  p.dom.window.__aiConsole.load();
+  await wait();
+  check('setup: finishing takes the card away and stops the asking', card().hidden && !card().firstChild && reads() === before);
+  check('setup: no script errors', p.errors.length === 0, p.errors.join('\n'));
+  p.close();
+
+  const old = await open(allFeeds());
+  await wait();
+  check('setup: an install whose setup is not open shows nothing', old.doc.getElementById('setup').hidden && !old.doc.getElementById('setup').firstChild);
+  old.close();
+
+  const unknown = await open(allFeeds(), undefined, undefined, undefined, undefined, null, { setup: () => ({ open: true, blocked: 'Update the Supervisor to 2026.11 or later.' }) });
+  await wait();
+  check('setup: without word on the user\'s groups the card says why and offers nothing', /2026\.11/.test(unknown.doc.getElementById('setup').textContent) && !unknown.doc.querySelector('#setup button'));
+  unknown.close();
 }
 
 console.log(failures ? `${failures} check(s) failed` : 'all page checks passed');

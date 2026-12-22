@@ -73,10 +73,10 @@ function skip(name, why) {
    deployed page at its first poll. */
 async function assemble(dir, build) {
   const read = (f) => readFile(join(dir, f), 'utf8');
-  const [html, css, js, manage, reviews, oracle, procedure, themeCss, themeJs] = await Promise.all(['index.html', 'style.css', 'app.js',
-    'management.js', 'reviews.js', 'oracle.js', 'procedure.js', 'airgap-theme/theme.css', 'airgap-theme/theme.js'].map(read));
+  const [html, css, js, manage, reviews, oracle, procedure, setup, themeCss, themeJs] = await Promise.all(['index.html', 'style.css', 'app.js',
+    'management.js', 'reviews.js', 'oracle.js', 'procedure.js', 'setup.js', 'airgap-theme/theme.css', 'airgap-theme/theme.js'].map(read));
   const script = js.replace('/*MANAGEMENT*/', () => manage).replace('/*REVIEWS*/', () => reviews).replace('/*ORACLE*/', () => oracle)
-    .replace('/*PROCEDURE*/', () => procedure);
+    .replace('/*PROCEDURE*/', () => procedure).replace('/*SETUP*/', () => setup);
   return {
     '/': ['text/html; charset=utf-8', html.replace('/*BUILD*/', build).replace('/*STYLE*/', () => css).replace('/*SCRIPT*/', () => script)],
     '/airgap-theme/theme.css': ['text/css; charset=utf-8', themeCss],

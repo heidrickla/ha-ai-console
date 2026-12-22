@@ -1,5 +1,5 @@
 /* ---------- procedures: the canvas of one procedure's step graph ---------- */
-/* The design is ha-management docs/procedure-canvas.md. Blocks, edges, locks, pins and proposals
+/* The procedure canvas. Blocks, edges, locks, pins and proposals
    come from the `procedures` feed and test runs from `procedure-runs`; a click is an act in the
    console's inbox that the watcher on the workstation applies, so the page holds no procedure state
    of its own. It keeps the acts the console has not acknowledged (the outbox, until the feed's

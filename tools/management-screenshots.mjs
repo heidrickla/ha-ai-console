@@ -1,5 +1,5 @@
 // Runs the console and fixtures locally, then captures each tab's first page with its summary line, Usage,
-// the Proxy pages, the Reviews pages and the procedure canvas in Chromium, dark (the canvas also light). `SCREENS=reviews` (or another name prefix) captures only the views whose
+// the Proxy pages, the Reviews pages, the setup card and the procedure canvas in Chromium, dark (the canvas also light). `SCREENS=reviews` (or another name prefix) captures only the views whose
 // names start with it; `SHOTS_DIR` writes them somewhere other than docs/screenshots.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -82,7 +82,13 @@ try {
   // Chrome simulates authenticated access and one model result. All page reads reach the actual console.
   await tab('Page.addScriptToEvaluateOnNewDocument', { source: `
     const upstreamFetch = window.fetch.bind(window);
+    // The setup card as an administrator sees it on a new install, on the setup view alone.
+    const setup = { open: true, refused: [{ address: '192.0.2.24', wanted: ['projects', 'quota'], count: 3, at: new Date(Date.now() - 60000).toISOString() }],
+      allowed: ['192.0.2.20'], owner: 'you', services: ['backup-job'] };
     window.fetch = (path, init) => {
+      if (path === 'api/setup' && new URLSearchParams(location.search).has('setup')) {
+        return Promise.resolve(new Response(JSON.stringify(setup)));
+      }
       if (path === 'api/proxy/access') return Promise.resolve(new Response(JSON.stringify({ writable: true, display_name: 'Alex' })));
       if (path === 'api/proxy/test/model') return Promise.resolve(new Response(JSON.stringify({
         status: 200, latency_ms: 184, model: 'copilot/gpt-4.1', preview: 'The proxy and upstream are responding.',
@@ -96,7 +102,7 @@ try {
   const views = Object.fromEntries(Object.entries({
     'tab-projects': '[data-page-summary=projects]', 'tab-usage': '[data-page-summary=usage]', 'tab-proxy': '[data-page-summary=routes]',
     'tab-providers': '[data-page-summary=quota]', 'tab-security': '[data-review-tile]', 'tab-health': '[data-page-summary=harness]',
-    projects: '[data-project-card]', usage: 'trend', quota: 'proxy-head', 'proxy-usage': 'pu-model',
+    setup: 'setup', projects: '[data-project-card]', usage: 'trend', quota: 'proxy-head', 'proxy-usage': 'pu-model',
     accounts: 'accounts', 'client-keys': 'client-keys', config: 'routing-config', 'api-keys': 'upstream-config', 'config-yaml': 'config-yaml',
     logs: 'proxy-errors', 'request-tester': 'test-result',
     'reviews-recent': 'review-push', 'reviews-learnings': 'review-candidates', 'reviews-rules': 'review-repos',
@@ -113,7 +119,7 @@ try {
   for (const width of [1280, 1024, 900, 390, 320]) {
     await tab('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
     for (const [view, card] of Object.entries(views)) {
-      await tab('Page.navigate', { url: base + '/#' + (hashOf[view] || view) });
+      await tab('Page.navigate', { url: base + (view === 'setup' ? '/?setup#projects' : '/#' + (hashOf[view] || view)) });
       // A view named -light is the same page in the light theme: the theme is read from storage at load.
       const light = view.endsWith('-light') && (width === 1280 || width === 390);
       if (light) {

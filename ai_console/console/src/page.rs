@@ -10,13 +10,14 @@ const MANAGE: &str = include_str!("web/management.js");
 const REVIEWS: &str = include_str!("web/reviews.js");
 const ORACLE: &str = include_str!("web/oracle.js");
 const PROCEDURE: &str = include_str!("web/procedure.js");
+const SETUP: &str = include_str!("web/setup.js");
 const JS: &str = include_str!("web/app.js");
 const THEME_CSS: &str = include_str!("web/airgap-theme/theme.css");
 const THEME_JS: &str = include_str!("web/airgap-theme/theme.js");
 
 /// Every embedded web asset: the build id is their hash.
-pub const ASSETS: [&str; 9] = [
-    HTML, CSS, MANAGE, REVIEWS, ORACLE, PROCEDURE, JS, THEME_CSS, THEME_JS,
+pub const ASSETS: [&str; 10] = [
+    HTML, CSS, MANAGE, REVIEWS, ORACLE, PROCEDURE, SETUP, JS, THEME_CSS, THEME_JS,
 ];
 
 /// The first 12 hex digits of the SHA-256 of the assets, each prefixed by its length.
@@ -47,7 +48,8 @@ pub fn page() -> String {
             &JS.replace("/*MANAGEMENT*/", MANAGE)
                 .replace("/*REVIEWS*/", REVIEWS)
                 .replace("/*ORACLE*/", ORACLE)
-                .replace("/*PROCEDURE*/", PROCEDURE),
+                .replace("/*PROCEDURE*/", PROCEDURE)
+                .replace("/*SETUP*/", SETUP),
         )
 }
 

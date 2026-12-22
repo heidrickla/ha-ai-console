@@ -2,7 +2,7 @@ configuration:
   push_sources:
     name: Push sources
     description: >-
-      Addresses allowed to push the quota, meter and routes feeds. Any other address gets 403.
+      Addresses allowed to push feeds to the console. Any other address gets 403.
       Empty by default, which accepts no push. Add the address of the machine that runs the feed commands.
   router_url:
     name: Router URL

@@ -4,9 +4,19 @@ The page opens from the sidebar ("AI Console") through ingress and on the LAN at
 
 Waiting badges and the waiting card use the signed-in Home Assistant user's display name from `X-Remote-User-Display-Name`. The server accepts that header only through its existing Supervisor ingress guard. Without a display name, including direct LAN access, they say "Waiting on you". Identity changes no permissions and is kept only in the current page; feed text, recorded authors and worker identities keep their original names.
 
+## First run
+
+A new install shows a Set up AI Console card above the tabs, to Home Assistant administrators only, when the page is opened from Home Assistant. Do the steps you need, in any order:
+
+- Who may send data: run the program that sends data. Its first try is refused, and its address appears on the card with what it tried to send. Select Allow. The list starts empty again when the app restarts, and the next refused try fills it.
+- Owner: select Make me the owner to become the one user who may change procedures.
+- Service tokens: name the service and select Create token. The token is shown once; copy it to the service. To replace a lost one, delete its entry from `service_tokens` on the Configuration tab and add a new `name=token` entry.
+
+Finish setup removes the card for good. Each step is saved in the options below at once, without a restart, and the Configuration tab changes them afterwards. The card needs Supervisor 2026.11 or later, which tells the app whether you are an administrator. An install that was already running before this card existed does not show it, and its settings stay as they are.
+
 ## Options
 
-- `push_sources`: addresses allowed to push the quota, meter and routes feeds. A push from any other address gets 403 before its body is read and writes nothing. An entry that is not an IP address refuses the start. The add-on logs the address it saw on every push, so a deploy can confirm Docker kept the sender's address (a push through ingress shows the ingress proxy's address and is refused). Default empty, which accepts no push; add the address of the machine that runs the feed commands.
+- `push_sources`: addresses allowed to push feeds and to read the answers waiting for the oracle CLI and the procedure watcher. A push from any other address gets 403 before its body is read and writes nothing. An entry that is not an IP address refuses the start. The add-on logs the address it saw on every push, so a deploy can confirm Docker kept the sender's address (a push through ingress shows the ingress proxy's address and is refused). Default empty, which accepts no push; allow an address from the setup card, or add it here.
 - `cliproxy_url`: the base URL of the CLIProxyAPI add-on, such as `http://local-cliproxyapi:8317`. The Quota and Proxy usage pages read its management API from the add-on's own server. Default empty: the proxy is not read and both pages say so. A value that is not an http:// or https:// URL with a host refuses the start.
 - `cliproxy_management_key`: the proxy's management key. It is sent only to the proxy, in the `Authorization` header; it never reaches the page, a log line, `/data/feeds` or any endpoint's answer. Empty with `cliproxy_url` set: the proxy is never called and the pages say the key is missing. An authentication refusal (401 or 403) stops proxy management requests until the add-on restarts, because the proxy bans an address for 30 minutes after five refused keys; the pages show the refusal and the last reading.
 - `review_url`: the base URL of forge-review, the code review service, such as `http://192.0.2.20:8789`. The Reviews pages read it from the add-on's own server. Default empty: forge-review is not called and the pages say so. A value that is not an http:// or https:// URL with a host refuses the start.
@@ -22,7 +32,7 @@ Everything is kept in `/data`: `feeds/<name>.json` for each feed. Pushed and pul
 
 ## Pushing
 
-`POST /api/feed/quota`, `/api/feed/meter` and `/api/feed/routes` with `content-type: application/json` and a `Content-Length`, at most 4 MiB (413 before the body is read). Chunked bodies get 501. The whole head must arrive within 5 seconds and the body within 30, else 408. The shapes are in the repository's `docs/feeds.md` and `fixtures/`.
+`POST /api/feed/<name>`, where the name is `projects`, `quota`, `antigravity`, `meter`, `routes`, `drift`, `procedures` or `procedure-runs`, with `content-type: application/json` and a `Content-Length`, at most 4 MiB (413 before the body is read). Chunked bodies get 501. The whole head must arrive within 5 seconds and the body within 30, else 408. The shapes are in the repository's `docs/feeds.md` and `fixtures/`.
 
 ## Pulls
 
@@ -33,7 +43,7 @@ Everything is kept in `/data`: `feeds/<name>.json` for each feed. Pushed and pul
 
 ## Endpoints
 
-`GET /` the page, `GET /api/feeds` all eleven feeds with each one's age in seconds (and `cliproxy`: whether the proxy is configured, whether a key is set, and why its reads stopped; `reviews` the same for forge-review), `skew_s` when its `at` is more than a minute ahead of the add-on's clock, and last error; the event feeds carry the newest 5,000 events and `events_total`; `proxy_usage` also carries `totals` over the whole store. `POST /api/proxy/refresh` with `{"id": "<credential id>"}` and `content-type: application/json` (anything else gets 415, so another site's form cannot send it) asks the proxy to read that credential's usage now and then reads the list again; one refresh per credential per 10 seconds (429), at most 4 KiB. `GET /healthz`.
+`GET /` the page, `GET /api/feeds` all eleven feeds with each one's age in seconds (and `cliproxy`: whether the proxy is configured, whether a key is set, and why its reads stopped; `reviews` the same for forge-review), `skew_s` when its `at` is more than a minute ahead of the add-on's clock, and last error; the event feeds carry the newest 5,000 events and `events_total`; `proxy_usage` also carries `totals` over the whole store. `POST /api/proxy/refresh` with `{"id": "<credential id>"}` and `content-type: application/json` (anything else gets 415, so another site's form cannot send it) asks the proxy to read that credential's usage now and then reads the list again; one refresh per credential per 10 seconds (429), at most 4 KiB. `GET /api/setup` the first-run card's state, `{"open": false}` to anyone but an administrator through ingress; `POST /api/setup/allow` with `{"address"}`, `/owner`, `/token` with `{"name"}` and `/finish` make its changes, each 403 without an administrator and 409 once setup is finished. `GET /healthz`.
 
 ## Proxy pages
 

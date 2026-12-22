@@ -7,201 +7,201 @@
   {
    "cancel": null,
    "finished_at": "2026-11-17T07:45:17Z",
-   "id": "derived-claude-db723877-6582-4b37-8b89-b5f6d4590fba",
+   "id": "project-25",
    "outcome": "done",
    "released": [],
    "summary": "Redacted summary 1.",
-   "title": "Rebuild the Bonsai 2 training set",
+   "title": "Finished project 1",
    "unrecognized": null
   },
   {
    "cancel": null,
    "finished_at": "2026-11-17T04:57:49Z",
-   "id": "rsi-harness-approver-completed",
+   "id": "project-26",
    "outcome": "done",
    "released": [],
    "summary": "Redacted summary 2.",
-   "title": "RSI Harness Approver: completed",
+   "title": "Finished project 2",
    "unrecognized": null
   },
   {
    "cancel": null,
    "finished_at": "2026-11-16T17:36:36Z",
-   "id": "free-logins",
+   "id": "project-27",
    "outcome": "done",
    "released": [],
    "summary": "Redacted summary 3.",
-   "title": "Free logins: usage data and records",
+   "title": "Finished project 3",
    "unrecognized": null
   },
   {
    "cancel": null,
    "finished_at": "2026-11-16T16:02:53Z",
-   "id": "forge-queue-log-attribution",
+   "id": "project-28",
    "outcome": "done",
    "released": [],
    "summary": "Redacted summary 4.",
-   "title": "Forge Queue follow-ups: CI log attribution fix and advisory handoffs #9 to #15",
+   "title": "Finished project 4",
    "unrecognized": null
   },
   {
    "cancel": null,
    "finished_at": "2026-11-16T14:45:25Z",
-   "id": "artifactsmmo-crew-orders",
+   "id": "project-29",
    "outcome": "done",
    "released": [],
    "summary": "Redacted summary 5.",
-   "title": "Crew status check",
+   "title": "Finished project 5",
    "unrecognized": null
   },
   {
    "cancel": null,
    "finished_at": "2026-11-16T14:09:16Z",
-   "id": "broker-speed",
+   "id": "project-30",
    "outcome": "done",
    "released": [],
    "summary": "Redacted summary 6.",
-   "title": "Vault broker speed: session cache, widened reads, resident resolver",
+   "title": "Finished project 6",
    "unrecognized": null
   },
   {
    "cancel": null,
    "finished_at": "2026-11-16T12:01:01Z",
-   "id": "cody-mcp-2026",
+   "id": "project-31",
    "outcome": "done",
    "released": [],
    "summary": "Redacted summary 7.",
-   "title": "Cody's connector on MCP 2026-07-28: protocol, manual handover, event wake",
+   "title": "Finished project 7",
    "unrecognized": null
   },
   {
    "cancel": null,
    "finished_at": "2026-11-16T11:50:27Z",
-   "id": "harness-failure-fixes",
+   "id": "project-32",
    "outcome": "done",
    "released": [],
    "summary": "Redacted summary 8.",
-   "title": "Harness fixes from the 2026-11-28 failure review",
+   "title": "Finished project 8",
    "unrecognized": null
   },
   {
    "cancel": null,
    "finished_at": "2026-11-16T11:50:27Z",
-   "id": "install-from-forge",
+   "id": "project-33",
    "outcome": "done",
    "released": [],
    "summary": "Redacted summary 9.",
-   "title": "Install skills from forge main only, on a timer",
+   "title": "Finished project 9",
    "unrecognized": null
   },
   {
    "cancel": null,
    "finished_at": "2026-11-16T11:50:21Z",
-   "id": "forge-claims-in-use",
+   "id": "project-34",
    "outcome": "done",
    "released": [],
    "summary": "Redacted summary 10.",
-   "title": "Forge claims: a running push run's claim is not reported for release",
+   "title": "Finished project 10",
    "unrecognized": null
   },
   {
    "cancel": null,
    "finished_at": "2026-11-16T11:08:31Z",
-   "id": "derived-claude-3e17d8e3-5c8b-452c-8d89-6f2a5987c95d",
+   "id": "project-35",
    "outcome": "done",
    "released": [],
    "summary": "Redacted summary 11.",
-   "title": "Design a deterministic model-training app",
+   "title": "Finished project 11",
    "unrecognized": null
   },
   {
    "cancel": null,
    "finished_at": "2026-11-16T06:41:51Z",
-   "id": "derived-claude-31c00ab5-801c-49e2-9e84-6a9e8d15fd22",
+   "id": "project-36",
    "outcome": "done",
    "released": [],
    "summary": "Redacted summary 12.",
-   "title": "AI Console polish: chips, exclusions, blocked steps",
+   "title": "Finished project 12",
    "unrecognized": null
   },
   {
    "cancel": null,
    "finished_at": "2026-11-16T04:56:24Z",
-   "id": "cliproxy-m6",
+   "id": "project-37",
    "outcome": "done",
    "released": [],
    "summary": "Redacted summary 13.",
-   "title": "Proxy M6: billing marker and plan-refusal marking",
+   "title": "Finished project 13",
    "unrecognized": null
   },
   {
    "cancel": null,
    "finished_at": "2026-11-16T04:56:24Z",
-   "id": "checkup-memory",
+   "id": "project-38",
    "outcome": "done",
    "released": [],
    "summary": "Redacted summary 14.",
-   "title": "Checkup and agent-memory review",
+   "title": "Finished project 14",
    "unrecognized": null
   },
   {
    "cancel": null,
    "finished_at": "2026-11-16T04:56:24Z",
-   "id": "api-meter-install",
+   "id": "project-39",
    "outcome": "done",
    "released": [],
    "summary": "Redacted summary 15.",
-   "title": "API meter: Console spend limit and Sonnet price fix on the vault VM",
+   "title": "Finished project 15",
    "unrecognized": null
   },
   {
    "cancel": null,
    "finished_at": "2026-11-15T17:16:06Z",
-   "id": "derived-claude-aca9fa87-332f-418e-ac1a-3edc39770614",
+   "id": "project-40",
    "outcome": "done",
    "released": [],
    "summary": "Redacted summary 16.",
-   "title": "Checkup and agent-memory candidate review",
+   "title": "Finished project 16",
    "unrecognized": null
   },
   {
    "cancel": null,
    "finished_at": "2026-11-15T15:48:00Z",
-   "id": "derived-claude-ce96d858-32ae-4537-aaa9-0d2037b42c2b",
+   "id": "project-41",
    "outcome": "done",
    "released": [],
    "summary": "Redacted summary 17.",
-   "title": "Duplex: clear stuck deliveries and expire dead bindings",
+   "title": "Finished project 17",
    "unrecognized": null
   },
   {
    "cancel": null,
    "finished_at": "2026-11-15T14:46:32Z",
-   "id": "derived-claude-2371bd6e-2a69-4e27-b38a-b6bc0a7a257d",
+   "id": "project-42",
    "outcome": "done",
    "released": [],
    "summary": "Redacted summary 18.",
-   "title": "CodeRabbit CLI review before forge pushes",
+   "title": "Finished project 18",
    "unrecognized": null
   },
   {
    "cancel": null,
    "finished_at": "2026-11-15T13:59:32Z",
-   "id": "derived-claude-d52ccfb6-70f9-435c-b5e1-7cd4b3673da8",
+   "id": "project-43",
    "outcome": "done",
    "released": [],
    "summary": "Redacted summary 19.",
-   "title": "Configure CodeRabbit free plan on GitHub repos",
+   "title": "Finished project 19",
    "unrecognized": null
   },
   {
    "cancel": null,
    "finished_at": "2026-11-14T15:50:08Z",
-   "id": "derived-claude-7dfa03ba-6c66-4d41-ad2f-72a80fda4e68",
+   "id": "project-44",
    "outcome": "done",
    "released": [],
    "summary": "Redacted summary 20.",
-   "title": "Turtle strategy for day trading",
+   "title": "Finished project 20",
    "unrecognized": null
   }
  ],
@@ -466,7 +466,7 @@
     "deliverable": true,
     "reason": null
    },
-   "id": "console-inbox-fix",
+   "id": "project-1",
    "models": [],
    "orchestrator": {
     "agent": "claude",
@@ -477,7 +477,7 @@
    "questions_open": 0,
    "released": [],
    "seen": {
-    "id": "console-inbox-fix",
+    "id": "project-1",
     "kind": "registered",
     "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
     "plan_revision": "09e3869d9cf3cc27"
@@ -755,7 +755,7 @@
     {
      "kind": "fix",
      "status": "done",
-     "title": "Lewis answers q-8afa48f087834f5ea4bfc72762fe5c95: step 36"
+     "title": "Owner answers q-8afa48f087834f5ea4bfc72762fe5c95: step 36"
     },
     {
      "kind": "ship",
@@ -814,7 +814,7 @@
      "title": "Step 39"
     }
    ],
-   "title": "AI Console inbox outcomes fix and oracle card replay",
+   "title": "Example project 1",
    "unrecognized": null,
    "updated_at": "2026-11-17T07:40:43Z"
   },
@@ -840,7 +840,7 @@
     "deliverable": true,
     "reason": null
    },
-   "id": "console-polish",
+   "id": "project-2",
    "models": [],
    "orchestrator": {
     "agent": "claude",
@@ -851,7 +851,7 @@
    "questions_open": 0,
    "released": [],
    "seen": {
-    "id": "console-polish",
+    "id": "project-2",
     "kind": "registered",
     "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
     "plan_revision": "28d1ed3bcd29b948"
@@ -1023,7 +1023,7 @@
      "title": "Step 13"
     }
    ],
-   "title": "AI Console: panel title, failure reasons and GitHub publish",
+   "title": "Example project 2",
    "unrecognized": null,
    "updated_at": "2026-11-17T00:37:38Z"
   },
@@ -1049,7 +1049,7 @@
     "deliverable": true,
     "reason": null
    },
-   "id": "tracegen-drift-rollout",
+   "id": "project-3",
    "models": [],
    "orchestrator": {
     "agent": "claude",
@@ -1060,7 +1060,7 @@
    "questions_open": 0,
    "released": [],
    "seen": {
-    "id": "tracegen-drift-rollout",
+    "id": "project-3",
     "kind": "registered",
     "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
     "plan_revision": "0435f3d79d837ddf"
@@ -1126,10 +1126,10 @@
     {
      "kind": "build",
      "status": "done",
-     "title": "Lewis answers q-d1ea02fe348d4bfbb56f7705773afa16: step 12"
+     "title": "Owner answers q-d1ea02fe348d4bfbb56f7705773afa16: step 12"
     }
    ],
-   "title": "Training-data drift check: install, heartbeat, Console, first apply",
+   "title": "Example project 3",
    "unrecognized": null,
    "updated_at": "2026-11-17T06:43:12Z"
   },
@@ -1155,7 +1155,7 @@
     "deliverable": true,
     "reason": null
    },
-   "id": "harness-fixes",
+   "id": "project-4",
    "models": [],
    "orchestrator": {
     "agent": "claude",
@@ -1166,7 +1166,7 @@
    "questions_open": 1,
    "released": [],
    "seen": {
-    "id": "harness-fixes",
+    "id": "project-4",
     "kind": "registered",
     "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
     "plan_revision": "29b7aa617b935f88"
@@ -1406,7 +1406,7 @@
     {
      "kind": "review",
      "status": "done",
-     "title": "Lewis answers q-08deea8d621c415eb5ce307d6ca416c6: step 23"
+     "title": "Owner answers q-08deea8d621c415eb5ce307d6ca416c6: step 23"
     },
     {
      "kind": "ship",
@@ -1474,10 +1474,10 @@
      },
      "kind": "ship",
      "status": "waiting",
-     "title": "Lewis answers q-4d4b2d2a10a6465f9c4aea1259738f19: step 29"
+     "title": "Owner answers q-4d4b2d2a10a6465f9c4aea1259738f19: step 29"
     }
    ],
-   "title": "Harness fixes and cleanup",
+   "title": "Example project 4",
    "unrecognized": null,
    "updated_at": "2026-11-17T08:00:01Z"
   },
@@ -1503,7 +1503,7 @@
     "deliverable": true,
     "reason": null
    },
-   "id": "oracle-rollout",
+   "id": "project-5",
    "models": [],
    "orchestrator": {
     "agent": "claude",
@@ -1514,7 +1514,7 @@
    "questions_open": 0,
    "released": [],
    "seen": {
-    "id": "oracle-rollout",
+    "id": "project-5",
     "kind": "registered",
     "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
     "plan_revision": "5cf9737ebc01f1fd"
@@ -1790,7 +1790,7 @@
     {
      "kind": "ship",
      "status": "done",
-     "title": "Lewis answers q-4f1aad838bde4db2969b27694b1d7c7b: step 20"
+     "title": "Owner answers q-4f1aad838bde4db2969b27694b1d7c7b: step 20"
     },
     {
      "kind": "review",
@@ -1798,7 +1798,7 @@
      "title": "Step 21"
     }
    ],
-   "title": "Decision oracle: held-out test, weekly rebuild and hooks",
+   "title": "Example project 5",
    "unrecognized": null,
    "updated_at": "2026-11-17T06:43:30Z"
   },
@@ -1824,7 +1824,7 @@
     "deliverable": true,
     "reason": null
    },
-   "id": "bonsai2-r6",
+   "id": "project-6",
    "models": [],
    "orchestrator": {
     "agent": "claude",
@@ -1835,7 +1835,7 @@
    "questions_open": 0,
    "released": [],
    "seen": {
-    "id": "bonsai2-r6",
+    "id": "project-6",
     "kind": "registered",
     "owner": "claude:8293e905-99cb-4807-9ccc-902ca2dc180c",
     "plan_revision": "848db619fd778bfe"
@@ -2053,7 +2053,7 @@
      "title": "Step 23"
     }
    ],
-   "title": "Bonsai 2: r6 training run and trainrun merge",
+   "title": "Example project 6",
    "unrecognized": null,
    "updated_at": "2026-11-17T03:20:43Z"
   },
@@ -2079,7 +2079,7 @@
     "deliverable": true,
     "reason": null
    },
-   "id": "cliproxy-kimi-chat",
+   "id": "project-7",
    "models": [],
    "orchestrator": {
     "agent": "claude",
@@ -2090,7 +2090,7 @@
    "questions_open": 0,
    "released": [],
    "seen": {
-    "id": "cliproxy-kimi-chat",
+    "id": "project-7",
     "kind": "registered",
     "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
     "plan_revision": "f0fcd0021650c202"
@@ -2412,7 +2412,7 @@
      "title": "Step 24"
     }
    ],
-   "title": "Kimi free login on the kimi web chat",
+   "title": "Example project 7",
    "unrecognized": null,
    "updated_at": "2026-11-17T07:00:36Z"
   },
@@ -2438,7 +2438,7 @@
     "deliverable": true,
     "reason": null
    },
-   "id": "cliproxy-meta-chat",
+   "id": "project-8",
    "models": [],
    "orchestrator": {
     "agent": "claude",
@@ -2449,7 +2449,7 @@
    "questions_open": 1,
    "released": [],
    "seen": {
-    "id": "cliproxy-meta-chat",
+    "id": "project-8",
     "kind": "registered",
     "owner": "claude:local_3cd35623",
     "plan_revision": "154ecdf06002dddf"
@@ -2713,17 +2713,17 @@
     {
      "kind": "review",
      "status": "done",
-     "title": "Lewis answers q-fd8d286e15134d6b82609225fc893aad: step 29"
+     "title": "Owner answers q-fd8d286e15134d6b82609225fc893aad: step 29"
     },
     {
      "kind": "review",
      "status": "done",
-     "title": "Lewis answers q-26381a6d85954e07b1bda043e5d57e81: step 30"
+     "title": "Owner answers q-26381a6d85954e07b1bda043e5d57e81: step 30"
     },
     {
      "kind": "research",
      "status": "done",
-     "title": "Lewis answers q-015d36cea80843e1bf54308ba3c7b8cd: step 31"
+     "title": "Owner answers q-015d36cea80843e1bf54308ba3c7b8cd: step 31"
     },
     {
      "kind": "review",
@@ -2777,10 +2777,10 @@
      },
      "kind": "review",
      "status": "waiting",
-     "title": "Lewis answers q-27f02bd63e764279a05a70dda76d6157: step 34"
+     "title": "Owner answers q-27f02bd63e764279a05a70dda76d6157: step 34"
     }
    ],
-   "title": "Proxy meta login on the meta.ai chat route",
+   "title": "Example project 8",
    "unrecognized": null,
    "updated_at": "2026-11-17T08:00:19Z"
   },
@@ -2806,7 +2806,7 @@
     "deliverable": true,
     "reason": null
    },
-   "id": "console-navigation",
+   "id": "project-9",
    "models": [],
    "orchestrator": {
     "agent": "claude",
@@ -2817,7 +2817,7 @@
    "questions_open": 0,
    "released": [],
    "seen": {
-    "id": "console-navigation",
+    "id": "project-9",
     "kind": "registered",
     "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
     "plan_revision": "a6cbfda47231f4b7"
@@ -2875,12 +2875,12 @@
      },
      "kind": "research",
      "status": "cancelled",
-     "title": "Lewis answers q-26beca3578c74ffe93b6df9b5c552672: step 8"
+     "title": "Owner answers q-26beca3578c74ffe93b6df9b5c552672: step 8"
     },
     {
      "kind": "research",
      "status": "done",
-     "title": "Lewis answers q-c2ee6d7b57174932b7c0ce5cc6489760: step 9"
+     "title": "Owner answers q-c2ee6d7b57174932b7c0ce5cc6489760: step 9"
     },
     {
      "kind": "build",
@@ -2893,7 +2893,7 @@
      "title": "Step 11"
     }
    ],
-   "title": "AI Console: one level of navigation tabs grouped by subject",
+   "title": "Example project 9",
    "unrecognized": null,
    "updated_at": "2026-11-17T07:40:43Z"
   },
@@ -2919,7 +2919,7 @@
     "deliverable": true,
     "reason": null
    },
-   "id": "duplex-quiet",
+   "id": "project-10",
    "models": [],
    "orchestrator": {
     "agent": "claude",
@@ -2930,7 +2930,7 @@
    "questions_open": 0,
    "released": [],
    "seen": {
-    "id": "duplex-quiet",
+    "id": "project-10",
     "kind": "registered",
     "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
     "plan_revision": "501c42e5af15a6be"
@@ -3416,7 +3416,7 @@
      "title": "Step 55"
     }
    ],
-   "title": "Duplex: bindings survive a context reset, notices stop waking sessions",
+   "title": "Example project 10",
    "unrecognized": null,
    "updated_at": "2026-11-17T04:42:41Z"
   },
@@ -3442,7 +3442,7 @@
     "deliverable": true,
     "reason": null
    },
-   "id": "estate-scan-g2",
+   "id": "project-11",
    "models": [],
    "orchestrator": {
     "agent": "claude",
@@ -3453,7 +3453,7 @@
    "questions_open": 0,
    "released": [],
    "seen": {
-    "id": "estate-scan-g2",
+    "id": "project-11",
     "kind": "registered",
     "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
     "plan_revision": "e8c79b71a82e9713"
@@ -3554,7 +3554,7 @@
      "title": "Step 9"
     }
    ],
-   "title": "G2 phase 3: monthly red-team estate scan",
+   "title": "Example project 11",
    "unrecognized": null,
    "updated_at": "2026-11-17T07:55:59Z"
   },
@@ -3580,7 +3580,7 @@
     "deliverable": true,
     "reason": null
    },
-   "id": "estate-sweep-followups",
+   "id": "project-12",
    "models": [],
    "orchestrator": {
     "agent": "claude",
@@ -3591,7 +3591,7 @@
    "questions_open": 0,
    "released": [],
    "seen": {
-    "id": "estate-sweep-followups",
+    "id": "project-12",
     "kind": "registered",
     "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
     "plan_revision": "8011440a52a28e21"
@@ -3797,7 +3797,7 @@
     {
      "kind": "ship",
      "status": "done",
-     "title": "Lewis answers q-76ebae90165b4404ba7034a6a172adc3: step 16"
+     "title": "Owner answers q-76ebae90165b4404ba7034a6a172adc3: step 16"
     },
     {
      "kind": "ship",
@@ -3863,7 +3863,7 @@
      "title": "Step 21"
     }
    ],
-   "title": "Estate sweep follow-ups: 439 baseline findings triaged (366 known, 5 actionable)",
+   "title": "Example project 12",
    "unrecognized": null,
    "updated_at": "2026-11-17T07:54:07Z"
   },
@@ -3889,7 +3889,7 @@
     "deliverable": true,
     "reason": null
    },
-   "id": "forge-review-features",
+   "id": "project-13",
    "models": [],
    "orchestrator": {
     "agent": "claude",
@@ -3900,7 +3900,7 @@
    "questions_open": 0,
    "released": [],
    "seen": {
-    "id": "forge-review-features",
+    "id": "project-13",
     "kind": "registered",
     "owner": "claude:00d384c7-67e7-43ce-82b9-4ec535dd4c0f",
     "plan_revision": "904c57709ae19fef"
@@ -4067,7 +4067,7 @@
      "title": "Step 15"
     }
    ],
-   "title": "Review service: scanners, learnings, security watch, blast radius",
+   "title": "Example project 13",
    "unrecognized": null,
    "updated_at": "2026-11-17T07:55:59Z"
   },
@@ -4093,7 +4093,7 @@
     "deliverable": true,
     "reason": null
    },
-   "id": "gitea-28",
+   "id": "project-14",
    "models": [],
    "orchestrator": {
     "agent": "claude",
@@ -4104,7 +4104,7 @@
    "questions_open": 1,
    "released": [],
    "seen": {
-    "id": "gitea-28",
+    "id": "project-14",
     "kind": "registered",
     "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
     "plan_revision": "36261783bb56c57a"
@@ -4386,7 +4386,7 @@
     {
      "kind": "fix",
      "status": "done",
-     "title": "Lewis answers q-dcfdf7b97b584fcc9c378946fd449b52: step 37"
+     "title": "Owner answers q-dcfdf7b97b584fcc9c378946fd449b52: step 37"
     },
     {
      "burn": {
@@ -4410,7 +4410,7 @@
      },
      "kind": "fix",
      "status": "waiting",
-     "title": "Lewis answers q-9be3a95ac69945f2b66aaec1b1c648a0: step 38"
+     "title": "Owner answers q-9be3a95ac69945f2b66aaec1b1c648a0: step 38"
     },
     {
      "cancel": {
@@ -4421,7 +4421,7 @@
      },
      "kind": "fix",
      "status": "cancelled",
-     "title": "Lewis answers q-4d4b2d2a10a6465f9c4aea1259738f19: step 39"
+     "title": "Owner answers q-4d4b2d2a10a6465f9c4aea1259738f19: step 39"
     },
     {
      "kind": "research",
@@ -4439,7 +4439,7 @@
      "title": "Step 42"
     }
    ],
-   "title": "Gitea 28.4.0 live since 2026-11-28 11:24 UTC: post checks passed, follow-ups open",
+   "title": "Example project 14",
    "unrecognized": null,
    "updated_at": "2026-11-17T08:00:01Z"
   },
@@ -4465,7 +4465,7 @@
     "deliverable": true,
     "reason": null
    },
-   "id": "gitea-backup",
+   "id": "project-15",
    "models": [],
    "orchestrator": {
     "agent": "claude",
@@ -4476,7 +4476,7 @@
    "questions_open": 0,
    "released": [],
    "seen": {
-    "id": "gitea-backup",
+    "id": "project-15",
     "kind": "registered",
     "owner": "claude:9b48ec69f0214565927f86267add6585",
     "plan_revision": "757b295df31e60e9"
@@ -4662,7 +4662,7 @@
      "title": "Step 19"
     }
    ],
-   "title": "Nightly Gitea backup: small DB copy plus config, restore-tested",
+   "title": "Example project 15",
    "unrecognized": null,
    "updated_at": "2026-11-17T07:56:23Z"
   },
@@ -4688,7 +4688,7 @@
     "deliverable": true,
     "reason": null
    },
-   "id": "storage-demo",
+   "id": "project-16",
    "models": [],
    "orchestrator": {
     "agent": "claude",
@@ -4699,7 +4699,7 @@
    "questions_open": 0,
    "released": [],
    "seen": {
-    "id": "storage-demo",
+    "id": "project-16",
     "kind": "registered",
     "owner": "claude:9b48ec69f0214565927f86267add6585",
     "plan_revision": "4e7bf477124d859d"
@@ -4883,7 +4883,7 @@
     {
      "kind": "ship",
      "status": "done",
-     "title": "Lewis answers q-65aeac26f3184c1f921179c0b0fc9337: step 24"
+     "title": "Owner answers q-65aeac26f3184c1f921179c0b0fc9337: step 24"
     },
     {
      "kind": "ship",
@@ -4896,7 +4896,7 @@
      "title": "Step 26"
     }
    ],
-   "title": "Model host storage: builds and data default to the large drives",
+   "title": "Example project 16",
    "unrecognized": null,
    "updated_at": "2026-11-17T06:43:30Z"
   },
@@ -4922,7 +4922,7 @@
     "deliverable": true,
     "reason": null
    },
-   "id": "heartbeat-grouping",
+   "id": "project-17",
    "models": [],
    "orchestrator": {
     "agent": "claude",
@@ -4933,7 +4933,7 @@
    "questions_open": 0,
    "released": [],
    "seen": {
-    "id": "heartbeat-grouping",
+    "id": "project-17",
     "kind": "registered",
     "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
     "plan_revision": "f05d650ecd5a827e"
@@ -4988,7 +4988,7 @@
     {
      "kind": "review",
      "status": "done",
-     "title": "Lewis answers q-d3bdf1cfea0244198b9d2c021f16a7d9: step 6"
+     "title": "Owner answers q-d3bdf1cfea0244198b9d2c021f16a7d9: step 6"
     },
     {
      "burn": {
@@ -5018,7 +5018,7 @@
      "title": "Step 7"
     }
    ],
-   "title": "Estate heartbeat: grouped, rate-limited backups alerts and backups-VM pings",
+   "title": "Example project 17",
    "unrecognized": null,
    "updated_at": "2026-11-17T07:14:38Z"
   },
@@ -5044,7 +5044,7 @@
     "deliverable": true,
     "reason": null
    },
-   "id": "hillclimb-skill",
+   "id": "project-18",
    "models": [],
    "orchestrator": {
     "agent": "claude",
@@ -5055,7 +5055,7 @@
    "questions_open": 0,
    "released": [],
    "seen": {
-    "id": "hillclimb-skill",
+    "id": "project-18",
     "kind": "registered",
     "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
     "plan_revision": "2cc6dd8fee30fc92"
@@ -5151,7 +5151,7 @@
      "title": "Step 13"
     }
    ],
-   "title": "Hill-climb skill for coding and UI work, starting with a grill",
+   "title": "Example project 18",
    "unrecognized": null,
    "updated_at": "2026-11-17T07:55:38Z"
   },
@@ -5177,7 +5177,7 @@
     "deliverable": true,
     "reason": null
    },
-   "id": "merge-queue",
+   "id": "project-19",
    "models": [],
    "orchestrator": {
     "agent": "claude",
@@ -5188,7 +5188,7 @@
    "questions_open": 0,
    "released": [],
    "seen": {
-    "id": "merge-queue",
+    "id": "project-19",
     "kind": "registered",
     "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
     "plan_revision": "5344c5c3fc51f2cf"
@@ -5275,7 +5275,7 @@
      "title": "Step 4"
     }
    ],
-   "title": "Merge queue: forge main only moves to green commits",
+   "title": "Example project 19",
    "unrecognized": null,
    "updated_at": "2026-11-16T15:07:19Z"
   },
@@ -5301,7 +5301,7 @@
     "deliverable": true,
     "reason": null
    },
-   "id": "overnight-close",
+   "id": "project-20",
    "models": [],
    "orchestrator": {
     "agent": "claude",
@@ -5312,7 +5312,7 @@
    "questions_open": 0,
    "released": [],
    "seen": {
-    "id": "overnight-close",
+    "id": "project-20",
     "kind": "registered",
     "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
     "plan_revision": "eea9ac2665fafc51"
@@ -5410,7 +5410,7 @@
      "title": "Step 5"
     }
    ],
-   "title": "Overnight close: checkup and agent-memory review after the current work",
+   "title": "Example project 20",
    "unrecognized": null,
    "updated_at": "2026-11-17T05:57:00Z"
   },
@@ -5436,7 +5436,7 @@
     "deliverable": true,
     "reason": null
    },
-   "id": "oversight-features",
+   "id": "project-21",
    "models": [],
    "orchestrator": {
     "agent": "claude",
@@ -5447,7 +5447,7 @@
    "questions_open": 1,
    "released": [],
    "seen": {
-    "id": "oversight-features",
+    "id": "project-21",
     "kind": "registered",
     "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
     "plan_revision": "627d6c6f1a01b0f3"
@@ -5728,7 +5728,7 @@
     {
      "kind": "ship",
      "status": "done",
-     "title": "Lewis answers q-fbe3d5f59433459ebaf5b1fa3ad99c8a: step 17"
+     "title": "Owner answers q-fbe3d5f59433459ebaf5b1fa3ad99c8a: step 17"
     },
     {
      "kind": "ship",
@@ -5782,10 +5782,10 @@
      },
      "kind": "ship",
      "status": "waiting",
-     "title": "Lewis answers q-b73a00c0d36d4888aac97dbfa32741ff: step 20"
+     "title": "Owner answers q-b73a00c0d36d4888aac97dbfa32741ff: step 20"
     }
    ],
-   "title": "Oversight features: work never sits unseen or mislabelled",
+   "title": "Example project 21",
    "unrecognized": null,
    "updated_at": "2026-11-17T06:39:04Z"
   },
@@ -5811,7 +5811,7 @@
     "deliverable": true,
     "reason": null
    },
-   "id": "rsi-harness-approver",
+   "id": "project-22",
    "models": [],
    "orchestrator": {
     "agent": "claude",
@@ -5822,7 +5822,7 @@
    "questions_open": 2,
    "released": [],
    "seen": {
-    "id": "rsi-harness-approver",
+    "id": "project-22",
     "kind": "registered",
     "owner": "claude:bd15b3df-4c89-475f-a072-ecab3993e765",
     "plan_revision": "02553a74468b7b9e"
@@ -6427,7 +6427,7 @@
      },
      "kind": "ship",
      "status": "cancelled",
-     "title": "Lewis answers q-ea48c824a9ef47868bc89dbc2e56b636: step 27"
+     "title": "Owner answers q-ea48c824a9ef47868bc89dbc2e56b636: step 27"
     },
     {
      "burn": {
@@ -6451,12 +6451,12 @@
      },
      "kind": "ship",
      "status": "waiting",
-     "title": "Lewis answers q-13bac53c61fa402d907c62c3f0765cb0: step 28"
+     "title": "Owner answers q-13bac53c61fa402d907c62c3f0765cb0: step 28"
     },
     {
      "kind": "ship",
      "status": "done",
-     "title": "Lewis answers q-83aa84e3f17344f79c5c6a36cda617df: step 29"
+     "title": "Owner answers q-83aa84e3f17344f79c5c6a36cda617df: step 29"
     },
     {
      "burn": {
@@ -6507,7 +6507,7 @@
      },
      "kind": "fix",
      "status": "waiting",
-     "title": "Lewis answers q-f267562c4c3a491cb0a95c37241a5eef: step 31"
+     "title": "Owner answers q-f267562c4c3a491cb0a95c37241a5eef: step 31"
     },
     {
      "burn": {
@@ -6537,7 +6537,7 @@
      "title": "Step 32"
     }
    ],
-   "title": "RSI Harness Approver: reviews harness and tool changes against what they protect",
+   "title": "Example project 22",
    "unrecognized": null,
    "updated_at": "2026-11-17T08:00:02Z"
   },
@@ -6563,7 +6563,7 @@
     "deliverable": true,
     "reason": null
    },
-   "id": "security-watch-backlog",
+   "id": "project-23",
    "models": [],
    "orchestrator": {
     "agent": "claude",
@@ -6574,7 +6574,7 @@
    "questions_open": 0,
    "released": [],
    "seen": {
-    "id": "security-watch-backlog",
+    "id": "project-23",
     "kind": "registered",
     "owner": "claude:9b48ec69f0214565927f86267add6585",
     "plan_revision": "848664b34e5a974a"
@@ -6983,7 +6983,7 @@
     {
      "kind": "fix",
      "status": "done",
-     "title": "Lewis answers q-c9a426367c0c43fd85615750f1b882d8: step 30"
+     "title": "Owner answers q-c9a426367c0c43fd85615750f1b882d8: step 30"
     },
     {
      "kind": "ship",
@@ -7018,7 +7018,7 @@
      "title": "Step 32"
     }
    ],
-   "title": "Security watch backlog: 0 major, 89 minor open (run 8, 2026-11-28)",
+   "title": "Example project 23",
    "unrecognized": null,
    "updated_at": "2026-11-17T07:57:14Z"
   },
@@ -7044,7 +7044,7 @@
     "deliverable": true,
     "reason": null
    },
-   "id": "session-halt",
+   "id": "project-24",
    "models": [],
    "orchestrator": {
     "agent": "claude",
@@ -7055,7 +7055,7 @@
    "questions_open": 0,
    "released": [],
    "seen": {
-    "id": "session-halt",
+    "id": "project-24",
     "kind": "registered",
     "owner": "claude:9b48ec69f0214565927f86267add6585",
     "plan_revision": "9db3176daf78e835"
@@ -7164,7 +7164,7 @@
      "title": "Step 4"
     }
    ],
-   "title": "Session halt: one session-owner registry, a halt that holds, and its hook install",
+   "title": "Example project 24",
    "unrecognized": null,
    "updated_at": "2026-11-17T07:14:38Z"
   }
@@ -7173,20 +7173,20 @@
   {
    "answer": null,
    "asked_at": "2026-11-17T07:54:02Z",
-   "header": "RSI ACLs",
+   "header": "Topic 1",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 62.",
-     "label": "No ACLs (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 63.",
-     "label": "Keep the ACLs"
+     "label": "Option 2"
     }
    ],
    "oracle": null,
-   "project": "rsi-harness-approver",
+   "project": "project-22",
    "qid": "q-f267562c4c3a491cb0a95c37241a5eef",
    "question": "Redacted question 64.",
    "state": "open"
@@ -7199,20 +7199,20 @@
     "own": "Redacted answer."
    },
    "asked_at": "2026-11-17T07:27:27Z",
-   "header": "iLO broker",
+   "header": "Topic 2",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 66.",
-     "label": "Approved"
+     "label": "Option 1"
     },
     {
      "description": "Redacted description 67.",
-     "label": "Later"
+     "label": "Option 2"
     }
    ],
    "oracle": null,
-   "project": "estate-sweep-followups",
+   "project": "project-12",
    "qid": "q-0128d5751ee94a27a1d6b9f15658b227",
    "question": "Redacted question 68.",
    "state": "answered"
@@ -7225,20 +7225,20 @@
     "own": "Redacted answer."
    },
    "asked_at": "2026-11-17T07:16:41Z",
-   "header": "OpenCode install",
+   "header": "Topic 3",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 70.",
-     "label": "Installed"
+     "label": "Option 1"
     },
     {
      "description": "Redacted description 71.",
-     "label": "Later"
+     "label": "Option 2"
     }
    ],
    "oracle": null,
-   "project": "harness-fixes",
+   "project": "project-4",
    "qid": "q-4322391fd6fd4f2abfbed91164f197df",
    "question": "Redacted question 72.",
    "state": "answered"
@@ -7251,20 +7251,20 @@
     "own": "Redacted answer."
    },
    "asked_at": "2026-11-17T07:14:38Z",
-   "header": "Broker update",
+   "header": "Topic 4",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 74.",
-     "label": "Approved"
+     "label": "Option 1"
     },
     {
      "description": "Redacted description 75.",
-     "label": "Later"
+     "label": "Option 2"
     }
    ],
    "oracle": null,
-   "project": "gitea-28",
+   "project": "project-14",
    "qid": "q-3178649f1dd34d32b13eb7757be7214d",
    "question": "Redacted question 76.",
    "state": "answered"
@@ -7272,20 +7272,20 @@
   {
    "answer": null,
    "asked_at": "2026-11-17T07:14:14Z",
-   "header": "Meta capture",
+   "header": "Topic 5",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 77.",
-     "label": "Saved"
+     "label": "Option 1"
     },
     {
      "description": "Redacted description 78.",
-     "label": "Later"
+     "label": "Option 2"
     }
    ],
    "oracle": null,
-   "project": "cliproxy-meta-chat",
+   "project": "project-8",
    "qid": "q-27f02bd63e764279a05a70dda76d6157",
    "question": "Redacted question 79.",
    "state": "open"
@@ -7298,20 +7298,20 @@
     "own": "Redacted answer."
    },
    "asked_at": "2026-11-17T07:08:42Z",
-   "header": "Meta capture",
+   "header": "Topic 6",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 81.",
-     "label": "Saved"
+     "label": "Option 1"
     },
     {
      "description": "Redacted description 82.",
-     "label": "Later"
+     "label": "Option 2"
     }
    ],
    "oracle": null,
-   "project": "cliproxy-meta-chat",
+   "project": "project-8",
    "qid": "q-dfe842565f71465f9c5fa400d88ae2cc",
    "question": "Redacted question 83.",
    "state": "answered"
@@ -7324,20 +7324,20 @@
     "own": "Redacted answer."
    },
    "asked_at": "2026-11-17T07:01:46Z",
-   "header": "Meta capture",
+   "header": "Topic 7",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 85.",
-     "label": "Saved"
+     "label": "Option 1"
     },
     {
      "description": "Redacted description 86.",
-     "label": "Later"
+     "label": "Option 2"
     }
    ],
    "oracle": null,
-   "project": "cliproxy-meta-chat",
+   "project": "project-8",
    "qid": "q-4b2266261c6b41dd8fb176b3003f6635",
    "question": "Redacted question 87.",
    "state": "answered"
@@ -7350,20 +7350,20 @@
     "own": "Redacted answer."
    },
    "asked_at": "2026-11-17T06:43:55Z",
-   "header": "Meta cookie",
+   "header": "Topic 8",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 89.",
-     "label": "316 characters"
+     "label": "Option 1"
     },
     {
      "description": "Redacted description 90.",
-     "label": "Another length"
+     "label": "Option 2"
     }
    ],
    "oracle": null,
-   "project": "cliproxy-meta-chat",
+   "project": "project-8",
    "qid": "q-015d36cea80843e1bf54308ba3c7b8cd",
    "question": "Redacted question 91.",
    "state": "answered"
@@ -7371,20 +7371,20 @@
   {
    "answer": null,
    "asked_at": "2026-11-17T06:38:59Z",
-   "header": "Merge queue",
+   "header": "Topic 9",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 92.",
-     "label": "Enroll now (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 93.",
-     "label": "Later"
+     "label": "Option 2"
     }
    ],
    "oracle": null,
-   "project": "oversight-features",
+   "project": "project-21",
    "qid": "q-b73a00c0d36d4888aac97dbfa32741ff",
    "question": "Redacted question 94.",
    "state": "open"
@@ -7394,29 +7394,29 @@
     "at": "2026-11-17T06:30:19Z",
     "by": "lewis",
     "labels": [
-     "You read it in DevTools (Recommended)"
+     "Option 1 (Recommended)"
     ],
     "own": null
    },
    "asked_at": "2026-11-17T06:29:21Z",
-   "header": "Meta cookie",
+   "header": "Topic 10",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 95.",
-     "label": "You read it in DevTools (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 96.",
-     "label": "Bonsai via OpenCode does it"
+     "label": "Option 2"
     },
     {
      "description": "Redacted description 97.",
-     "label": "Skip the length"
+     "label": "Option 3"
     }
    ],
    "oracle": null,
-   "project": "cliproxy-meta-chat",
+   "project": "project-8",
    "qid": "q-26381a6d85954e07b1bda043e5d57e81",
    "question": "Redacted question 98.",
    "state": "answered"
@@ -7426,25 +7426,25 @@
     "at": "2026-11-17T06:30:49Z",
     "by": "lewis",
     "labels": [
-     "Nothing to change"
+     "Option 1"
     ],
     "own": null
    },
    "asked_at": "2026-11-17T06:21:42Z",
-   "header": "Nav v7",
+   "header": "Topic 11",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 99.",
-     "label": "Nothing to change"
+     "label": "Option 1"
     },
     {
      "description": "Redacted description 100.",
-     "label": "Change something"
+     "label": "Option 2"
     }
    ],
    "oracle": null,
-   "project": "console-navigation",
+   "project": "project-9",
    "qid": "q-c2ee6d7b57174932b7c0ce5cc6489760",
    "question": "Redacted question 101.",
    "state": "answered"
@@ -7454,29 +7454,29 @@
     "at": "2026-11-17T06:21:38Z",
     "by": "lewis",
     "labels": [
-     "Land it, set the flag (Recommended)"
+     "Option 1 (Recommended)"
     ],
     "own": null
    },
    "asked_at": "2026-11-17T06:19:58Z",
-   "header": "OpenCode",
+   "header": "Topic 12",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 102.",
-     "label": "Land it, set the flag (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 103.",
-     "label": "Land it as is"
+     "label": "Option 2"
     },
     {
      "description": "Redacted description 104.",
-     "label": "I'll review the branch first"
+     "label": "Option 3"
     }
    ],
    "oracle": null,
-   "project": "harness-fixes",
+   "project": "project-4",
    "qid": "q-08deea8d621c415eb5ce307d6ca416c6",
    "question": "Redacted question 105.",
    "state": "answered"
@@ -7486,29 +7486,29 @@
     "at": "2026-11-17T06:22:33Z",
     "by": "lewis",
     "labels": [
-     "Also a library of winning edits"
+     "Option 2"
     ],
     "own": null
    },
    "asked_at": "2026-11-17T06:06:49Z",
-   "header": "Reuse",
+   "header": "Topic 13",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 106.",
-     "label": "Landed change plus the log (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 107.",
-     "label": "Also a library of winning edits"
+     "label": "Option 2"
     },
     {
      "description": "Redacted description 108.",
-     "label": "Only the landed change"
+     "label": "Option 3"
     }
    ],
    "oracle": null,
-   "project": "hillclimb-skill",
+   "project": "project-18",
    "qid": "q-ec9e45d776c64647b144b375da44a62d",
    "question": "Redacted question 109.",
    "state": "answered"
@@ -7518,29 +7518,29 @@
     "at": "2026-11-17T06:23:26Z",
     "by": "lewis",
     "labels": [
-     "Gates and held-out check (Recommended)"
+     "Option 1 (Recommended)"
     ],
     "own": null
    },
    "asked_at": "2026-11-17T06:06:49Z",
-   "header": "Hard checks",
+   "header": "Topic 14",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 110.",
-     "label": "Gates and held-out check (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 111.",
-     "label": "Gates only"
+     "label": "Option 2"
     },
     {
      "description": "Redacted description 112.",
-     "label": "Score only"
+     "label": "Option 3"
     }
    ],
    "oracle": null,
-   "project": "hillclimb-skill",
+   "project": "project-18",
    "qid": "q-96a56798f3144015ac907ff8fe54f148",
    "question": "Redacted question 113.",
    "state": "answered"
@@ -7550,25 +7550,25 @@
     "at": "2026-11-17T06:23:42Z",
     "by": "lewis",
     "labels": [
-     "Approve (Recommended)"
+     "Option 1 (Recommended)"
     ],
     "own": null
    },
    "asked_at": "2026-11-17T06:06:17Z",
-   "header": "Merge queue",
+   "header": "Topic 15",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 114.",
-     "label": "Approve (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 115.",
-     "label": "Later"
+     "label": "Option 2"
     }
    ],
    "oracle": null,
-   "project": "oversight-features",
+   "project": "project-21",
    "qid": "q-fbe3d5f59433459ebaf5b1fa3ad99c8a",
    "question": "Redacted question 116.",
    "state": "answered"
@@ -7578,25 +7578,25 @@
     "at": "2026-11-17T06:24:27Z",
     "by": "lewis",
     "labels": [
-     "Build it (Recommended)"
+     "Option 1 (Recommended)"
     ],
     "own": null
    },
    "asked_at": "2026-11-17T06:06:17Z",
-   "header": "Cancel",
+   "header": "Topic 16",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 117.",
-     "label": "Build it (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 118.",
-     "label": "Change something"
+     "label": "Option 2"
     }
    ],
    "oracle": null,
-   "project": "console-inbox-fix",
+   "project": "project-1",
    "qid": "q-8afa48f087834f5ea4bfc72762fe5c95",
    "question": "Redacted question 119.",
    "state": "answered"
@@ -7604,20 +7604,20 @@
   {
    "answer": null,
    "asked_at": "2026-11-17T06:06:17Z",
-   "header": "SECRET_KEY",
+   "header": "Topic 17",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 120.",
-     "label": "Now (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 121.",
-     "label": "At a time you name"
+     "label": "Option 2"
     }
    ],
    "oracle": null,
-   "project": "gitea-28",
+   "project": "project-14",
    "qid": "q-9be3a95ac69945f2b66aaec1b1c648a0",
    "question": "Redacted question 122.",
    "state": "open"
@@ -7627,25 +7627,25 @@
     "at": "2026-11-17T06:31:41Z",
     "by": "lewis",
     "labels": [
-     "Approve (Recommended)"
+     "Option 1 (Recommended)"
     ],
     "own": null
    },
    "asked_at": "2026-11-17T06:06:17Z",
-   "header": "Broker fixes",
+   "header": "Topic 18",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 123.",
-     "label": "Approve (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 124.",
-     "label": "Later"
+     "label": "Option 2"
     }
    ],
    "oracle": null,
-   "project": "gitea-28",
+   "project": "project-14",
    "qid": "q-dcfdf7b97b584fcc9c378946fd449b52",
    "question": "Redacted question 125.",
    "state": "answered"
@@ -7655,25 +7655,25 @@
     "at": "2026-11-17T06:25:14Z",
     "by": "lewis",
     "labels": [
-     "Keep them (Recommended)"
+     "Option 1 (Recommended)"
     ],
     "own": null
    },
    "asked_at": "2026-11-17T06:06:16Z",
-   "header": "Docker images",
+   "header": "Topic 19",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 126.",
-     "label": "Keep them (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 127.",
-     "label": "Remove them too"
+     "label": "Option 2"
     }
    ],
    "oracle": null,
-   "project": "storage-demo",
+   "project": "project-16",
    "qid": "q-65aeac26f3184c1f921179c0b0fc9337",
    "question": "Redacted question 128.",
    "state": "answered"
@@ -7683,29 +7683,29 @@
     "at": "2026-11-17T06:25:43Z",
     "by": "lewis",
     "labels": [
-     "A Codex task (Recommended)"
+     "Option 1 (Recommended)"
     ],
     "own": null
    },
    "asked_at": "2026-11-17T06:06:16Z",
-   "header": "personal-cpa",
+   "header": "Topic 20",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 129.",
-     "label": "A Codex task (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 130.",
-     "label": "You do it"
+     "label": "Option 2"
     },
     {
      "description": "Redacted description 131.",
-     "label": "Hold the bump"
+     "label": "Option 3"
     }
    ],
    "oracle": null,
-   "project": "security-watch-backlog",
+   "project": "project-23",
    "qid": "q-c9a426367c0c43fd85615750f1b882d8",
    "question": "Redacted question 132.",
    "state": "answered"
@@ -7715,25 +7715,25 @@
     "at": "2026-11-17T06:38:09Z",
     "by": "session",
     "labels": [
-     "Installed"
+     "Option 1"
     ],
     "own": null
    },
    "asked_at": "2026-11-17T06:06:16Z",
-   "header": "Delegate",
+   "header": "Topic 21",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 133.",
-     "label": "Installed"
+     "label": "Option 1"
     },
     {
      "description": "Redacted description 134.",
-     "label": "Later"
+     "label": "Option 2"
     }
    ],
    "oracle": null,
-   "project": "tracegen-drift-rollout",
+   "project": "project-3",
    "qid": "q-d1ea02fe348d4bfbb56f7705773afa16",
    "question": "Redacted question 135.",
    "state": "answered"
@@ -7743,25 +7743,25 @@
     "at": "2026-11-17T06:38:09Z",
     "by": "session",
     "labels": [
-     "Installed"
+     "Option 1"
     ],
     "own": null
    },
    "asked_at": "2026-11-17T06:06:16Z",
-   "header": "Oracle CLI",
+   "header": "Topic 22",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 136.",
-     "label": "Installed"
+     "label": "Option 1"
     },
     {
      "description": "Redacted description 137.",
-     "label": "Later"
+     "label": "Option 2"
     }
    ],
    "oracle": null,
-   "project": "oracle-rollout",
+   "project": "project-5",
    "qid": "q-4f1aad838bde4db2969b27694b1d7c7b",
    "question": "Redacted question 138.",
    "state": "answered"
@@ -7771,29 +7771,29 @@
     "at": "2026-11-17T06:27:55Z",
     "by": "lewis",
     "labels": [
-     "Release when verified (Recommended)"
+     "Option 1 (Recommended)"
     ],
     "own": null
    },
    "asked_at": "2026-11-17T06:06:16Z",
-   "header": "Stuck revert",
+   "header": "Topic 23",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 139.",
-     "label": "Release when verified (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 140.",
-     "label": "Expire after a set time"
+     "label": "Option 2"
     },
     {
      "description": "Redacted description 141.",
-     "label": "Only you, by passkey"
+     "label": "Option 3"
     }
    ],
    "oracle": null,
-   "project": "rsi-harness-approver",
+   "project": "project-22",
    "qid": "q-83aa84e3f17344f79c5c6a36cda617df",
    "question": "Redacted question 142.",
    "state": "answered"
@@ -7801,20 +7801,20 @@
   {
    "answer": null,
    "asked_at": "2026-11-17T06:06:16Z",
-   "header": "RSI proxy",
+   "header": "Topic 24",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 143.",
-     "label": "Done"
+     "label": "Option 1"
     },
     {
      "description": "Redacted description 144.",
-     "label": "Later"
+     "label": "Option 2"
     }
    ],
    "oracle": null,
-   "project": "rsi-harness-approver",
+   "project": "project-22",
    "qid": "q-13bac53c61fa402d907c62c3f0765cb0",
    "question": "Redacted question 145.",
    "state": "open"
@@ -7827,20 +7827,20 @@
     "own": "Redacted answer."
    },
    "asked_at": "2026-11-17T06:06:16Z",
-   "header": "RSI ACLs",
+   "header": "Topic 25",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 147.",
-     "label": "Done"
+     "label": "Option 1"
     },
     {
      "description": "Redacted description 148.",
-     "label": "Later"
+     "label": "Option 2"
     }
    ],
    "oracle": null,
-   "project": "rsi-harness-approver",
+   "project": "project-22",
    "qid": "q-ea48c824a9ef47868bc89dbc2e56b636",
    "question": "Redacted question 149.",
    "state": "answered"
@@ -7850,36 +7850,36 @@
     "at": "2026-11-17T06:29:17Z",
     "by": "lewis",
     "labels": [
-     "Disk forecast into the summary",
-     "Drop job failure emails",
-     "Recoveries to low priority",
-     "Skip hosts powered off on purpose"
+     "Option 3",
+     "Option 4",
+     "Option 1",
+     "Option 2"
     ],
     "own": null
    },
    "asked_at": "2026-11-17T06:06:16Z",
-   "header": "Heartbeat",
+   "header": "Topic 26",
    "multi": true,
    "options": [
     {
      "description": "Redacted description 150.",
-     "label": "Recoveries to low priority"
+     "label": "Option 1"
     },
     {
      "description": "Redacted description 151.",
-     "label": "Skip hosts powered off on purpose"
+     "label": "Option 2"
     },
     {
      "description": "Redacted description 152.",
-     "label": "Disk forecast into the summary"
+     "label": "Option 3"
     },
     {
      "description": "Redacted description 153.",
-     "label": "Drop job failure emails"
+     "label": "Option 4"
     }
    ],
    "oracle": null,
-   "project": "heartbeat-grouping",
+   "project": "project-17",
    "qid": "q-d3bdf1cfea0244198b9d2c021f16a7d9",
    "question": "Redacted question 154.",
    "state": "answered"
@@ -7889,29 +7889,29 @@
     "at": "2026-11-17T06:17:09Z",
     "by": "lewis",
     "labels": [
-     "Broker op with passkey (Recommended)"
+     "Option 1 (Recommended)"
     ],
     "own": null
    },
    "asked_at": "2026-11-17T06:06:16Z",
-   "header": "iLO TLS",
+   "header": "Topic 27",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 155.",
-     "label": "Broker op with passkey (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 156.",
-     "label": "From dockerhpe over SSH"
+     "label": "Option 2"
     },
     {
      "description": "Redacted description 157.",
-     "label": "You do it in the web UI"
+     "label": "Option 3"
     }
    ],
    "oracle": null,
-   "project": "estate-sweep-followups",
+   "project": "project-12",
    "qid": "q-76ebae90165b4404ba7034a6a172adc3",
    "question": "Redacted question 158.",
    "state": "answered"
@@ -7924,20 +7924,20 @@
     "own": "Redacted answer."
    },
    "asked_at": "2026-11-17T06:06:16Z",
-   "header": "Nav mockup",
+   "header": "Topic 28",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 160.",
-     "label": "Build it (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 161.",
-     "label": "Change something"
+     "label": "Option 2"
     }
    ],
    "oracle": null,
-   "project": "console-navigation",
+   "project": "project-9",
    "qid": "q-26beca3578c74ffe93b6df9b5c552672",
    "question": "Redacted question 162.",
    "state": "answered"
@@ -7950,20 +7950,20 @@
     "own": "Redacted answer."
    },
    "asked_at": "2026-11-17T06:06:16Z",
-   "header": "Meta cookie",
+   "header": "Topic 29",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 164.",
-     "label": "316 characters"
+     "label": "Option 1"
     },
     {
      "description": "Redacted description 165.",
-     "label": "Another length"
+     "label": "Option 2"
     }
    ],
    "oracle": null,
-   "project": "cliproxy-meta-chat",
+   "project": "project-8",
    "qid": "q-fd8d286e15134d6b82609225fc893aad",
    "question": "Redacted question 166.",
    "state": "answered"
@@ -7973,25 +7973,25 @@
     "at": "2026-11-16T17:24:35Z",
     "by": "lewis",
     "labels": [
-     "Open the prompt (Recommended)"
+     "Option 1 (Recommended)"
     ],
     "own": null
    },
    "asked_at": "2026-11-16T17:16:04Z",
-   "header": "Kimi cookie",
+   "header": "Topic 30",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 167.",
-     "label": "Open the prompt (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 168.",
-     "label": "Later"
+     "label": "Option 2"
     }
    ],
    "oracle": null,
-   "project": "cliproxy-kimi-chat",
+   "project": "project-7",
    "qid": "q-df2f3ed8bf614b67b1c0a39f9753adf6",
    "question": "Redacted question 169.",
    "state": "answered"
@@ -8001,29 +8001,29 @@
     "at": "2026-11-16T17:25:24Z",
     "by": "lewis",
     "labels": [
-     "Frame capture (Recommended)"
+     "Option 1 (Recommended)"
     ],
     "own": null
    },
    "asked_at": "2026-11-16T17:14:07Z",
-   "header": "meta.ai route",
+   "header": "Topic 31",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 170.",
-     "label": "Frame capture (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 171.",
-     "label": "Headless Chromium"
+     "label": "Option 2"
     },
     {
      "description": "Redacted description 172.",
-     "label": "Leave meta disabled"
+     "label": "Option 3"
     }
    ],
    "oracle": null,
-   "project": "cliproxy-meta-chat",
+   "project": "project-8",
    "qid": "q-b1398dcf3fa64e559c332cb8bb8854b7",
    "question": "Redacted question 173.",
    "state": "answered"
@@ -8033,29 +8033,29 @@
     "at": "2026-11-16T17:07:13Z",
     "by": "lewis",
     "labels": [
-     "Files in the repo's worktree (Recommended)"
+     "Option 1 (Recommended)"
     ],
     "own": null
    },
    "asked_at": "2026-11-16T17:06:28Z",
-   "header": "Hill-climb state",
+   "header": "Topic 32",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 174.",
-     "label": "Files in the repo's worktree (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 175.",
-     "label": "The oracle store"
+     "label": "Option 2"
     },
     {
      "description": "Redacted description 176.",
-     "label": "No resume"
+     "label": "Option 3"
     }
    ],
    "oracle": null,
-   "project": "hillclimb-skill",
+   "project": "project-18",
    "qid": "q-d97a0e906d48471d818572b3661bb382",
    "question": "Redacted question 177.",
    "state": "answered"
@@ -8065,29 +8065,29 @@
     "at": "2026-11-16T16:57:42Z",
     "by": "lewis",
     "labels": [
-     "Approve 6 and 7, reject 5 (Recommended)"
+     "Option 1 (Recommended)"
     ],
     "own": null
    },
    "asked_at": "2026-11-16T16:51:30Z",
-   "header": "Review learnings",
+   "header": "Topic 33",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 178.",
-     "label": "Approve 6 and 7, reject 5 (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 179.",
-     "label": "Approve all three"
+     "label": "Option 2"
     },
     {
      "description": "Redacted description 180.",
-     "label": "Leave them"
+     "label": "Option 3"
     }
    ],
    "oracle": null,
-   "project": "security-watch-backlog",
+   "project": "project-23",
    "qid": "q-5a9671dcd2af44f98b8bb731c2ef26bb",
    "question": "Redacted question 181.",
    "state": "answered"
@@ -8097,29 +8097,29 @@
     "at": "2026-11-16T16:42:40Z",
     "by": "lewis",
     "labels": [
-     "Escalate on disagreement (Recommended)"
+     "Option 1 (Recommended)"
     ],
     "own": null
    },
    "asked_at": "2026-11-16T16:37:36Z",
-   "header": "Hill-climb judge",
+   "header": "Topic 34",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 182.",
-     "label": "Escalate on disagreement (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 183.",
-     "label": "Fixed judge per run"
+     "label": "Option 2"
     },
     {
      "description": "Redacted description 184.",
-     "label": "Ask me"
+     "label": "Option 3"
     }
    ],
    "oracle": null,
-   "project": "hillclimb-skill",
+   "project": "project-18",
    "qid": "q-da6886b25c73468b9df1397617d2fffd",
    "question": "Redacted question 185.",
    "state": "answered"
@@ -8129,29 +8129,29 @@
     "at": "2026-11-16T16:43:31Z",
     "by": "lewis",
     "labels": [
-     "Done"
+     "Option 2"
     ],
     "own": null
    },
    "asked_at": "2026-11-16T16:32:14Z",
-   "header": "Login data",
+   "header": "Topic 35",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 186.",
-     "label": "Not yet"
+     "label": "Option 1"
     },
     {
      "description": "Redacted description 187.",
-     "label": "Done"
+     "label": "Option 2"
     },
     {
      "description": "Redacted description 188.",
-     "label": "Stop looking"
+     "label": "Option 3"
     }
    ],
    "oracle": null,
-   "project": "free-logins",
+   "project": "project-27",
    "qid": "q-928099c6e61748a8a739656f3884d96d",
    "question": "Redacted question 189.",
    "state": "answered"
@@ -8164,24 +8164,24 @@
     "own": "Redacted answer."
    },
    "asked_at": "2026-11-16T16:07:12Z",
-   "header": "Hill-climb budget",
+   "header": "Topic 36",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 191.",
-     "label": "Plan share, default 5% (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 192.",
-     "label": "Fixed round count"
+     "label": "Option 2"
     },
     {
      "description": "Redacted description 193.",
-     "label": "Asked each run"
+     "label": "Option 3"
     }
    ],
    "oracle": null,
-   "project": "hillclimb-skill",
+   "project": "project-18",
    "qid": "q-260365a688194f4c95f37301555b2ee6",
    "question": "Redacted question 194.",
    "state": "answered"
@@ -8191,25 +8191,25 @@
     "at": "2026-11-16T16:03:26Z",
     "by": "lewis",
     "labels": [
-     "Draft the diff (Recommended)"
+     "Option 1 (Recommended)"
     ],
     "own": null
    },
    "asked_at": "2026-11-16T16:03:06Z",
-   "header": "Oracle hook",
+   "header": "Topic 37",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 195.",
-     "label": "Draft the diff (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 196.",
-     "label": "Not now"
+     "label": "Option 2"
     }
    ],
    "oracle": null,
-   "project": "oracle-rollout",
+   "project": "project-5",
    "qid": "q-2bab630f84594392873e3b81f3216c15",
    "question": "Redacted question 197.",
    "state": "answered"
@@ -8222,24 +8222,24 @@
     "own": "Redacted answer."
    },
    "asked_at": "2026-11-16T16:02:05Z",
-   "header": "RSI approver",
+   "header": "Topic 38",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 199.",
-     "label": "Default-deny (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 200.",
-     "label": "Keep denylist, redesign"
+     "label": "Option 2"
     },
     {
      "description": "Redacted description 201.",
-     "label": "Pause the approver"
+     "label": "Option 3"
     }
    ],
    "oracle": null,
-   "project": "rsi-harness-approver",
+   "project": "project-22",
    "qid": "q-4a1f450de723487ebadb7f34255b377b",
    "question": "Redacted question 202.",
    "state": "answered"
@@ -8252,20 +8252,20 @@
     "own": "Redacted answer."
    },
    "asked_at": "2026-11-16T15:41:20Z",
-   "header": "R7 install",
+   "header": "Topic 39",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 204.",
-     "label": "Yes, install as shown (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 205.",
-     "label": "Not now"
+     "label": "Option 2"
     }
    ],
    "oracle": null,
-   "project": "rsi-harness-approver",
+   "project": "project-22",
    "qid": "q-7dcfea2a64be48db8db19c23507e9f95",
    "question": "Redacted question 206.",
    "state": "answered"
@@ -8278,24 +8278,24 @@
     "own": "Redacted answer."
    },
    "asked_at": "2026-11-16T14:15:32Z",
-   "header": "Claims token",
+   "header": "Topic 40",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 208.",
-     "label": "Add an observe-only identity (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 209.",
-     "label": "Read the local queue DB"
+     "label": "Option 2"
     },
     {
      "description": "Redacted description 210.",
-     "label": "Copy the owner token"
+     "label": "Option 3"
     }
    ],
    "oracle": null,
-   "project": "storage-demo",
+   "project": "project-16",
    "qid": "q-55f5898251cd4f2ea75f43c9419d2e3c",
    "question": "Redacted question 211.",
    "state": "answered"
@@ -8308,24 +8308,24 @@
     "own": "Redacted answer."
    },
    "asked_at": "2026-11-16T14:13:14Z",
-   "header": "Cleanup apply",
+   "header": "Topic 41",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 213.",
-     "label": "Yes, token and apply (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 214.",
-     "label": "Token only, stay dry run"
+     "label": "Option 2"
     },
     {
      "description": "Redacted description 215.",
-     "label": "Not now"
+     "label": "Option 3"
     }
    ],
    "oracle": null,
-   "project": "storage-demo",
+   "project": "project-16",
    "qid": "q-3d3ff46278d3495597d0354dd526f338",
    "question": "Redacted question 216.",
    "state": "answered"
@@ -8335,29 +8335,29 @@
     "at": "2026-11-16T15:33:29Z",
     "by": "lewis",
     "labels": [
-     "Apply it (Recommended)"
+     "Option 1 (Recommended)"
     ],
     "own": null
    },
    "asked_at": "2026-11-16T13:58:28Z",
-   "header": "Push gate",
+   "header": "Topic 42",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 217.",
-     "label": "Apply it (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 218.",
-     "label": "Show me the diff first"
+     "label": "Option 2"
     },
     {
      "description": "Redacted description 219.",
-     "label": "Not now"
+     "label": "Option 3"
     }
    ],
    "oracle": null,
-   "project": "oversight-features",
+   "project": "project-21",
    "qid": "q-c4dd4fc6e3834c56b4d23f3b1735909e",
    "question": "Redacted question 220.",
    "state": "answered"
@@ -8370,24 +8370,24 @@
     "own": "Redacted answer."
    },
    "asked_at": "2026-11-16T13:56:39Z",
-   "header": "Backup alerts",
+   "header": "Topic 43",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 222.",
-     "label": "Duplex notice (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 223.",
-     "label": "An email address"
+     "label": "Option 2"
     },
     {
      "description": "Redacted description 224.",
-     "label": "Checkup only"
+     "label": "Option 3"
     }
    ],
    "oracle": null,
-   "project": "gitea-backup",
+   "project": "project-15",
    "qid": "q-7b4f9bb2749a42d2bb0bc772dc232a93",
    "question": "Redacted question 225.",
    "state": "answered"
@@ -8395,20 +8395,20 @@
   {
    "answer": null,
    "asked_at": "2026-11-16T13:56:25Z",
-   "header": "Snip relogin",
+   "header": "Topic 44",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 226.",
-     "label": "Done"
+     "label": "Option 1"
     },
     {
      "description": "Redacted description 227.",
-     "label": "Not yet"
+     "label": "Option 2"
     }
    ],
    "oracle": null,
-   "project": "harness-fixes",
+   "project": "project-4",
    "qid": "q-4d4b2d2a10a6465f9c4aea1259738f19",
    "question": "Redacted question 228.",
    "state": "open"
@@ -8421,24 +8421,24 @@
     "own": "Redacted answer."
    },
    "asked_at": "2026-11-16T13:55:44Z",
-   "header": "Login shots",
+   "header": "Topic 45",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 230.",
-     "label": "I'll send both (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 231.",
-     "label": "Kimi only"
+     "label": "Option 2"
     },
     {
      "description": "Redacted description 232.",
-     "label": "Skip both"
+     "label": "Option 3"
     }
    ],
    "oracle": null,
-   "project": "free-logins",
+   "project": "project-27",
    "qid": "q-58f9b64ea46b4b2d916b798597f86785",
    "question": "Redacted question 233.",
    "state": "answered"
@@ -8448,29 +8448,29 @@
     "at": "2026-11-16T15:35:32Z",
     "by": "lewis",
     "labels": [
-     "Re-apply and flag (Recommended)"
+     "Option 1 (Recommended)"
     ],
     "own": null
    },
    "asked_at": "2026-11-16T13:55:44Z",
-   "header": "settings ACL",
+   "header": "Topic 46",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 234.",
-     "label": "Re-apply and flag (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 235.",
-     "label": "Accept the loss"
+     "label": "Option 2"
     },
     {
      "description": "Redacted description 236.",
-     "label": "Move the guarded settings"
+     "label": "Option 3"
     }
    ],
    "oracle": null,
-   "project": "rsi-harness-approver",
+   "project": "project-22",
    "qid": "q-bf41c97eb940476ba7c44d64c29eb5f7",
    "question": "Redacted question 237.",
    "state": "answered"
@@ -8480,25 +8480,25 @@
     "at": "2026-11-16T15:34:00Z",
     "by": "lewis",
     "labels": [
-     "Enroll (Recommended)"
+     "Option 1 (Recommended)"
     ],
     "own": null
    },
    "asked_at": "2026-11-16T13:55:44Z",
-   "header": "Merge queue",
+   "header": "Topic 47",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 238.",
-     "label": "Enroll (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 239.",
-     "label": "Not now"
+     "label": "Option 2"
     }
    ],
    "oracle": null,
-   "project": "oversight-features",
+   "project": "project-21",
    "qid": "q-ad1fc25092984230a2a75d9af9bfe9ae",
    "question": "Redacted question 240.",
    "state": "answered"
@@ -8511,24 +8511,24 @@
     "own": "Redacted answer."
    },
    "asked_at": "2026-11-16T13:55:44Z",
-   "header": "Gitea window",
+   "header": "Topic 48",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 242.",
-     "label": "A Friday daytime (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 243.",
-     "label": "A Tuesday evening"
+     "label": "Option 2"
     },
     {
      "description": "Redacted description 244.",
-     "label": "A weekend"
+     "label": "Option 3"
     }
    ],
    "oracle": null,
-   "project": "gitea-28",
+   "project": "project-14",
    "qid": "q-7619c110f5a543afaad2311442e370a6",
    "question": "Redacted question 245.",
    "state": "answered"
@@ -8538,33 +8538,33 @@
     "at": "2026-11-16T15:35:59Z",
     "by": "lewis",
     "labels": [
-     "First of three (Recommended)"
+     "Option 1 (Recommended)"
     ],
     "own": null
    },
    "asked_at": "2026-11-16T13:55:44Z",
-   "header": "Hill-climb stop",
+   "header": "Topic 49",
    "multi": false,
    "options": [
     {
      "description": "Redacted description 246.",
-     "label": "First of three (Recommended)"
+     "label": "Option 1 (Recommended)"
     },
     {
      "description": "Redacted description 247.",
-     "label": "Budget spent"
+     "label": "Option 2"
     },
     {
      "description": "Redacted description 248.",
-     "label": "N rounds without gain"
+     "label": "Option 3"
     },
     {
      "description": "Redacted description 249.",
-     "label": "Target score"
+     "label": "Option 4"
     }
    ],
    "oracle": null,
-   "project": "hillclimb-skill",
+   "project": "project-18",
    "qid": "q-d1c27f17895741ad94a141485103409f",
    "question": "Redacted question 250.",
    "state": "answered"

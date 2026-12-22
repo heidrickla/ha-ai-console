@@ -50,34 +50,42 @@ impl ServiceTokens {
     /// lowercase letters, digits and hyphens), the token at least 24 visible ASCII characters.
     /// Names and tokens are unique.
     pub fn parse(entries: &[&str]) -> Result<ServiceTokens, String> {
-        let mut tokens: Vec<(String, [u8; 32])> = Vec::new();
+        let mut tokens = ServiceTokens::default();
         for (i, entry) in entries.iter().enumerate() {
             let refuse = |why: &str| format!("service_tokens entry {}: {why}", i + 1);
             let (name, token) = entry
                 .trim()
                 .split_once('=')
                 .ok_or_else(|| refuse("expected name=token"))?;
-            if !(1..=50).contains(&name.len())
-                || !name
-                    .bytes()
-                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-            {
-                return Err(refuse(
-                    "the name is 1 to 50 lowercase letters, digits and hyphens",
-                ));
-            }
-            if token.len() < SERVICE_TOKEN_MIN || !token.bytes().all(|b| b.is_ascii_graphic()) {
-                return Err(refuse(&format!(
-                    "the token is at least {SERVICE_TOKEN_MIN} visible ASCII characters"
-                )));
-            }
-            let token = digest(token);
-            if tokens.iter().any(|(n, t)| n == name || *t == token) {
-                return Err(refuse("names and tokens must be unique"));
-            }
-            tokens.push((name.to_string(), token));
+            tokens.add(name, token).map_err(|why| refuse(&why))?;
         }
-        Ok(ServiceTokens(tokens))
+        Ok(tokens)
+    }
+
+    /// Add one service; the reason it is refused never holds the token.
+    pub fn add(&mut self, name: &str, token: &str) -> Result<(), String> {
+        if !(1..=50).contains(&name.len())
+            || !name
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+        {
+            return Err("the name is 1 to 50 lowercase letters, digits and hyphens".into());
+        }
+        if token.len() < SERVICE_TOKEN_MIN || !token.bytes().all(|b| b.is_ascii_graphic()) {
+            return Err(format!(
+                "the token is at least {SERVICE_TOKEN_MIN} visible ASCII characters"
+            ));
+        }
+        let token = digest(token);
+        if self.0.iter().any(|(n, t)| n == name || *t == token) {
+            return Err("names and tokens must be unique".into());
+        }
+        self.0.push((name.to_string(), token));
+        Ok(())
+    }
+
+    pub fn names(&self) -> Vec<&str> {
+        self.0.iter().map(|(name, _)| name.as_str()).collect()
     }
 
     /// The service whose token an `Authorization` header carries. Every configured token is

@@ -1324,6 +1324,7 @@ function proxyUsageView(view) {
 /*REVIEWS*/
 /*ORACLE*/
 /*PROCEDURE*/
+/*SETUP*/
 
 /* ---------- page top: the summary line and the cards above a page ---------- */
 /* One line of live figures per page, at the top of the page; null when its feed has not arrived. */
@@ -1526,6 +1527,7 @@ function apply(text) {
   else { guard('The header', renderHeader); guard('The page top', renderPageTop); }
   S.rendered = true;
   S.raw = stable;
+  readSetup();
   checkBuild(data.build);
 }
 

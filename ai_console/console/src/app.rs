@@ -5,7 +5,7 @@ use std::io::Write;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, RwLock, RwLockReadGuard, RwLockWriteGuard};
 use std::time::Instant;
 
 use serde_json::{Value, json};
@@ -17,6 +17,7 @@ use crate::oracle::{Action as OracleAction, Inbox, Outcomes, Sender as OracleSen
 use crate::page::{build_id, page, theme_asset};
 use crate::procedure::{self, Action as ProcedureAction, Book};
 use crate::reviews;
+use crate::setup::{Setup, Supervisor};
 use crate::upstream::Upstream;
 use crate::validate::{self, Kind, validate, validate_fresh};
 
@@ -64,6 +65,8 @@ pub struct Config {
     pub check_user_ids: Vec<String>,
     /// Services that may open a question from a template, by their tokens.
     pub service_tokens: ServiceTokens,
+    /// Where the first-run card writes the add-on's options.
+    pub supervisor: Supervisor,
     /// Most events kept in each of the routes and router stores.
     pub max_events: usize,
     /// Most events one `/api/feeds` reply carries per event feed, the newest.
@@ -83,6 +86,7 @@ impl Config {
             owner_user_id: String::new(),
             check_user_ids: Vec::new(),
             service_tokens: ServiceTokens::default(),
+            supervisor: Supervisor::default(),
             max_events: 20_000,
             page_events: 5_000,
         }
@@ -166,8 +170,18 @@ struct Store {
     errors: BTreeMap<String, String>,
 }
 
+/// Who may send, own and ask. These come from the options at start; the first-run card also
+/// changes them while the console runs.
+pub(crate) struct Access {
+    pub(crate) push_sources: Vec<IpAddr>,
+    pub(crate) owner_user_id: String,
+    pub(crate) service_tokens: ServiceTokens,
+}
+
 pub struct App {
     cfg: Config,
+    access: RwLock<Access>,
+    pub(crate) setup: Setup,
     clock: Clock,
     mono: Mono,
     store: Mutex<Store>,
@@ -211,7 +225,14 @@ impl App {
         App::with_mono(cfg, clock, Arc::new(move || start.elapsed().as_secs()))
     }
 
-    pub fn with_mono(cfg: Config, clock: Clock, mono: Mono) -> App {
+    pub fn with_mono(mut cfg: Config, clock: Clock, mono: Mono) -> App {
+        // Before anything is written to the data folder: an empty one is what makes a first run.
+        let setup = Setup::new(&cfg.data_dir);
+        let access = RwLock::new(Access {
+            push_sources: std::mem::take(&mut cfg.push_sources),
+            owner_user_id: std::mem::take(&mut cfg.owner_user_id),
+            service_tokens: std::mem::take(&mut cfg.service_tokens),
+        });
         let mut store = Store::default();
         let mut discarded = Vec::new();
         let mut loaded_events: BTreeMap<String, BTreeMap<String, Arc<Value>>> = BTreeMap::new();
@@ -283,6 +304,8 @@ impl App {
         );
         let app = App {
             cfg,
+            access,
+            setup,
             clock,
             mono,
             store: Mutex::new(Store::default()),
@@ -313,6 +336,18 @@ impl App {
 
     fn now(&self) -> i64 {
         (self.clock)()
+    }
+
+    pub(crate) fn access(&self) -> RwLockReadGuard<'_, Access> {
+        self.access.read().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub(crate) fn access_mut(&self) -> RwLockWriteGuard<'_, Access> {
+        self.access.write().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub(crate) fn supervisor(&self) -> &Supervisor {
+        &self.cfg.supervisor
     }
 
     pub fn router_url(&self) -> &str {
@@ -540,8 +575,11 @@ impl App {
     }
 
     /// The service an `Authorization` header's token names, from `service_tokens`.
-    pub(crate) fn service(&self, authorization: Option<&str>) -> Option<&str> {
-        self.cfg.service_tokens.service(authorization)
+    pub(crate) fn service(&self, authorization: Option<&str>) -> Option<String> {
+        self.access()
+            .service_tokens
+            .service(authorization)
+            .map(str::to_owned)
     }
 
     pub(crate) fn oracle_write(
@@ -596,7 +634,8 @@ impl App {
 
     /// Whether this Home Assistant user id, from ingress, is the owner. With no owner set, no one is.
     pub(crate) fn is_owner(&self, user: Option<&str>) -> bool {
-        !self.cfg.owner_user_id.is_empty() && user == Some(self.cfg.owner_user_id.as_str())
+        let access = self.access();
+        !access.owner_user_id.is_empty() && user == Some(access.owner_user_id.as_str())
     }
 
     /// Whether this Home Assistant user id is a check user (check_user_ids) and not the owner: it
@@ -864,6 +903,9 @@ impl App {
             return if self.is_push_source(remote) {
                 None
             } else {
+                if let Some(address) = remote {
+                    self.setup.refused(address, "answers", self.now());
+                }
                 Some(Reply::json(
                     403,
                     &json!({"error": "Address is not in push_sources"}),
@@ -890,6 +932,9 @@ impl App {
             let seen = remote.map_or("unknown".to_string(), |a| a.to_string());
             if !self.is_push_source(remote) {
                 eprintln!("ai-console: push {name} refused from {seen}");
+                if let Some(address) = remote {
+                    self.setup.refused(address, name, self.now());
+                }
                 return Some(Reply::json(
                     403,
                     &json!({"error": format!("{seen} is not in push_sources")}),
@@ -918,7 +963,7 @@ impl App {
     }
 
     fn is_push_source(&self, remote: Option<IpAddr>) -> bool {
-        remote.is_some_and(|a| self.cfg.push_sources.contains(&a))
+        remote.is_some_and(|a| self.access().push_sources.contains(&a))
     }
 
     fn push(&self, name: &str, remote: Option<IpAddr>, body: &[u8]) -> Reply {

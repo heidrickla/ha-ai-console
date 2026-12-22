@@ -64,6 +64,9 @@ html { scroll-padding-top: 110px; }
 .subtabs > [aria-selected="true"] { color: var(--text); border-bottom-color: var(--cyan); }
 .subtabs > button:focus-visible { outline-offset: -2px; }
 #view.wrap { padding-top: var(--sp-3); }
+#setup.wrap { padding-top: var(--sp-3); }
+#setup h3 { margin: 0 0 var(--sp-1); }
+#setup p { margin: 0 0 var(--sp-2); }
 /* Above the page: its summary line of live figures, then the cards that stand at the top of it. */
 .pagetop { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); padding-top: var(--sp-4); padding-bottom: 0; }
 .pagetop[hidden] { display: none; }

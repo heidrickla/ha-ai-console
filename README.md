@@ -12,6 +12,7 @@ Requires Home Assistant OS with Supervisor and the app store, on amd64 or aarch6
 
 - [Add this repository to Home Assistant](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fheidrickla%2Fha-ai-console). Or open Settings, Apps, App store, Repositories and add `https://github.com/heidrickla/ha-ai-console`.
 - Install AI Console, select Start, then Open Web UI. Enable Show in sidebar for direct access.
+- Follow the [Set up AI Console card](docs/screenshots/setup-1280.png), which a new install shows to a Home Assistant administrator: allow the addresses that send data, become the owner and make service tokens. [First run](ai_console/DOCS.md#first-run) describes each step.
 - Expect a dark console with Projects, Usage, Proxy, Providers, Security and Health tabs. A fresh install says "no data yet" until a producer sends a feed or an optional service is configured.
 
 ## Example
@@ -24,14 +25,14 @@ curl -fsS http://homeassistant.local:8096/health
 
 It answers `{"ready":true,"schema":null,"version":"<installed version>"}`.
 
-Then let a machine push a feed. Add its address to `push_sources` in the app options, save, and send the example projects feed from this repository:
+Then let a machine push a feed. Send the example projects feed from a copy of this repository:
 
 ```sh
 curl -fsS -H 'content-type: application/json' --data @fixtures/projects.json \
   http://homeassistant.local:8096/api/feed/projects
 ```
 
-Projects, Cards then shows the example cards. A push from an address not in `push_sources` gets HTTP 403. Direct LAN access is read-only; buttons that change something work through Home Assistant's sidebar or Open Web UI.
+The first try gets HTTP 403, because no address is allowed yet. Open AI Console from Home Assistant, select Allow beside the address on the setup card, and send it again: Projects, Cards shows the example cards. After setup, allow an address with `push_sources` in the app options. Direct LAN access is read-only; buttons that change something work through Home Assistant's sidebar or Open Web UI.
 
 ## Views
 

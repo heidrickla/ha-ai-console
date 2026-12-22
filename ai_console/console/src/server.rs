@@ -2,7 +2,7 @@
 //! a deadline, and the source and size refusals answered from the parsed head before the body is polled.
 
 use std::io;
-use std::net::{IpAddr, Ipv4Addr, TcpListener};
+use std::net::{IpAddr, TcpListener};
 use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
@@ -27,6 +27,7 @@ use crate::management;
 use crate::oracle::{self, Action as OracleAction, Sender as OracleSender};
 use crate::procedure::{self, Action as ProcedureAction};
 use crate::reviews;
+use crate::setup::{self, Action as SetupAction, Admin, INGRESS_GATEWAY};
 
 const CSP: &str = "default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'";
 /// The request line and all headers together; hyper answers 431 beyond it.
@@ -216,8 +217,6 @@ fn declared_length(headers: &HeaderMap) -> Option<usize> {
     headers.get(CONTENT_LENGTH)?.to_str().ok()?.parse().ok()
 }
 
-const INGRESS_GATEWAY: Ipv4Addr = Ipv4Addr::new(172, 30, 32, 2);
-
 fn ingress(remote: IpAddr, headers: &HeaderMap) -> bool {
     remote == INGRESS_GATEWAY
         && headers
@@ -253,6 +252,19 @@ fn ingress_user_id(headers: &HeaderMap) -> Option<&str> {
         .to_str()
         .ok()
         .map(str::trim)
+}
+
+/// What the Supervisor says of the user's groups. Only `ingress` requests can be administrators.
+fn admin(ingress: bool, headers: &HeaderMap) -> Admin {
+    match headers
+        .get("x-remote-user-groups")
+        .and_then(|v| v.to_str().ok())
+    {
+        _ if !ingress => Admin::No,
+        None => Admin::Unknown,
+        Some(groups) if groups.split(',').any(|g| g.trim() == "system-admin") => Admin::Yes,
+        Some(_) => Admin::No,
+    }
 }
 
 fn ingress_write_head(limit: usize, writable: bool, headers: &HeaderMap) -> Result<(), Reply> {
@@ -305,6 +317,8 @@ async fn answer(
     let oracle = OracleAction::route(&method, req.uri().path());
     let review = reviews::route(&method, req.uri().path());
     let procedure = ProcedureAction::route(&method, req.uri().path());
+    let first_run = SetupAction::route(&method, req.uri().path());
+    let admin = admin(writable, req.headers());
     // A service route is authorized by its token alone; ingress grants it nothing.
     let service = match oracle.filter(|action| action.by_service()) {
         Some(_) => {
@@ -313,7 +327,7 @@ async fn answer(
                 .get(AUTHORIZATION)
                 .and_then(|v| v.to_str().ok());
             match app.service(authorization) {
-                Some(name) => Some(name.to_owned()),
+                Some(name) => Some(name),
                 None => {
                     return response(Reply::json(401, &json!({"error": SERVICE_TOKEN_REQUIRED})));
                 }
@@ -325,7 +339,8 @@ async fn answer(
         .map(|r| r.body_limit)
         .or(oracle.map(|_| oracle::BODY_LIMIT))
         .or(review.map(|r| r.body_limit))
-        .or(procedure.map(|_| procedure::BODY_LIMIT));
+        .or(procedure.map(|_| procedure::BODY_LIMIT))
+        .or(first_run.map(SetupAction::body_limit));
     if let Some(limit) = route_limit {
         if limit > 0
             && let Err(refusal) =
@@ -343,6 +358,11 @@ async fn answer(
             }
         } else if procedure.is_some() && !app.is_owner(user) {
             return response(Reply::json(403, &json!({"error": OWNER_REQUIRED})));
+        } else if limit > 0
+            && first_run.is_some()
+            && let Some(refusal) = setup::refusal(&app, admin)
+        {
+            return response(refusal);
         }
     } else {
         let length = if method == "POST" {
@@ -395,6 +415,14 @@ async fn answer(
             app.oracle_write(action, sender, &body)
         } else if let Some(action) = procedure {
             app.procedure_write(action, ha_user.as_deref().unwrap_or_default(), &body)
+        } else if let Some(action) = first_run {
+            setup::handle(
+                &app,
+                action,
+                admin,
+                ha_user.as_deref().unwrap_or_default(),
+                &body,
+            )
         } else if let Some(review) = review {
             reviews::handle(&app, review, &target, &body)
         } else {
@@ -412,7 +440,7 @@ async fn answer(
 mod tests {
     use super::*;
     use std::io::{Read, Write};
-    use std::net::TcpStream;
+    use std::net::{Ipv4Addr, TcpStream};
 
     use crate::app::Config;
 
@@ -560,3 +588,6 @@ mod oracle_tests;
 
 #[cfg(test)]
 mod procedure_tests;
+
+#[cfg(test)]
+mod setup_tests;

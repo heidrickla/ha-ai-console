@@ -1,11 +1,13 @@
 use super::*;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
 use crate::options::Secret;
-use crate::test_upstream::{MockAnswer, MockApp, json_answer, serve_mock_with};
+use crate::test_upstream::{
+    MockAnswer, MockApp, json_answer, serve_mock_parallel_with, serve_mock_with,
+};
 use crate::upstream::Caller;
 
 const TOKEN: &str = "console-token-example-0123456789abcdef";
@@ -14,11 +16,11 @@ type Seen = Arc<Mutex<Vec<(String, String, String)>>>;
 
 /// A stand-in forge-review that wants the console token and logs method, target and body.
 fn forge_review(
-    answer: impl Fn(&str, &str, &str) -> MockAnswer + Send + 'static,
+    answer: impl Fn(&str, &str, &str) -> MockAnswer + Send + Sync + 'static,
 ) -> (MockApp, Seen) {
     let seen: Seen = Arc::default();
     let log = seen.clone();
-    let app = serve_mock_with(
+    let app = serve_mock_parallel_with(
         |config, base| {
             config.review_url = base;
             config.review_token = Secret::new(TOKEN);
@@ -34,6 +36,45 @@ fn forge_review(
         },
     );
     (app, seen)
+}
+
+#[derive(Default)]
+struct HeldCalls {
+    state: Mutex<(usize, bool)>,
+    changed: Condvar,
+}
+
+impl HeldCalls {
+    fn hold_first_requests(&self) {
+        let mut state = self.state.lock().unwrap();
+        if state.0 >= CALLS {
+            return;
+        }
+        state.0 += 1;
+        self.changed.notify_all();
+        let (state, _) = self
+            .changed
+            .wait_timeout_while(state, Duration::from_secs(3), |state| !state.1)
+            .unwrap();
+        assert!(state.1, "the test never released its held requests");
+    }
+
+    fn wait_until_full(&self) {
+        let state = self.state.lock().unwrap();
+        let (state, _) = self
+            .changed
+            .wait_timeout_while(state, Duration::from_secs(2), |state| state.0 < CALLS)
+            .unwrap();
+        assert_eq!(
+            state.0, CALLS,
+            "the mock did not receive every in-flight request"
+        );
+    }
+
+    fn release(&self) {
+        self.state.lock().unwrap().1 = true;
+        self.changed.notify_all();
+    }
 }
 
 fn call(app: &App, method: &str, path: &str, body: Option<Value>) -> Reply {
@@ -133,24 +174,24 @@ fn the_token_never_leaves_in_a_reply_a_log_line_or_the_status() {
 
 #[test]
 fn a_busy_forge_review_is_answered_at_once_and_the_calls_in_flight_finish() {
-    let (app, _) = forge_review(|_, _, _| {
-        std::thread::sleep(Duration::from_millis(600));
+    let held = Arc::new(HeldCalls::default());
+    let requests = held.clone();
+    let (app, _) = forge_review(move |_, _, _| {
+        requests.hold_first_requests();
         json_answer(json!([]))
     });
     std::thread::scope(|s| {
         let running: Vec<_> = (0..CALLS)
             .map(|_| s.spawn(|| call(&app, "GET", "pushes", None).status))
             .collect();
-        std::thread::sleep(Duration::from_millis(150));
+        held.wait_until_full();
         let started = Instant::now();
         let busy = call(&app, "GET", "repos", None);
+        let elapsed = started.elapsed();
+        held.release();
         assert_eq!(busy.status, 503, "{}", text(&busy));
         assert!(text(&busy).contains("busy"), "{}", text(&busy));
-        assert!(
-            started.elapsed() < Duration::from_millis(100),
-            "{:?}",
-            started.elapsed()
-        );
+        assert!(elapsed < Duration::from_millis(100), "{:?}", elapsed);
         for done in running {
             assert_eq!(done.join().unwrap(), 200);
         }
@@ -225,8 +266,10 @@ fn failed_answers_say_what_failed() {
 
 #[test]
 fn the_pull_has_its_own_place_when_the_page_holds_every_other() {
-    let (app, _) = forge_review(|_, path, _| {
-        std::thread::sleep(Duration::from_millis(300));
+    let held = Arc::new(HeldCalls::default());
+    let requests = held.clone();
+    let (app, _) = forge_review(move |_, path, _| {
+        requests.hold_first_requests();
         match path {
             "/api/repos" | "/api/pushes?limit=20" => json_answer(json!([])),
             _ => (404, "", String::new()),
@@ -236,13 +279,11 @@ fn the_pull_has_its_own_place_when_the_page_holds_every_other() {
         let pages: Vec<_> = (0..CALLS)
             .map(|_| s.spawn(|| call(&app, "GET", "repos", None).status))
             .collect();
-        std::thread::sleep(Duration::from_millis(100));
-        assert_eq!(
-            call(&app, "GET", "repos", None).status,
-            503,
-            "the page's four are taken"
-        );
+        held.wait_until_full();
+        let busy = call(&app, "GET", "repos", None);
         pull(&app);
+        held.release();
+        assert_eq!(busy.status, 503, "the page's four are taken");
         let feeds = app.handle("GET", "/api/feeds", None, &[]);
         let feed = &serde_json::from_slice::<Value>(&feeds.body).unwrap()["feeds"][FEED];
         assert!(feed["error"].is_null(), "{feed}");
