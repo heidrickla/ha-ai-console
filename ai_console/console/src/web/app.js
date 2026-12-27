@@ -184,29 +184,39 @@ const expander = (key, redraw) => {
   };
 };
 
-/* A Map preserves each name's slot across views without special property names. */
+/* Each name keeps its color slot across views and reloads; null marks a slot given up. */
 const ROUTE_TONES = ['cyan', 'amber', 'teal', 'violet', 'pink', 'lime', 'blue'];
 const MODEL_TONES = ['violet', 'pink', 'teal', 'lime', 'cyan', 'amber', 'blue'];
-const slotMaps = new Map();
-function slotIndex(ns, name) {
-  let m = slotMaps.get(ns);
-  if (!m) {
-    m = new Map();
+const slotLists = new Map();
+function slots(ns) {
+  if (!slotLists.has(ns)) {
+    let list = [];
     try {
       const saved = JSON.parse(store('slots.' + ns) || '[]');
-      if (Array.isArray(saved)) for (const n of saved) if (typeof n === 'string' && !m.has(n)) m.set(n, m.size);
+      if (Array.isArray(saved)) list = saved.map((n, i) => typeof n === 'string' && saved.indexOf(n) === i ? n : null);
     } catch (e) { /* a damaged stored list starts a new one */ }
-    slotMaps.set(ns, m);
+    slotLists.set(ns, list);
   }
-  if (!m.has(name)) {
-    m.set(name, m.size);
-    store('slots.' + ns, JSON.stringify([...m.keys()]));
+  return slotLists.get(ns);
+}
+function slotIndex(ns, name) {
+  const list = slots(ns);
+  if (!list.includes(name)) {
+    list[list.includes(null) ? list.indexOf(null) : list.length] = name;
+    store('slots.' + ns, JSON.stringify(list));
   }
-  return m.get(name);
+  return list.indexOf(name);
 }
 const seriesColor = (tone) => 'var(--' + tone + ')';
 const routeColor = (name) => seriesColor(ROUTE_TONES[slotIndex('route', name)] || 'dim');
-const modelTone = (name) => MODEL_TONES[Math.min(slotIndex('model', name), MODEL_TONES.length - 1)];
+/* Models retire, so one the meter no longer reports gives its color to a newer one. Past the palette a
+   model is dim, never another model's color. */
+function assignModelTones(names) {
+  const list = slots('model');
+  list.forEach((n, i) => { if (i >= MODEL_TONES.length || !names.includes(n)) list[i] = null; });
+  names.forEach((n) => slotIndex('model', n));
+}
+const modelTone = (name) => MODEL_TONES[slotIndex('model', name)] || 'dim';
 const own = (o, k) => (o && typeof o === 'object' && Object.hasOwn(o, k) ? o[k] : undefined);
 const dict = () => Object.create(null);
 
@@ -423,6 +433,48 @@ function budgetCard() {
       h('div', { class: 'sub' }, 'Booked charges include reported usage, conservative charges for uncertain usage, and any balance adjustments.'));
 }
 
+/* ---------- chart text ---------- */
+/* The width of a chart label, in the font style.css gives `svg text`. */
+let textPen;
+function textWidth(text) {
+  if (textPen === undefined) {
+    textPen = document.createElement('canvas').getContext('2d');
+    if (textPen) textPen.font = '11px ' + (getComputedStyle(document.documentElement).getPropertyValue('--sans').trim() || 'sans-serif');
+  }
+  return textPen ? textPen.measureText(text).width : text.length * 7;
+}
+/* Places a row of axis labels between lo and hi so that none touches the next. Each tick has an x and its
+   label's forms, longest first: the longest form that fits is used for all, else the shortest one on every
+   second, third or later tick, counted back from the newest. */
+function axisLabels(ticks, lo, hi, centered) {
+  const place = (form, step) => {
+    const row = [];
+    for (let i = ticks.length - 1; i >= 0; i -= step) {
+      const text = ticks[i].forms[form], width = textWidth(text);
+      row.unshift({ text, width, x: clamp(ticks[i].x - (centered ? width / 2 : 0), lo, Math.max(lo, hi - width)) });
+    }
+    return row.every((l, i) => !i || row[i - 1].x + row[i - 1].width + 6 <= l.x) ? row : null;
+  };
+  if (!ticks.length) return [];
+  const forms = ticks[0].forms.length;
+  for (let form = 0; form < forms; form++) { const row = place(form, 1); if (row) return row; }
+  for (let step = 2; ; step++) { const row = place(forms - 1, step); if (row) return row; }
+}
+/* The text in lines no wider than max, broken at spaces and, in a longer word, between letters. */
+function wrapText(text, max) {
+  const lines = [''];
+  for (const word of text.split(' ')) {
+    const last = lines[lines.length - 1];
+    if (last && textWidth(last + ' ' + word) <= max) { lines[lines.length - 1] += ' ' + word; continue; }
+    if (last) lines.push('');
+    for (const ch of word) {
+      if (lines[lines.length - 1] && textWidth(lines[lines.length - 1] + ch) > max) lines.push('');
+      lines[lines.length - 1] += ch;
+    }
+  }
+  return lines;
+}
+
 /* ---------- usage ---------- */
 function sparkline(values) {
   const W = 110, H = 34, pad = 5;
@@ -477,6 +529,7 @@ function niceMax(v) {
 }
 const rowTokens = (r) => (r.input_tokens || 0) + (r.output_tokens || 0) + (r.cache_read || 0) + (r.cache_write || 0);
 
+const weekday = (d) => d.toLocaleDateString('en-US', { weekday: 'short' });
 function trendBuckets(m, mode) {
   const end = tms(m.at);
   const hourEnd = Math.floor(end / 3600000) * 3600000;
@@ -485,12 +538,13 @@ function trendBuckets(m, mode) {
     for (let i = 167; i >= 0; i--) buckets.push({ start: hourEnd - i * 3600000, label: '', by: dict() });
     const byStart = new Map(buckets.map((b) => [b.start, b]));
     for (const r of m.hourly) { const b = byStart.get(Math.floor(tms(r.t) / 3600000) * 3600000); if (b) b.by[r.model] = (b.by[r.model] || 0) + rowTokens(r); }
-    buckets.forEach((b) => { const d = new Date(b.start); b.label = d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' }) + ' ' + p2(d.getHours()) + ':00'; b.axis = d.getHours() === 0; b.short = d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' }); });
+    buckets.forEach((b) => { const d = new Date(b.start), day = weekday(d) + ' ' + d.getDate(); b.label = day + ' ' + p2(d.getHours()) + ':00'; if (d.getHours() === 0) b.axis = [day, weekday(d)]; });
   } else {
     const today = new Date(end); today.setHours(0, 0, 0, 0);
     for (let i = 6; i >= 0; i--) {
       const d = new Date(today); d.setDate(d.getDate() - i);
-      buckets.push({ start: d.getTime(), end: new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime(), label: d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }), by: dict(), axis: true });
+      const label = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+      buckets.push({ start: d.getTime(), end: new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime(), label, by: dict(), axis: [label, weekday(d) + ' ' + d.getDate(), weekday(d)] });
     }
     for (const r of m.hourly) { const t = tms(r.t); const b = buckets.find((x) => t >= x.start && t < x.end); if (b) b.by[r.model] = (b.by[r.model] || 0) + rowTokens(r); }
   }
@@ -505,7 +559,6 @@ function modelOrder(m) {
 
 function trendChart(m, width) {
   const buckets = trendBuckets(m, S.trend), models = modelOrder(m);
-  models.forEach(modelTone);
   const L = 44, B = 24, T = 8, R = 6, H = 220, W = Math.max(300, width);
   const total = (b) => Object.values(b.by).reduce((a, v) => a + v, 0);
   const max = niceMax(Math.max(...buckets.map(total), 0));
@@ -527,11 +580,12 @@ function trendChart(m, width) {
       svg.append(s('foreignObject', { x: bx, y: top, width: bw, height, 'aria-hidden': 'true' },
         h('div', { class: 'seg trend-column', style: 'gap:' + gap + 'px' }, parts.map((n) => weightedSegment(b.by[n], modelTone(n))))));
     }
-    if (b.axis) svg.append(s('text', { x: dense ? x0 : x0 + slotW / 2, y: H - 6, 'text-anchor': dense ? 'start' : 'middle' }, dense ? b.short : b.label));
     const hit = s('rect', { class: 'hit', x: x0, y: T, width: slotW, height: H - T - B, tabindex: dense ? null : 0, 'data-bucket': b.label, 'aria-label': b.label + ', ' + fmtN(total(b)) + ' tokens' });
     bindTip(hit, () => [b.label, parts.sort((a, c) => b.by[c] - b.by[a]).map((n) => ({ color: seriesColor(modelTone(n)), label: n, value: fmtN(b.by[n]) })).concat([{ label: 'Total', value: fmtN(total(b)) }])]);
     svg.append(hit);
   });
+  const ticks = buckets.flatMap((b, i) => b.axis ? [{ x: L + (dense ? i : i + 0.5) * slotW, forms: b.axis }] : []);
+  axisLabels(ticks, L, W, !dense).forEach((l) => svg.append(s('text', { x: l.x, y: H - 6 }, l.text)));
   return svg;
 }
 
@@ -561,6 +615,7 @@ function costCard(m) {
     rows.length ? h('div', { class: 'mlist' }, rows.map((r) => h('div', { class: 'mrow' },
       h('div', { class: 'top2' }, h('span', { class: 'name' }, legendItem(seriesColor(modelTone(r.model)), r.model)), h('b', null, fmtUsd(r.cost_usd))),
       h('div', { class: 'sub' }, fmtN(r.tokens) + ' tokens, ' + fmtN(r.requests) + ' requests, ' + Math.round(r.share * 100) + '% of booked charges'),
+      r.tokens > 0 && r.cost_usd === 0 ? h('div', { class: 'sub t-warn', 'data-uncharged': r.model }, 'No charge is booked for these tokens. The meter may lack a price for this model.') : null,
       meterBar(r.share * 100, modelTone(r.model), r.model + ' share of booked model charges this cycle')))) : h('div', { class: 'sub' }, 'No requests this cycle.'));
 }
 
@@ -604,11 +659,11 @@ function recordsCard(m) {
     }));
     note.textContent = body.children.length + ' of ' + recs.length + ' records';
   };
-  const select = (key, label) => h('select', { 'aria-label': label, 'data-filter': key, onchange: (e) => { f[key] = e.target.value; draw(); } },
-    h('option', { value: '' }, 'All ' + label.toLowerCase() + 's'), uniq(key).map((v) => h('option', { value: v, selected: f[key] === v }, v)));
+  const select = (key, label, plural) => h('select', { 'aria-label': label, 'data-filter': key, onchange: (e) => { f[key] = e.target.value; draw(); } },
+    h('option', { value: '' }, 'All ' + plural), uniq(key).map((v) => h('option', { value: v, selected: f[key] === v }, v)));
   const card = h('div', { class: 'card', 'data-card': 'records' },
     head('Request records', note, more.btn),
-    h('div', { class: 'filters' }, select('model', 'Model'), select('status', 'Status'),
+    h('div', { class: 'filters' }, select('model', 'Model', 'models'), select('status', 'Status', 'statuses'),
       h('input', { type: 'text', placeholder: 'Label contains', 'aria-label': 'Label', 'data-filter': 'label', value: f.label, oninput: (e) => { f.label = e.target.value; draw(); } })),
     h('div', { class: 'tw', tabindex: 0, role: 'region', 'aria-label': 'Request records' }, h('table', { 'data-table': 'records', 'aria-label': 'Metered request records' },
       h('thead', null, h('tr', null, ['Time', 'Model', 'Label', 'Status'].map((c) => h('th', { scope: 'col' }, c)), ['Input', 'Output', 'Cache', 'Booked amount', 'Duration'].map((c) => h('th', { class: 'n', scope: 'col' }, c)))), body)));
@@ -627,18 +682,22 @@ function heatmapCard(m) {
   const svg = s('svg', { width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Daily tokens over the last year' });
   ['Mon', 'Wed', 'Fri'].forEach((d, i) => svg.append(s('text', { x: 0, y: TY + (1 + i * 2) * (C + G) + C - 1 }, d)));
   let lastMonth = -1;
+  const months = [];
   for (let w = 0; w < 53; w++) {
     for (let d = 0; d < 7; d++) {
       const t = first + (w * 7 + d) * DAY;
       if (t > endUTC) continue;
       const dt = new Date(t), key = dt.toISOString().slice(0, 10), rec = days.get(key);
-      if (d === 0 && dt.getUTCMonth() !== lastMonth) { lastMonth = dt.getUTCMonth(); svg.append(s('text', { x: LX + w * (C + G), y: 11 }, dt.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }))); }
+      if (d === 0 && dt.getUTCMonth() !== lastMonth) { lastMonth = dt.getUTCMonth(); months.push({ x: LX + w * (C + G), forms: [dt.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })] }); }
       const v = rec ? rec.tokens : 0;
       const cell = s('rect', { class: 'cell', x: LX + w * (C + G), y: TY + d * (C + G), width: C, height: C, rx: 2, fill: 'var(--h' + level(v) + ')', tabindex: v ? 0 : null, 'data-date': key, 'data-level': level(v) });
       bindTip(cell, () => [key, [{ label: 'Tokens', value: fmtN(v) }, { label: 'Requests', value: fmtN(rec ? rec.requests : 0) }, { label: 'Booked charges', value: fmtUsd(rec ? rec.cost_usd : 0) }]]);
       svg.append(cell);
     }
   }
+  // The year can open on a month's last week, too narrow for its name beside the next month's.
+  if (months.length > 1 && !axisLabels(months.slice(0, 2), 0, W)[1]) months.shift();
+  axisLabels(months, 0, W).forEach((l) => svg.append(s('text', { x: l.x, y: 11 }, l.text)));
   return h('div', { class: 'card', 'data-card': 'heatmap' },
     head('Daily tokens, last year', h('span', { class: 'sub' }, m.daily.length + ' active days')),
     h('div', { class: 'heat-scroll' }, svg),
@@ -649,6 +708,7 @@ function usageView(view) {
   const codex = guard('Codex subscription', codexUsageCard);
   const m = feedData('meter');
   if (!m) { put(view, codex, noData('meter', 'Calls and cost need the meter feed.')); return; }
+  assignModelTones(modelOrder(m));
   const w = view.clientWidth || 960;
   const wide = innerWidth > 1100;
   put(view, codex, guard('Usage tiles', () => tilesRow(m)),
@@ -838,26 +898,25 @@ function flowChart(events, width) {
   for (const e of events) { const k = e.caller + '\u0000' + e.route; if (!cell.has(k)) cell.set(k, []); cell.get(k).push(e); }
   const lTot = callers.map((c) => events.filter((e) => e.caller === c).length);
   const rTot = names.map((n) => events.filter((e) => e.route === n).length);
-  const k = Math.min(6, 150 / Math.max(1, events.length)), MINH = 26, GAP = 14, PAD = 8;
-  const narrow = width < 520;
-  const LW = narrow ? 76 : 100, RW = narrow ? 100 : 150, NODE = 10;
+  const k = Math.min(6, 150 / Math.max(1, events.length)), LINE = 13, GAP = 14, PAD = 8, NODE = 10, TEXT = 6;
   const W = Math.max(300, width);
-  const layout = (tot) => { let y = PAD; return tot.map((t) => { const hh = Math.max(MINH, t * k); const r = { y, h: hh }; y += hh + GAP; return r; }); };
-  const L = layout(lTot), R = layout(rTot);
+  const calls = (n) => fmtN(n) + (n === 1 ? ' call' : ' calls');
+  const fails = names.map((n) => events.filter((e) => e.route === n && e.ok === false).length);
+  // Each side is as wide as its widest label, up to a share of the chart; a label past that wraps.
+  const column = (labels, share) => {
+    const width = Math.min(W * share, Math.ceil(Math.max(...labels.flat().map(textWidth))) + 1);
+    return { width, labels: labels.map(([name, sub]) => [...wrapText(name, width).map((text) => ({ text, ink: true })), ...wrapText(sub, width).map((text) => ({ text }))]) };
+  };
+  const left = column(callers.map((c, i) => [c, calls(lTot[i])]), 0.28);
+  const right = column(names.map((n, j) => [n, calls(rTot[j]) + (fails[j] ? ', ' + fails[j] + ' failed' : '')]), 0.36);
+  const layout = (tot, { labels }) => { let y = PAD; return tot.map((t, i) => { const hh = Math.max(labels[i].length * LINE, t * k); const r = { y, h: hh }; y += hh + GAP; return r; }); };
+  const L = layout(lTot, left), R = layout(rTot, right);
   const H = Math.max(L[L.length - 1].y + L[L.length - 1].h, R[R.length - 1].y + R[R.length - 1].h) + PAD;
-  const xl = LW, xr = W - RW - 2 * NODE;
+  const xl = left.width + TEXT + NODE, xr = W - right.width - TEXT - 2 * NODE;
   const svg = s('svg', { class: 'chart', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Calls from callers to routes, ' + events.length + ' in the window' });
-  callers.forEach((c, i) => {
-    svg.append(s('rect', { x: xl - NODE, y: L[i].y, width: NODE, height: L[i].h, rx: 2, fill: 'var(--dim)' }),
-      s('text', { class: 'ink', x: xl - NODE - 6, y: L[i].y + L[i].h / 2 - 2, 'text-anchor': 'end' }, c),
-      s('text', { x: xl - NODE - 6, y: L[i].y + L[i].h / 2 + 11, 'text-anchor': 'end' }, fmtN(lTot[i]) + (lTot[i] === 1 ? ' call' : ' calls')));
-  });
-  names.forEach((n, j) => {
-    const fails = events.filter((e) => e.route === n && e.ok === false).length;
-    svg.append(s('rect', { x: xr + NODE, y: R[j].y, width: NODE, height: R[j].h, rx: 2, fill: routeColor(n) }),
-      s('text', { class: 'ink', x: xr + 2 * NODE + 6, y: R[j].y + R[j].h / 2 - 2 }, n),
-      s('text', { x: xr + 2 * NODE + 6, y: R[j].y + R[j].h / 2 + 11 }, fmtN(rTot[j]) + (rTot[j] === 1 ? ' call' : ' calls') + (fails ? ', ' + fails + ' failed' : '')));
-  });
+  const label = (lines, node, x, anchor) => lines.map((l, i) => s('text', { class: l.ink ? 'ink' : null, x, y: node.y + node.h / 2 + (i - lines.length / 2) * LINE + 11, 'text-anchor': anchor }, l.text));
+  callers.forEach((c, i) => svg.append(s('rect', { x: xl - NODE, y: L[i].y, width: NODE, height: L[i].h, rx: 2, fill: 'var(--dim)' }), ...label(left.labels[i], L[i], xl - NODE - TEXT, 'end')));
+  names.forEach((n, j) => svg.append(s('rect', { x: xr + NODE, y: R[j].y, width: NODE, height: R[j].h, rx: 2, fill: routeColor(n) }), ...label(right.labels[j], R[j], xr + 2 * NODE + TEXT, 'start')));
   const lUsed = callers.map(() => 0), rUsed = names.map(() => 0);
   const flows = s('g', null), pills = s('g', null);
   callers.forEach((c, i) => names.forEach((n, j) => {

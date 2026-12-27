@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.30.1 - 2026-12-27
+
+- Usage gives every model its own color when a new one arrives, such as Claude Opus 5.6 and Sonnet 5.6: a model that left the reading gives its color up, and models past the palette are dim. Before, new models all took the last color once older ones had filled the palette.
+- A model with tokens and no booked charge says so on the charges card.
+- Chart labels fit the width they have: the days under Tokens by model shorten on a phone instead of overlapping, and the caller and route names on Routing are no longer cut off.
+- Quota readings whose used and remaining shares add up to 100 only after rounding are accepted instead of refused.
+
 ## 0.30.0 - 2026-12-22
 
 - A new install shows an administrator a setup card that lists the addresses refused so far with an Allow button, makes the signed-in user the owner, and creates service tokens that are shown once. Existing installs do not show it.

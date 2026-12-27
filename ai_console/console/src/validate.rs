@@ -320,6 +320,9 @@ fn meter(v: &Value) -> R {
     })
 }
 
+/// How far a native window's used and remaining percentages may total from 100: float rounding only.
+const PCT_ROUNDING: f64 = 1e-9;
+
 fn antigravity(v: &Value) -> R {
     choice(v, "", "provider", &["antigravity"])?;
     choice(v, "", "source", &["native-cli"])?;
@@ -332,7 +335,10 @@ fn antigravity(v: &Value) -> R {
                 return Err(bad(p, key, "expected a percentage between 0 and 100"));
             }
         }
-        if r["used_pct"].as_f64().unwrap() != 100.0 - r["remaining_pct"].as_f64().unwrap() {
+        // The collector sends `100 - remaining` in shortest round-trip form, and parsing it
+        // back here can land a unit in the last place away, so equality allows float rounding.
+        let total = r["used_pct"].as_f64().unwrap() + r["remaining_pct"].as_f64().unwrap();
+        if (total - 100.0).abs() > PCT_ROUNDING {
             return Err(bad(p, "remaining_pct", "used and remaining must total 100"));
         }
         time(r, p, "resets_at", false)?;

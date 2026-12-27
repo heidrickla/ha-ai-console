@@ -100,3 +100,16 @@ fn actual_collector_fractional_readings_remain_canonical() {
         204
     );
 }
+
+#[test]
+fn collector_readings_that_lose_a_unit_in_parsing_are_accepted() {
+    // The collector's exact text for a 0.8474337369372327 fraction: used is 100 - remaining
+    // there, but parsing both back here lands used one unit in the last place away.
+    let r = rig("native-rounding");
+    let body = r#"{"v":1,"at":"2026-12-27T09:00:00Z","provider":"antigravity","source":"native-cli","windows":[{"model_group":"Gemini Models","window":"week","remaining_pct":84.74337369372327,"used_pct":15.256626306276729,"resets_at":"2026-12-28T23:28:38Z"}]}"#;
+    r.clock.store(
+        ai_console::clock::parse_rfc3339("2026-12-27T09:00:00Z").unwrap(),
+        Ordering::SeqCst,
+    );
+    assert_eq!(post(&r, "antigravity", body, workstation()).status, 204);
+}

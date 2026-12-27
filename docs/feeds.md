@@ -154,6 +154,7 @@ Produced by whatever meters your API spend. Times are RFC 3339 UTC; money is USD
 - `tiles.now` is the last `window_h` hours, `prev` the window before it; `spark` is 24 hourly points over `now`. `failed` counts rows whose status is not settled, refused, batch-call or reserved; `refused` counts refused rows. Latency is `t_end - t` over rows with both.
 - `hourly` covers the last 7 days, one row per hour and model with any request. `by_model` covers the current cycle. `records` are the newest 200 rows. `daily` covers the last 366 days, days with no request omitted.
 - `tokens` is input plus output plus cache read plus both cache writes.
+- `model` is any name of up to 300 bytes. Usage shows it as sent, so a new model needs no Console change. A model in `by_model` with tokens and a `cost_usd` of 0 is marked as having no booked charge.
 - Providers shows API credits under Quotas. With proxy credentials available, the card appears under All. If the proxy is off, its key is missing or it has yet to return credentials, the card stays beside the native quota reading. A missing meter or a zero budget omits the card.
 - `cycle.spent_usd` is the booked ledger total, including any balance adjustments. `cycle.reserved_usd` is the amount still held for open work. The remaining budget subtracts both figures. When present, `cycle.charge_basis` gives `usage_priced_usd` from reported usage, `reserve_booked_usd` charged at the reservation, `unclassified_usd` whose basis the ledger cannot prove, and signed `adjustments_usd`. The producer reconciles the full cycle before rounding each figure. The Console checks each breakdown against its own total, allowing $0.000003 for independent rounding. It rejects an inconsistent feed and keeps the last good reading. The recent records cover only part of a cycle.
 - A finalized record can carry `charge_basis` with the first three amounts. A mixed batch can have amounts in multiple components. An open record can carry `reserved_usd` for its outstanding hold. Older feeds can omit both fields. An interrupted stream in an older feed displays its amount without an inferred basis.
@@ -165,7 +166,7 @@ Pushed by the producer: the calls of Claude subagents and Codex runs over the la
 ```json
 {"v":1,"at":"2026-11-17T08:00:00Z","source":"workstation",
  "events":[
-  {"id":"claude:a0a013094295beecb","t":"2026-11-17T06:43:26Z","caller":"delegate","route":"claude","model":"claude-opus-5-5","ok":true,"tool_calls":54},
+  {"id":"claude:a0a013094295beecb","t":"2026-11-17T06:43:26Z","caller":"delegate","route":"claude","model":"claude-opus-5-6","ok":true,"tool_calls":54},
   {"id":"codex:01a1b255-85ee-7dd0-a832-fb7a6b17bb34","t":"2026-11-17T05:00:00Z","caller":"delegate","route":"codex","model":"gpt-6-sol","ok":true,"latency_ms":412000}]}
 ```
 

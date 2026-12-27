@@ -67,7 +67,7 @@ const logs = [
 
 const registeredModels = {
   'codex-main.json': ['gpt-6-sol', 'gpt-6-luna'],
-  'claude-main.json': ['claude-sonnet-5-5'],
+  'claude-main.json': ['claude-opus-5-6', 'claude-sonnet-5-6'],
   'gemini-main.json': ['gemini-3-flash'],
   'copilot-main.json': ['copilot/gpt-4.1', 'copilot/gpt-4o', 'copilot/gpt-4o-mini'],
 };

@@ -26,17 +26,18 @@ const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 42949672
 
 function synthetic(now) {
   const hourEnd = Math.floor(now / 3600000) * 3600000;
-  const models = [['claude-opus-5-5', 5], ['claude-sonnet-5-5', 1.2], ['claude-haiku-5-5', 0.25]];
+  // Each model's USD per million input tokens, and its cache-read price as a share of that; output is 5 times input.
+  const models = [['claude-opus-5-6', 4, 0.05], ['claude-sonnet-5-6', 2, 0.05], ['claude-haiku-5-5', 0.1, 0.1], ['claude-opus-5-5', 4, 0.05]];
   const hourly = [];
   for (let i = 167; i >= 0; i--) {
     const t = hourEnd - i * 3600000, hr = new Date(t).getUTCHours();
     const busy = hr >= 13 && hr <= 24 ? 1 : 0.25;
-    models.forEach(([model, price], k) => {
+    models.forEach(([model, price, cached], k) => {
       if (rnd() > 0.55 * busy + 0.1) return;
       const requests = 1 + Math.floor(rnd() * 12 * busy / (k + 1) + 1);
       const input_tokens = requests * Math.floor(2000 + rnd() * 6000), output_tokens = requests * Math.floor(150 + rnd() * 700);
       const cache_read = requests * Math.floor(8000 + rnd() * 40000), cache_write = requests * Math.floor(rnd() * 3000);
-      hourly.push({ t: iso(t), model, requests, input_tokens, output_tokens, cache_read, cache_write, cost_usd: +((input_tokens * price + output_tokens * price * 5 + cache_read * price * 0.1 + cache_write * price * 1.25) / 1e6).toFixed(6) });
+      hourly.push({ t: iso(t), model, requests, input_tokens, output_tokens, cache_read, cache_write, cost_usd: +((input_tokens * price + output_tokens * price * 5 + cache_read * price * cached + cache_write * price * 1.25) / 1e6).toFixed(6) });
     });
   }
   const sum = (rows, key) => rows.reduce((a, r) => a + (r[key] || 0), 0);
@@ -51,7 +52,7 @@ function synthetic(now) {
   const records = [];
   const statuses = ['settled', 'settled', 'settled', 'settled', 'refused', 'upstream-error', 'settled', 'batch-call'];
   for (let i = 0; i < 60; i++) {
-    const t = now - i * 1000 * 60 * (3 + Math.floor(rnd() * 25)), m = models[Math.floor(rnd() * 3)], status = statuses[Math.floor(rnd() * statuses.length)];
+    const t = now - i * 1000 * 60 * (3 + Math.floor(rnd() * 25)), m = models[Math.floor(rnd() * models.length)], status = statuses[Math.floor(rnd() * statuses.length)];
     records.push({ id: 900 - i, t: iso(t), t_end: iso(t + 1000 * (1 + Math.floor(rnd() * 9))), label: ['review-', 'nightly-', 'delegate-', 'probe-'][Math.floor(rnd() * 4)] + Math.floor(rnd() * 1e6).toString(16), path: '/v1/messages', model: m[0], status, http_status: status === 'upstream-error' ? 529 : status === 'refused' ? null : 200, input_tokens: Math.floor(rnd() * 9000), output_tokens: Math.floor(rnd() * 900), cache_read: Math.floor(rnd() * 30000), cache_write: Math.floor(rnd() * 2000), cost_usd: +(rnd() * 0.05).toFixed(4), note: null });
   }
   const daily = [];
@@ -73,12 +74,12 @@ function synthetic(now) {
 
 function events(now) {
   const out = [];
-  const routes = [['voice', ['workstation', 'gpuhost'], 'bonsai'], ['background', ['gpuhost', 'openrouter', 'zai', 'workstation'], 'job:coding'], ['delegate', ['claude', 'codex'], 'claude-opus-5-5']];
+  const routes = [['voice', ['workstation', 'gpuhost'], 'bonsai'], ['background', ['gpuhost', 'openrouter', 'zai', 'workstation'], 'job:coding'], ['delegate', ['claude', 'codex'], 'claude-opus-5-6']];
   for (let i = 0; i < 260; i++) {
     const [caller, rs, requested] = routes[rnd() < 0.3 ? 0 : rnd() < 0.7 ? 1 : 2];
     const route = rs[Math.floor(rnd() * rs.length)], t = now - Math.floor(rnd() * rnd() * 86400000);
     const failed = route === 'openrouter' ? rnd() < 0.35 : rnd() < 0.05;
-    out.push({ id: `demo-${i}`, t: iso(t), caller, requested, route, model: route === 'claude' ? 'claude-opus-5-5' : route === 'codex' ? 'gpt-6-sol' : route === 'openrouter' ? 'nvidia/nemotron-3-ultra-550b-a55b:free' : 'bonsai', ok: !failed, status: failed ? 429 : 200, latency_ms: 300 + Math.floor(rnd() * 3000), ...(failed ? { error: 'rate limited' } : {}) });
+    out.push({ id: `demo-${caller}-${i}`, t: iso(t), caller, requested, route, model: route === 'claude' ? (i % 3 ? 'claude-opus-5-6' : 'claude-sonnet-5-6') : route === 'codex' ? 'gpt-6-sol' : route === 'openrouter' ? 'nvidia/nemotron-3-ultra-550b-a55b:free' : 'bonsai', ok: !failed, status: failed ? 429 : 200, latency_ms: 300 + Math.floor(rnd() * 3000), ...(failed ? { error: 'rate limited' } : {}) });
   }
   return out;
 }

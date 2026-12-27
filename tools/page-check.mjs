@@ -1,6 +1,8 @@
 // Loads the composed page in jsdom with the fixtures behind a stubbed fetch and checks that each view
 // renders and that the no-data and failure states say so. Run from anywhere: node tools/page-check.mjs
+import { fork } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JSDOM, VirtualConsole } from 'jsdom';
@@ -76,8 +78,17 @@ const itemStatus = ({ id, op, kind, qid, project, action, step, step_index }) =>
   ...(action === 'cancel' ? { step: step ?? null, step_index: step_index ?? null } : {}),
 });
 
+// Each section opens its own pages and spends most of its time waiting on their timers, so the sections run in
+// several processes: the parent hands each child the next section and prints what it checked. A section waits
+// only behind its own process, as it did when there was one.
+const sections = [];
+const section = (run) => sections.push(run);
 let failures = 0;
-const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + extra}`); };
+let lines = [];
+const check = (name, ok, extra = '') => { if (!ok) failures++; lines.push(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + extra}`); };
+
+// The width of chart text at 11 px in a sans-serif of ordinary width.
+const textWidth = (text) => [...text].reduce((n, c) => n + 11 * (/[mwMW]/.test(c) ? 0.93 : /[ iljtfrI.,:'|]/.test(c) ? 0.34 : /[A-Z]/.test(c) ? 0.68 : 0.59), 0);
 
 async function open(feeds, url = 'http://localhost/', blockStorage = false, cliproxy = { configured: false, key_set: false, stopped: null }, refreshAnswer = { status: 200, body: { ok: true } }, management = null, oracle = {}, review = null, procedure = {}) {
   const errors = [], fetched = [], posted = [], dialogs = [];
@@ -93,6 +104,8 @@ async function open(feeds, url = 'http://localhost/', blockStorage = false, clip
       w.Date.now = () => frozen;
       w.matchMedia = (media) => ({ media, matches: false });
       w.__reads = new Map();
+      // jsdom draws no text, so a canvas measures it with the page font's usual letter widths at 11 px.
+      w.HTMLCanvasElement.prototype.getContext = () => ({ measureText: (text) => ({ width: textWidth(text) }) });
       // A native dialog is recorded and accepted, so a call that came back shows as a sent request.
       for (const name of ['alert', 'confirm', 'prompt']) w[name] = () => { dialogs.push(name); return true; };
       if (blockStorage) Object.defineProperty(w, 'localStorage', { get() { throw new Error('storage blocked'); } });
@@ -248,12 +261,12 @@ function timeoutClock(w) {
 
 // No native dialog in the web sources: Home Assistant's ingress iframe and embedded views (the
 // desktop app's browser pane) never show one, and the page then waits on it forever.
-{
+section(async () => {
   const calls = readdirSync(web, { recursive: true }).filter((f) => /\.(js|html)$/.test(f))
     .flatMap((f) => readFileSync(join(web, f), 'utf8').split('\n').map((line, i) => [f + ':' + (i + 1), line]))
     .filter(([, line]) => /(?<![\w$])(alert|confirm|prompt)\s*\(/.test(line)).map(([at]) => at);
   check('source: no native alert, confirm or prompt call in the web sources', calls.length === 0, calls.join(' '));
-}
+});
 
 // A destructive action asks in the page: one click sends nothing and opens the question with focus
 // on Confirm, Cancel sends nothing and restores the button, and Confirm sends exactly one request.
@@ -320,14 +333,92 @@ function themedBars(name, p) {
 }
 
 // The shared theme: linked ahead of the page's own style, vendored with its version header.
-{
+section(async () => {
   check('theme: css linked before the page style', html.indexOf('href="airgap-theme/theme.css"') > 0 && html.indexOf('href="airgap-theme/theme.css"') < html.indexOf('<style>'));
   check('theme: script linked, relative', html.includes('src="airgap-theme/theme.js"'));
   for (const f of ['theme.css', 'theme.js']) check(`theme: ${f} carries the airgap-theme 1.4.0 header`, /^\/\* airgap-theme 1\.4\.0\b/.test(readFileSync(join(theme, f), 'utf8')));
-}
+});
+
+// A new model: shown under its own name and color beside the ones it replaces, whatever the browser remembers.
+section(async () => {
+  const retired = ['opus-4-6', 'opus-4-7', 'opus-4-8', 'opus-5', 'sonnet-4-6', 'sonnet-5', 'haiku-4-5', 'fable-5', 'fable-5-1'].map((n) => 'claude-' + n);
+  const usageOf = (names) => {
+    const feeds = allFeeds(), [hour] = feeds.meter.data.hourly;
+    feeds.meter.data.hourly = names.map((model) => ({ ...hour, model }));
+    feeds.meter.data.by_model = names.map((model, i) => ({ model, requests: 4, tokens: 84500, cost_usd: i ? 0.31 : 0, share: 1 / names.length }));
+    return feeds;
+  };
+  const drawn = (p) => Object.fromEntries(p.q('[data-card=cost] .mrow').map((r) => [r.querySelector('.name').textContent, fillNames(p, `[aria-label="${r.querySelector('.name').textContent} share of booked model charges this cycle"] b`)]));
+  const now = ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2', 'claude-opus-9[1m]'];
+  const p = await open(usageOf(now), undefined, undefined, undefined, undefined, null, { storage: { 'ai-console.slots.model': JSON.stringify(retired) } });
+  await p.tab('usage');
+  const tones = drawn(p);
+  check('models: every model has its own color though older ones filled the palette', Object.keys(tones).sort().join() === now.slice().sort().join()
+    && new Set(Object.values(tones)).size === now.length && !Object.values(tones).includes('f-dim'), JSON.stringify(tones));
+  check('models: the trend, its legend and its table name every model', now.every((n) => p.q('[data-card=trend] .legend')[0].textContent.includes(n) && p.q('[data-table=trend] th').some((th) => th.textContent === n))
+    && p.q('[data-card=trend] .seg b').length === now.length);
+  check('models: tokens without a booked charge say so, and only those', p.q('[data-uncharged]').map((e) => e.dataset.uncharged).join() === now[0], p.q('[data-card=cost]')[0].textContent);
+  clean('models', p);
+  const over = await open(usageOf([...now, 'model-8', 'model-9']));
+  await over.tab('usage');
+  const many = drawn(over);
+  check('models: past the palette a model is dim, not another model\'s color', many['model-8'] === 'f-dim' && many['model-9'] === 'f-dim'
+    && new Set(Object.values(many)).size === now.length + 1, JSON.stringify(many));
+});
+
+// Chart labels: at phone, tablet and desktop width none touches another or leaves its chart, and none loses text.
+section(async () => {
+  const local = (...at) => new Date(...at).toISOString();
+  // A few minutes past midnight the newest day has just begun. The year then opens on December's last week, or
+  // ends on November's first.
+  const times = [null, local(2026, 11, 29, 0, 30), local(2026, 10, 3, 0, 30)];
+  const faults = (p, sel) => p.q(sel).flatMap((svg) => {
+    const W = Number(svg.getAttribute('viewBox').split(' ')[2]);
+    const boxes = [...svg.querySelectorAll('text')].map((t) => {
+      const width = textWidth(t.textContent), x = Number(t.getAttribute('x')), anchor = t.getAttribute('text-anchor');
+      const left = anchor === 'end' ? x - width : anchor === 'middle' ? x - width / 2 : x;
+      return { text: t.textContent, left, right: left + width, y: Number(t.getAttribute('y')) };
+    });
+    return [...boxes.filter((b) => b.left < 0 || b.right > W + 0.01).map((b) => 'cut: ' + b.text),
+      ...boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => Math.abs(a.y - b.y) < 11 && a.left < b.right && b.left < a.right).map((b) => a.text + ' on ' + b.text))];
+  });
+  const flows = '[data-card=flows] svg';
+  for (const width of [390, 768, 1280]) {
+    const size = (p) => {
+      p.dom.window.innerWidth = width;
+      Object.defineProperty(p.dom.window.HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => width - 47 });
+      p.dom.window.__aiConsole.render();
+    };
+    for (const at of times) {
+      const feeds = allFeeds();
+      if (at) feeds.meter.data.at = at;
+      const p = await open(feeds);
+      await p.tab('usage');
+      size(p);
+      const name = `labels ${width}${at ? ' ' + at.slice(0, 10) : ''}`;
+      for (const mode of ['day', 'hour']) {
+        p.dom.window.__aiConsole.S.trend = mode;
+        p.dom.window.__aiConsole.render();
+        const bad = faults(p, '[data-card=trend] svg.chart');
+        check(`${name}: the ${mode} chart's labels are whole and apart`, bad.length === 0 && p.q('[data-card=trend] svg.chart text').length > 6, bad.join(' | '));
+      }
+      const bad = faults(p, '[data-card=heatmap] svg');
+      check(`${name}: the year's month labels are whole and apart`, bad.length === 0 && p.q('[data-card=heatmap] svg text').length > 12, bad.join(' | '));
+    }
+    const feeds = allFeeds(), [event] = feeds.routes.data.events;
+    const caller = 'a-caller-with-a-long-name-of-its-own', route = 'a route named at length';
+    feeds.routes.data.events.push(...Array.from({ length: 120 }, (_, i) => ({ ...event, id: 'long-' + i, t: feeds.routes.data.at, caller, route, ok: i > 14 })));
+    const p = await open(feeds);
+    await p.tab('routes');
+    size(p);
+    const bad = faults(p, flows), drawn = p.q(flows + ' text').map((t) => t.textContent).join('').replaceAll(' ', '');
+    check(`labels ${width}: the route flow's labels are whole and apart`, bad.length === 0, bad.join(' | '));
+    check(`labels ${width}: a long caller, route and count keep all their text`, [caller, route, 'background', '120 calls, 15 failed'].every((t) => drawn.includes(t.replaceAll(' ', ''))), drawn);
+  }
+});
 
 // Scenario 1: every feed present.
-{
+section(async () => {
   const p = await open(allFeeds());
   check('landing: Projects on Cards, its first page', p.q('[data-main][aria-selected=true]').map((b) => b.dataset.main).join() === 'projects'
     && p.q('[data-subnav=projects] [aria-selected=true]').map((b) => b.textContent).join() === 'Cards' && p.q('[data-overview]').length === 0);
@@ -433,9 +524,9 @@ function themedBars(name, p) {
   check('the theme adds its scan element', p.q('.scan').length === 1);
   check('no script errors', p.errors.length === 0, p.errors.join('\n'));
   p.close();
-}
+});
 
-{
+section(async () => {
   const feeds = allFeeds();
   const cloud = feeds.cloud.data;
   Object.assign(cloud.providers.openrouter, { model_count: 3, routable_models: 1, blocked_models: 1 });
@@ -474,9 +565,9 @@ function themedBars(name, p) {
     counts('cloud:zai') === '1/0%' && counts('zai') === '1/100%' && counts('cloud:other') === '1/0%');
   clean('providers current bridge', p);
   p.close();
-}
+});
 
-{
+section(async () => {
   const feeds = allFeeds();
   const m = feeds.meter.data;
   Object.assign(m.cycle, { budget_usd: 50, spent_usd: 20, reserved_usd: 7 });
@@ -529,9 +620,9 @@ function themedBars(name, p) {
     cycleBreakdown.test(p.q('[data-summary=api-credits] ' + basisSelector)[0]?.textContent ?? ''));
   clean('meter booked and reserved', p);
   p.close();
-}
+});
 
-{
+section(async () => {
   const p = await open(weeklyCodexFeeds(), 'http://localhost/#usage/calls');
   const card = p.q('[data-plan=codex]')[0];
   check('usage: the default page shows Codex subscription separately from spend',
@@ -551,11 +642,11 @@ function themedBars(name, p) {
     && stale.q('[data-nodata=meter]').length === 1 && stale.q('[data-tile]').length === 0);
   clean('usage stale Codex', stale);
   stale.close();
-}
+});
 
 // Touch swipes move between the open tab's pages as a tap on the page's button would: a swipe left
 // (finger right to left) opens the next page, a swipe right the previous one, with no wrap.
-{
+section(async () => {
   const p = await open(allFeeds(), 'http://localhost/#proxy/routing');
   const w = p.dom.window;
   const at = () => w.location.hash + ' ' + p.q('[data-subnav=proxy] [aria-selected=true]').map((b) => b.textContent).join();
@@ -617,10 +708,10 @@ function themedBars(name, p) {
   check('swipe: the browser does not take a sideways swipe as back or forward', /html \{ overscroll-behavior-x: none; \}/.test(readFileSync(join(web, 'style.css'), 'utf8')));
   check('swipe: no script errors', p.errors.length === 0, p.errors.join('\n'));
   p.close();
-}
+});
 
 // Scenario 2: nothing received yet.
-{
+section(async () => {
   const none = Object.fromEntries(Object.keys(allFeeds()).map((n) => [n, missing()]));
   const p = await open(none);
   check('no data: nothing is late or failing, so the notice stays hidden', notice(p) === '' && freshOf(p, 'projects')?.state === 'none' && freshOf(p, 'projects')?.width === '0%'
@@ -646,10 +737,10 @@ function themedBars(name, p) {
   clean('no data', p);
   check('no data: no script errors', p.errors.length === 0, p.errors.join('\n'));
   p.close();
-}
+});
 
 // Scenario 3: the router is unreachable and the harness cannot be read; one pushed feed is missing.
-{
+section(async () => {
   const feeds = allFeeds();
   feeds.router = { ...feeds.router, error: 'connection refused' };
   feeds.cloud = missing('connection refused');
@@ -673,10 +764,10 @@ function themedBars(name, p) {
   clean('failure', p);
   check('failure: no script errors', p.errors.length === 0, p.errors.join('\n'));
   p.close();
-}
+});
 
 // Scenario 4: hostile strings as names; a name must be text and nothing else.
-{
+section(async () => {
   const bad = ['constructor', '__proto__', 'toString', '<img src=x onerror="window.__pwned=1">'];
   const feeds = allFeeds();
   const meter = structuredClone(feeds.meter.data);
@@ -701,10 +792,10 @@ function themedBars(name, p) {
   }
   check('hostile: no script errors', p.errors.length === 0, p.errors.join('\n'));
   p.close();
-}
+});
 
 // Scenario 5: wrong shapes reach the page; a view that cannot draw says so and the others still draw.
-{
+section(async () => {
   const feeds = allFeeds();
   feeds.cloud = present({ enabled: 'a', providers: { p: null }, models: { x: null }, at: '2026-11-17T08:00:20Z' });
   feeds.health = present({ hosts: [{ name: '' }, null], at: '2026-11-17T08:00:20Z' });
@@ -728,10 +819,10 @@ function themedBars(name, p) {
   check('shapes: the header and tabs survive', p.q('[data-fresh]').length === 3 && p.q('.tabs[aria-label=Views] [data-main]').length === 6 && p.q('[data-subnav] [data-tab]').length === 21 && !p.q('[data-tab=reviews]').length);
   check('shapes: no script errors', p.errors.length === 0, p.errors.join('\n'));
   p.close();
-}
+});
 
 // Scenario 5b: a pushed feed that cannot tell a call's result says so instead of counting it as neither.
-{
+section(async () => {
   const feeds = allFeeds();
   feeds.routes = present({ v: 1, at: '2026-11-17T08:00:20Z', events: [
     { id: 'u1', t: '2026-11-17T07:59:00Z', caller: 'delegate', route: 'claude', ok: null },
@@ -744,10 +835,10 @@ function themedBars(name, p) {
     /Calls2Succeeded0Failed0Result not reported2/.test(tip) && /does not say whether these calls succeeded or failed/.test(tip), tip);
   check('routes: unknown-result tooltip has no script errors', p.errors.length === 0, p.errors.join('\n'));
   p.close();
-}
+});
 
 // Scenario 6: a feed dated ahead is shown as clock skew; events a little ahead still draw; ages are never negative.
-{
+section(async () => {
   const feeds = allFeeds();
   feeds.meter = { ...feeds.meter, skew_s: 240, age_s: 0 };
   feeds.routes = present({ v: 1, at: '2026-11-17T08:04:00Z', events: [{ id: 'f1', t: '2026-11-17T08:03:00Z', caller: 'delegate', route: 'claude', ok: true }] });
@@ -764,10 +855,10 @@ function themedBars(name, p) {
   clean('skew', p);
   check('skew: no script errors', p.errors.length === 0, p.errors.join('\n'));
   p.close();
-}
+});
 
 // Scenario 7: behind Home Assistant's ingress the page lives under a path prefix; every request must stay under it.
-{
+section(async () => {
   const prefix = '/api/hassio_ingress/TOKEN123/';
   const p = await open(allFeeds(), 'http://localhost' + prefix);
   check('ingress: the feed request is relative to the page path', p.fetched.length >= 1 && p.fetched.every((u) => u === prefix + 'api/feeds'), p.fetched.join(','));
@@ -777,10 +868,10 @@ function themedBars(name, p) {
   check('ingress: the page still draws', p.q('[data-plan]').length === 2);
   check('ingress: no script errors', p.errors.length === 0, p.errors.join('\n'));
   p.close();
-}
+});
 
 // Scenario 8: the request records and the newest calls collapse to the newest 10; the choice is kept per list.
-{
+section(async () => {
   const mk = (i) => new Date(Date.parse('2026-11-17T07:00:00Z') + i * 60000).toISOString().replace('.000', '');
   const feeds = () => {
     const f = allFeeds();
@@ -845,7 +936,7 @@ function themedBars(name, p) {
   b.q('[data-expand=records]')[0]?.click();
   check('records: with storage blocked the toggle does not break the page', b.errors.length === 0 && b.q('[data-card=records]').length === 1, b.errors.join('\n'));
   b.close();
-}
+});
 
 // The model proxy's Quota and Proxy usage pages, from the feeds the console builds (fixtures/proxy-feeds.json,
 // which the Rust tests check against what the console makes of the proxy's answers).
@@ -861,7 +952,7 @@ function proxyFeeds() {
 const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
 
 // The Copilot quota as the proxy hands it on when a field is missing or the read failed.
-{
+section(async () => {
   const feeds = proxyFeeds();
   const quota = feeds.proxy.data.credentials.find((c) => c.id === 'copilot-main.json').copilot_quota;
   quota.snapshots.completions.remaining = null;
@@ -880,10 +971,10 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
   const cell = row(failed, 'copilot-main.json')?.querySelector('[data-copilot]');
   check('copilot: a failed read shows its reason and no numbers', cell?.dataset.copilot === 'error' && /read failed.*HTTP 401: Bad credentials/.test(cell.textContent) && !/of 200/.test(row(failed, 'copilot-main.json').textContent), cell?.textContent);
   clean('copilot error', failed);
-}
+});
 
 // Scenario 9: the proxy is configured and read.
-{
+section(async () => {
   const p = await open(proxyFeeds(), 'http://localhost/', false, ON);
   await p.tab('providers');
   check('proxy: Providers adds the proxy logins to its strip', p.q('[data-fresh]').map((e) => e.dataset.fresh).join() === 'antigravity,meter,routes,router,cloud,health,proxy,proxy_usage' && freshOf(p, 'proxy')?.state === 'ok');
@@ -969,10 +1060,10 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
   clean('proxy usage', p);
   check('proxy: no script errors', p.errors.length === 0, p.errors.join('\n'));
   p.close();
-}
+});
 
 // Scenario 10: routing to API credits when every subscription of a provider is demoted.
-{
+section(async () => {
   const feeds = proxyFeeds();
   const creds = feeds.proxy.data.credentials;
   creds.find((c) => c.id === 'claude-main.json').pace.demoted = true;
@@ -987,10 +1078,10 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
     && row(p, 'codex-main.json').querySelector('.bar b').className === 'f-warn'
     && row(p, 'codex-second.json').querySelector('.bar b').className === 'f-bad');
   p.close();
-}
+});
 
 // Scenario 11: a refresh the proxy refuses names the reason.
-{
+section(async () => {
   const p = await open(proxyFeeds(), 'http://localhost/', false, ON, { status: 502, body: { error: 'the provider refused the read (HTTP 403)' } });
   await p.tab('quota');
   p.q('[data-refresh="codex-main.json"]')[0].click();
@@ -998,10 +1089,10 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
   check('refresh failure: the row names the reason', /refresh failed: the provider refused the read/.test(row(p, 'codex-main.json').textContent));
   check('refresh failure: no script errors', p.errors.length === 0, p.errors.join('\n'));
   p.close();
-}
+});
 
 // Scenario 12: proxy off, no key, refused key, not read yet.
-{
+section(async () => {
   function creditsWithoutProxy(name, p) {
     const cards = p.q('[data-summary=api-credits]');
     check(name + ': the meter balance stays visible once without proxy controls',
@@ -1062,11 +1153,11 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
   check('no meter or proxy: no invented credit card or account data',
     empty.q('[data-summary],[data-cred]').length === 0 && empty.q('[data-proxy=off]').length === 1);
   empty.close();
-}
+});
 
 // A card whose only open step is blocked reads blocked, with the badge, on its card and under
 // Blocked on the waiting card.
-{
+section(async () => {
   const feeds = allFeeds();
   const lab = feeds.projects.data.projects.find((c) => c.id === 'lab-switch');
   lab.state = 'blocked';
@@ -1093,10 +1184,10 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
     !p.q(labCard + ' [data-project-state-reason]').length);
   clean('blocked card', p);
   p.close();
-}
+});
 
 // Resolution is measured from the last decision or completed run, never from the question's age.
-{
+section(async () => {
   const feeds = allFeeds();
   const data = feeds.projects.data;
   const old = new Date(Date.parse(NOW) - 9 * 86400000).toISOString();
@@ -1167,8 +1258,8 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
     !byProject.q('[data-question="old-answer"]').length && !byProject.q('[data-question="manual"]').length);
   clean('question history filter', byProject);
   byProject.close();
-}
-{
+});
+section(async () => {
   const feeds = allFeeds();
   const board = feeds.projects.data.projects;
   const plan = board.find((p) => p.id === 'decision-oracle').burn_to_finish;
@@ -1182,9 +1273,9 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
     fillNames(p, '[data-project-card=hold] [data-step-segment] b') === 'f-pending');
   clean('optional plan', p);
   p.close();
-}
+});
 
-{
+section(async () => {
   const feeds = allFeeds();
   const p = await open(feeds, 'http://localhost/#projects');
   const cards = () => p.q('[data-project-card]').map((el) => el.dataset.projectCard).sort().join();
@@ -1228,11 +1319,11 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
     [row, p.q('nav.tabs')[0]].every((nav) => nav.querySelectorAll('[tabindex="0"]').length === 1));
   clean('project search and tab navigation', p);
   p.close();
-}
+});
 
 // A step waiting for a blocked prerequisite keeps a distinct dependency color and its explanation;
 // waiting for a pending or running one is ordinary order (checked on the decision-oracle card).
-{
+section(async () => {
   const feeds = allFeeds();
   const lab = feeds.projects.data.projects.find((c) => c.id === 'lab-switch');
   const flash = lab.steps.findIndex((step) => step.title === 'Flash the switch');
@@ -1251,9 +1342,9 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
     /Mount the switch \(Waiting for Flash the switch \(blocked\)\)/.test(p.q('[data-blocked-list]')[0]?.textContent ?? ''),
     p.q(labCard)[0]?.textContent);
   clean('stuck prerequisite', p);
-}
+});
 
-{
+section(async () => {
   const feeds = allFeeds();
   const project = feeds.projects.data.projects.find((c) => c.id === 'decision-oracle');
   project.steps[2].title = 'Codex adds Cancel';
@@ -1265,11 +1356,11 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
     p.q('[data-step-worker]').length === 1 && p.q('[data-step-worker]')[0]?.closest('[hidden]') &&
     !p.q('[data-project-workers]')[0]?.closest('[hidden]'));
   p.close();
-}
+});
 
 // The oracle's worker state shows on each step; a stalled step shows when its idle spell began, and a
 // card with stalled steps is flagged. A feed without the fields renders as before.
-{
+section(async () => {
   const feeds = allFeeds();
   const p2 = (n) => String(n).padStart(2, '0');
   const localStamp = (ms) => { const d = new Date(ms); return p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()); };
@@ -1308,21 +1399,21 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
     !p.q('[data-project-stalled]').length && !p.q('[data-step-stalled]').length && !p.q(alarmLine).length);
   clean('worker state', p);
   p.close();
-}
-{
+});
+section(async () => {
   const feeds = allFeeds();
   const p = await open(feeds, 'http://localhost/#projects');
   check('worker state: a feed without the fields shows no state, mark or flag',
     p.q('[data-project-card] [data-step]').length > 0 &&
     !p.q('[data-step-worker-state], [data-step-stalled], [data-project-stalled]').length);
   p.close();
-}
+});
 
 // The board packs each column on its own: a card sits under the card above it in its column at the
 // board's gap, whatever its neighbor's height, and goes under the shortest column (the left on a
 // tie). jsdom has no layout, so the cards' heights and the board's tracks are given; the check reads
 // back where the page put each card and redraws the board through Expand, as a click does.
-{
+section(async () => {
   const p = await open(allFeeds(), 'http://localhost/#projects');
   const w = p.dom.window;
   const heights = { 'decision-oracle': 1200, 'lab-switch': 300, 'house-notes': 500, hold: 200 };
@@ -1372,12 +1463,12 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
   reconciled('board', p);
   clean('board', p);
   p.close();
-}
+});
 
 // A pill shows only for a step an agent is working now: running, its worker not stalled and touched
 // within the oracle's two-hour stall span. Neither an active card, a running control, an assigned
 // worker nor a hand-set "working" model makes one.
-{
+section(async () => {
   const feeds = allFeeds();
   const cards = feeds.projects.data.projects;
   const minutesAgo = (m) => new Date(Date.parse(NOW) - m * 60000).toISOString();
@@ -1442,11 +1533,11 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
     chips('decision-oracle').map(text).join() === 'Codex subagent|Console page|working', chips('decision-oracle').map(text).join(' / '));
   clean('step pills', p);
   p.close();
-}
+});
 
 // A running step's worker activity keeps it worked though its owner has not touched it, and the row
 // says when the worker's log was last written and which log; the client takes the later of the two.
-{
+section(async () => {
   const feeds = allFeeds();
   const minutesAgo = (m) => new Date(Date.parse(NOW) - m * 60000).toISOString();
   const project = feeds.projects.data.projects.find((c) => c.id === 'decision-oracle');
@@ -1474,10 +1565,10 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
   check('activity: a step that is not running shows no activity line', !line().length);
   clean('activity', p);
   p.close();
-}
+});
 
 // A CLI from before step kinds sends burn with no counts: a zero then reads as no estimate.
-{
+section(async () => {
   const feeds = allFeeds();
   const oracle = feeds.projects.data.projects.find((c) => c.id === 'decision-oracle');
   oracle.burn_to_finish = { claude_pct: [0, 0], codex_pct: [0, 0], basis: 'estimate' };
@@ -1488,10 +1579,10 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
     plan('claude')?.textContent === 'Claude no estimate' && plan('codex')?.textContent === 'Codex no estimate' &&
     p.q('[data-project-card="decision-oracle"] [data-burn-basis]')[0]?.textContent === 'No history yet', p.q('[data-project-card="decision-oracle"] [data-basis]')[0]?.textContent);
   clean('old CLI burn', p);
-}
+});
 
 // Daily burn says what the oracle CLI says it rests on, and never calls a short history 24 h.
-{
+section(async () => {
   const feeds = allFeeds();
   const [claude, codex] = feeds.projects.data.plans;
   Object.assign(claude, { burn_pct_per_day: null, burn_basis: 'collecting', burn_window_h: 24 });
@@ -1521,11 +1612,11 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
   check('burn: a feed with no burn_basis keeps the old wording',
     line('claude')?.textContent === 'Daily burn unavailable' && line('codex')?.textContent === '6% per day over 24 h');
   p.close();
-}
+});
 
 // The training-data drift check: current, failed, a missing report, a stale check and a stopped
 // feed each read as themselves with the reason, and no feed reads as no data.
-{
+section(async () => {
   const states = [
     ['current', (d) => { d.report.status = 0; d.report.changes = []; d.report.stale_recorded = []; },
       (c) => c.querySelector('[data-drift=current]') && /Current/.test(c.textContent) && /Duplex 0\.13\.1/.test(c.textContent) && !c.querySelector('[data-drift-items]')],
@@ -1556,11 +1647,11 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
   const n = await open(none, 'http://localhost/#drift');
   check('drift: no feed reads as no data yet', n.q('[data-card=drift] [data-nodata=drift]').length === 1 && /drift feed has not been received/.test(n.q('[data-card=drift]')[0]?.textContent ?? ''), n.q('[data-card=drift]')[0]?.textContent);
   clean('drift none', n);
-}
+});
 
 // The Copilot catalog: empty lists with no catalog state read as an unread catalog, not as zero
 // routed models, and a catalog state the proxy sends is shown.
-{
+section(async () => {
   const unread = proxyFeeds();
   const cred = unread.proxy.data.credentials.find((c) => c.id === 'copilot-main.json');
   cred.models = { routed: [], excluded: [], catalog: null };
@@ -1578,10 +1669,10 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
   clean('catalog', q);
   check('catalog: no script errors', p.errors.length === 0 && q.errors.length === 0, [...p.errors, ...q.errors].join('\n'));
   q.close();
-}
+});
 
 // Scenario 13: hostile names from the proxy are text.
-{
+section(async () => {
   const bad = '<img src=x onerror="window.__pwned=1">';
   const feeds = proxyFeeds();
   const c = feeds.proxy.data.credentials[1];
@@ -1595,10 +1686,10 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
   }
   check('hostile proxy: no script errors', p.errors.length === 0, p.errors.join('\n'));
   p.close();
-}
+});
 
 // Proxy management reads, ingress controls and stale edits.
-{
+section(async () => {
   let catalogReads = 0;
   const management = { writable: true, routes: {
     accounts: { providers: ['codex'], claude_subscription: false, accounts: [
@@ -1706,7 +1797,7 @@ const row = (p, id) => p.q(`[data-cred="${id}"]`)[0];
     && !lanAccount.matches(':disabled') && !lanPicker.matches(':disabled') && lan.q('[data-card=test-model] button:disabled').length === 1
     && !lan.posted.length);
   lan.close();
-}
+});
 
 // The Reviews pages: forge-review read through the console, the tiles from the reviews feed
 // (fixtures/reviews-feed.json, which the Rust tests check against what the console builds from
@@ -1742,7 +1833,7 @@ function reviewStub(extra = {}) {
 }
 
 // Scenario R1: configured and opened through ingress.
-{
+section(async () => {
   const stub = reviewStub();
   stub.answers['advisories?state=open'] = stub.fixture['/api/advisories'].filter((row) => row.state === 'open');
   const p = await open(reviewFeeds(), 'http://localhost/#reviews', false, undefined, undefined, null, {}, stub);
@@ -1973,10 +2064,10 @@ function reviewStub(extra = {}) {
   await p.tab('usage');
   check('reviews: the Security pages hide off Security', p.q('[data-subnav=security]')[0].hidden && !p.q('[data-subnav=usage]')[0].hidden);
   p.close();
-}
+});
 
 // A slow response from a previous selection cannot undo a newer review or advisory filter.
-{
+section(async () => {
   const stub = reviewStub();
   const p = await open(reviewFeeds(), 'http://localhost/#security/watch', false, undefined, undefined, null, {}, stub);
   const change = (selector, value) => {
@@ -2013,12 +2104,12 @@ function reviewStub(extra = {}) {
     ids('push') === '10' && p.q('[data-card=review-push] [data-incomplete]').length === 1);
   clean('reviews out of order', p);
   p.close();
-}
+});
 
 // Scenario R1b: a push's blast-radius pack in each state. Push 9 carries the live ready pack of
 // ha-ai-console push 52, and 8, 7, 6 and 5 the pending, retried, failed and unknown answers
 // (fixtures/forge-review-blast.json, which the Rust tests pass through the console).
-{
+section(async () => {
   const blastFx = fx('forge-review-blast.json');
   const stub = reviewStub();
   stub.fixture['/api/pushes/9/blast'] = { ...structuredClone(blastFx['/api/pushes/52/blast']), push: 9 };
@@ -2081,11 +2172,11 @@ function reviewStub(extra = {}) {
   check('blast: an unknown push keeps forge-review\'s reason, and its findings still show', label5 === 'Blast radius' && /push not found/.test(card()?.textContent)
     && p.q('[data-blast]').length === 0, card()?.textContent);
   clean('blast states', p);
-}
+});
 
 
 // Scenario R2: on the LAN the pages read and say why their controls are off.
-{
+section(async () => {
   const stub = reviewStub({ writable: false });
   const p = await open(reviewFeeds(), 'http://localhost/#reviews', false, undefined, undefined, null, {}, stub);
   await settle();
@@ -2098,10 +2189,10 @@ function reviewStub(extra = {}) {
   check('reviews LAN: a disabled control sends nothing', p.posted.length === 0, JSON.stringify(p.posted));
   check('reviews LAN: no script errors', p.errors.length === 0, p.errors.join('\n'));
   p.close();
-}
+});
 
 // Scenario R3: routes forge-review has not built yet say so, here and in the tiles.
-{
+section(async () => {
   const stub = reviewStub();
   for (const key of ['/api/learnings', '/api/advisories', '/api/scanners', '/api/scanners/rules', '/api/paths']) delete stub.fixture[key];
   const feeds = reviewFeeds();
@@ -2121,10 +2212,10 @@ function reviewStub(extra = {}) {
   clean('not yet', p);
   check('not yet: no script errors', p.errors.length === 0, p.errors.join('\n'));
   p.close();
-}
+});
 
 // Scenario R4: off, no token, stopped after a refusal.
-{
+section(async () => {
   const off = await open(allFeeds(), 'http://localhost/#reviews', false, undefined, undefined, null, {}, reviewStub({ status: { configured: false, key_set: false, stopped: null } }));
   check('reviews off: says the pages are off and names the options', off.q('[data-reviews=off]').length === 1 && /review_url/.test(off.text()) && off.q('[data-fresh]').length === 0 && off.doc.getElementById('fresh').hidden);
   off.close();
@@ -2148,10 +2239,10 @@ function reviewStub(extra = {}) {
   check('reviews stopped: the tiles keep the last reading', stopped.q('#pagetop [data-review-tile]').length === 4 && stub.read.length === 0);
   check('reviews stopped: no script errors', [off, nokey, stopped].every((x) => x.errors.length === 0), stopped.errors.join('\n'));
   stopped.close();
-}
+});
 
 // Scenario R5: hostile strings from forge-review are text.
-{
+section(async () => {
   const bad = '<img src=x onerror="window.__pwned=1">';
   const stub = reviewStub();
   stub.fixture['/api/pushes'][0].repo = bad;
@@ -2169,10 +2260,10 @@ function reviewStub(extra = {}) {
   await settle();
   check('hostile reviews: no element made from a name', p.q('img').length === 0 && p.dom.window.__pwned === undefined);
   p.close();
-}
+});
 
 // Projects and Questions use the same feed and play pending inbox events over its snapshot.
-{
+section(async () => {
   const prefix = '/api/hassio_ingress/TOKEN123/';
   const fixture = fx('projects.json');
   const inbox = fx('inbox.json');
@@ -2874,10 +2965,10 @@ function reviewStub(extra = {}) {
     /Open AI Console through Home Assistant/.test(refused.q(question('q-7f3a') + ' [role=alert]')[0].textContent) &&
     !refused.q('[data-answer-syncing]').length);
   refused.close();
-}
+});
 
 // Unconfirmed submissions, legacy feeds, session bindings and editor identity across feed changes.
-{
+section(async () => {
   const fixture = fx('projects.json');
   const feeds = allFeeds();
   const card = (id) => `[data-project-card="${id}"]`;
@@ -3153,10 +3244,10 @@ function reviewStub(extra = {}) {
   check('questions: the kept editor sends its draft', editing.posted.at(-1)?.body.own === 'Somewhere else' && editing.posted.at(-1).body.qid === 'q-open');
   check('oracle edge cases: no script errors', editing.errors.length === 0, editing.errors.join('\n'));
   editing.close();
-}
+});
 
 // A newer CLI may send a step status or project state this page does not know; it shows as waiting.
-{
+section(async () => {
   const newer = fx('projects.json');
   const hold = newer.projects.find((project) => project.id === 'hold');
   hold.state = 'parked';
@@ -3176,10 +3267,10 @@ function reviewStub(extra = {}) {
   clean('projects with an unknown state', p);
   check('projects with an unknown state: no script errors', p.errors.length === 0, p.errors.join('\n'));
   p.close();
-}
+});
 
 // The console's record of its inbox decides pendency and failures, not the CLI's feed.
-{
+section(async () => {
   const fixture = fx('projects.json');
   const feeds = allFeeds();
   const card = (id) => `[data-project-card="${id}"]`;
@@ -3231,12 +3322,12 @@ function reviewStub(extra = {}) {
     !q.q('[data-oracle-outcome]').length && !q.q('[data-oracle-results]').length, q.q('#view')[0].textContent);
   check('oracle record: no script errors', p.errors.length === 0 && q.errors.length === 0, [...p.errors, ...q.errors].join('\n'));
   q.close();
-}
+});
 
 // N1: a Down the CLI applied, then a console restored from a backup taken before it recorded the
 // item. The console serves the item decided from the CLI's ledger, so the page shows it done and
 // offers nothing to send again.
-{
+section(async () => {
   const feeds = allFeeds();
   const fixture = fx('projects.json');
   const card = (id) => `[data-project-card="${id}"]`;
@@ -3266,12 +3357,12 @@ function reviewStub(extra = {}) {
     again.q(card('decision-oracle'))[0].textContent);
   check('restored record: no script errors', p.errors.length === 0 && again.errors.length === 0, [...p.errors, ...again.errors].join('\n'));
   again.close();
-}
+});
 
 // The navigation: one row of six tabs, each with a row of pages that opens on its first; every page
 // the page had before the tabs were grouped stays on exactly one tab; the URL hash keeps the tab and
 // the page across a reload; the freshness strip shows each feed's state as a dot and an age bar.
-{
+section(async () => {
   const OLD_PAGES = ['projects', 'questions', 'usage', 'plans', 'routes', 'providers', 'quota', 'proxy-usage', 'accounts', 'client-keys',
     'config', 'logs', 'request-tester', 'review-learnings', 'review-rules', 'review-security', 'review-scanners'];
   const management = { writable: true, routes: {
@@ -3427,10 +3518,10 @@ function reviewStub(extra = {}) {
       (freshOf(t, 'drift')?.state === 'warn') === late && /the drift feed is/.test(why) === late && t.errors.length === 0, JSON.stringify(freshOf(t, 'drift')) + ' ' + why);
     t.close();
   }
-}
+});
 
 // A plan window's reading is stale on its card at the same age its feed reads late on the strip.
-for (const [ageS, late] of [[700, false], [1300, true]]) {
+for (const [ageS, late] of [[700, false], [1300, true]]) section(async () => {
   const f = allFeeds();
   const data = { ...fx('quota.json'), at: new Date((NOW_S - ageS) * 1000).toISOString() };
   f.quota = present(data);
@@ -3442,12 +3533,12 @@ for (const [ageS, late] of [[700, false], [1300, true]]) {
     claude.length > 0 && stale === (late ? claude.length : 0) && (freshOf(p, 'quota')?.state === 'warn') === late && p.errors.length === 0,
     stale + ' of ' + claude.length + ' stale, ' + JSON.stringify(freshOf(p, 'quota')));
   p.close();
-}
+});
 
 // The proxy key and the review token both empty, the feeds exactly as the server serves them after
 // the real pullers ran (fixtures/feeds-unset.json, checked against the server by a Rust test): one
 // notice line per option, no failure for any of its feeds, and their dots neutral.
-{
+section(async () => {
   const unsetFx = fx('feeds-unset.json');
   const both = await open({ ...allFeeds(), ...unsetFx.feeds }, 'http://localhost/#providers/quotas', false, unsetFx.cliproxy, undefined, null, {}, reviewStub({ status: unsetFx.reviews }));
   await settle();
@@ -3462,13 +3553,13 @@ for (const [ageS, late] of [[700, false], [1300, true]]) {
   check('unset: the reviews dot is neutral too', freshOf(both, 'reviews')?.state === 'unset' && both.q('#fresh .dot.bad').length === 0, JSON.stringify(freshOf(both, 'reviews')));
   check('unset: no script errors', both.errors.length === 0, both.errors.join('\n'));
   both.close();
-}
+});
 
 // The live feed of 2026-11-29 02:15 UTC (fixtures/projects-waiting.json, times moved to the checks'
 // clock, prose redacted): 49 questions, 6 open, one waiting step per open question naming its qid,
 // 17 blocked steps, and the owner's answer to one of the open questions on its way. Every place that
 // counts questions says 6, and Waiting on you counts each open question once.
-{
+section(async () => {
   const live = fx('projects-waiting.json');
   const openIds = live.questions.filter((q) => ['open', 'deferred'].includes(q.state)).map((q) => q.qid).sort();
   const syncing = openIds[0];
@@ -3523,11 +3614,11 @@ for (const [ageS, late] of [[700, false], [1300, true]]) {
   reconciled('live waiting', p);
   check('live waiting: no script errors', p.errors.length === 0, p.errors.join('\n'));
   p.close();
-}
+});
 
 // The waiting rule (oversight 4b): a step waits on the owner only when it is waiting and its title names
 // a question the feed has open or deferred, and then it counts as that question, once.
-{
+section(async () => {
   const rule = fx('projects.json');
   const oracleCard = rule.projects.find((c) => c.id === 'decision-oracle');
   oracleCard.steps.find((step) => step.title === 'Round 4 questions').title = 'Owner answers q-open: round 4';
@@ -3546,10 +3637,10 @@ for (const [ageS, late] of [[700, false], [1300, true]]) {
     p.q('[data-waiting-project="house-notes"] [data-waiting-question]').length === 1 && !p.q('[data-waiting-project="hold"]').length);
   check('waiting rule: no script errors', p.errors.length === 0, p.errors.join('\n'));
   p.close();
-}
+});
 
 // Explicit question links take precedence; old feeds still link by a token in the title.
-{
+section(async () => {
   const data = fx('projects.json');
   const steps = data.projects[0].steps;
   steps.push(
@@ -3572,10 +3663,10 @@ for (const [ageS, late] of [[700, false], [1300, true]]) {
   check('question links: linking steps does not increase the open question count', p.q('[data-waiting]')[0]?.dataset.waiting === '2');
   check('question links: no script errors', p.errors.length === 0, p.errors.join('\n'));
   p.close();
-}
+});
 
 // Owner wording belongs to this viewer; feed prose and recorded identities remain unchanged.
-for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerror=alert(1)>']) {
+for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerror=alert(1)>']) section(async () => {
   const owner = display_name || 'you';
   const data = fx('projects.json');
   const waiting = data.projects.find((p) => p.state === 'waiting');
@@ -3594,10 +3685,10 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
   const empty = await open({ ...allFeeds(), projects: present(data) }, 'http://localhost/#projects/cards', false, undefined, undefined, null, { display_name });
   check('owner: empty waiting card uses ' + owner, empty.q('[data-waiting]')[0]?.textContent.includes('Nothing waits on ' + owner + '.'));
   empty.close();
-}
+});
 
 // Native Antigravity quota groups remain independent of proxy and Claude/Codex feeds.
-{
+section(async () => {
   const native = fx('antigravity.json'); native.at = NOW;
   for (const tab of ['projects', 'plans', 'quota']) {
     const p = await open({ ...allFeeds(), antigravity: present(native) });
@@ -3619,7 +3710,7 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
   const stale = await open({ ...allFeeds(), antigravity: present(native) }, 'http://localhost/#projects/cards');
   check('native: stale weekly reading is marked', stale.q('[data-week^="antigravity/"]').every((e) => e.textContent.includes('Reading is old')));
   stale.close();
-}
+});
 
 // The procedure canvas (Projects, Procedures) on the procedure fixtures: a click is an act carrying the
 // hash the block shows, pending until the feed's results name its seq; a run's events animate the
@@ -3634,7 +3725,7 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
   const block = (p, id) => p.doc.querySelector(`.pc-node[data-step="${id}"]`);
   const scan = fx('procedures.json').procedures[0];
 
-  {
+  section(async () => {
     const branchDoc = fx('procedure-branches.json');
     const runs = { ...fixtureRuns, runs: [{
       id: 'test-branch-demo', procedure: 'branch-demo', mode: 'test', status: 'running', current: 'choose',
@@ -3661,9 +3752,9 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
     p.q('[data-dir=h]')[0].click();
     check('procedures: horizontal branch edges still start at separate handles', origin('true') !== origin('false') && p.errors.length === 0);
     p.close();
-  }
+  });
 
-  {
+  section(async () => {
     const docs = fx('procedure-children.json');
     const emptyRuns = { ...fixtureRuns, runs: [] };
     const p = await open(procFeeds(docs, emptyRuns), URL_, false, undefined, undefined, null, { writable: false });
@@ -3695,10 +3786,10 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
     check('procedures: an expanded unavailable child appears when its graph arrives', graphNames().join() === 'absent-sample');
     check('procedures: inspecting children sends no acts or layout writes', p.posted.length === 0 && p.errors.length === 0, p.errors.join('\n'));
     p.close();
-  }
+  });
 
   // Acts: the lock click, the pending mark, and the results that clear it.
-  {
+  section(async () => {
     const stub = {};
     const p = await open(procFeeds(), URL_, false, undefined, undefined, null, {}, null, stub);
     await sleep(40);
@@ -3743,10 +3834,10 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
     check('procedures: Approve posts the gate answer to api/oracle/answer', answer?.qid === 'q-4c1e' && answer.labels.join() === 'Approve', JSON.stringify(answer));
     check('procedures: acts: no script errors', p.errors.length === 0, p.errors.join('\n'));
     p.close();
-  }
+  });
 
   // A run opened mid-way replays its first events, then animates the rest from api/procedure/run to done.
-  {
+  section(async () => {
     const base = fixtureRuns.runs[0];
     const tail = [
       { seq: 10, t: '2026-11-17T08:00:31.000Z', event: 'step-end', step: 'review', stage: 4, stages: 5, source: 'gate', status: 'ok', input: {}, outputs: {}, exit: null, duration_ms: 500, stderr: '', edge: { to: 'publish', when: 'ok' } },
@@ -3783,10 +3874,10 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
     check('procedures: a finished run stops polling', polls === (await (async () => { const n = polls; await sleep(1300); return n; })()));
     check('procedures: animation: no script errors', p.errors.length === 0, p.errors.join('\n'));
     p.close();
-  }
+  });
 
   // Loading a finished real run shows its recorded path on the current definition.
-  {
+  section(async () => {
     const archived = { id: 'archived-sample', procedure: 'estate-scan', mode: 'real', status: 'done', events: [],
       definition_sha256: 'previous-definition', started_at: '2026-11-16T08:00:00Z', updated_at: '2026-11-16T08:02:00Z',
       trail: [{ step: 'hosts', at: '2026-11-16T08:01:00Z', result: 'ok' },
@@ -3810,10 +3901,10 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
     pick('');
     check('procedures: history returns to the current run', p.q('[data-gate=review]').length === 1 && p.errors.length === 0);
     p.close();
-  }
+  });
 
   // Auto: horizontal while the stages fit the canvas at 80%, vertical once they do not.
-  {
+  section(async () => {
     const p = await open(procFeeds(), URL_, false, undefined, undefined, null, {}, null, {});
     await sleep(40);
     const canvas = p.q('[data-canvas]')[0];
@@ -3833,10 +3924,10 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
     await sleep(20);
     check('procedures: Horizontal overrides Auto', !canvas.classList.contains('vert') && p.q('[data-dir-why]')[0].textContent === '');
     p.close();
-  }
+  });
 
   // A dragged block's place is saved in the console a second after the drag and reloads on another page.
-  {
+  section(async () => {
     const stub = {};
     const p = await open(procFeeds(), URL_, false, undefined, undefined, null, {}, null, stub);
     await sleep(40);
@@ -3861,9 +3952,9 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
     check('procedures: a saved layout reloads', at(block(again, 'publish')).join() === moved.join(), JSON.stringify(at(block(again, 'publish'))));
     check('procedures: layout: no script errors', again.errors.length === 0, again.errors.join('\n'));
     again.close();
-  }
+  });
 
-  {
+  section(async () => {
     const stub = {};
     const feeds = procFeeds(undefined, { ...fixtureRuns, runs: [] });
     const p = await open(feeds, URL_, false, undefined, undefined, null, {}, null, stub);
@@ -3983,11 +4074,11 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
       && readOnly.q('[data-note-add], [data-note-edit], [data-note-delete], [data-note-paste], [data-layout-undo], [data-arrange], [data-dir]').every((b) => b.disabled)
       && readOnly.posted.length === 0);
     readOnly.close();
-  }
+  });
 
   // On a phone a block's header drags the block: a touch gesture that starts there is no tab swipe,
   // while one that starts elsewhere on the page still is.
-  {
+  section(async () => {
     const p = await open(procFeeds(), URL_, false, undefined, undefined, null, {}, null, {});
     await sleep(40);
     const w = p.dom.window;
@@ -4012,11 +4103,11 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
     check('procedures: a swipe that starts off the canvas still changes tab', w.location.hash !== '#projects/procedures' && w.location.hash.startsWith('#projects/'), w.location.hash);
     check('procedures: swipe: no script errors', p.errors.length === 0, p.errors.join('\n'));
     p.close();
-  }
+  });
 
   // A test of a procedure that takes args asks for them first, prefilled from its newest run, and
   // sends them beside the mode; one that takes none starts at once.
-  {
+  section(async () => {
     const idle = { ...fixtureRuns, runs: [] };
     const acts = (p) => p.posted.filter((x) => x.path.endsWith('/api/procedure/act')).map((x) => x.body);
     const p = await open(procFeeds(undefined, idle), URL_, false, undefined, undefined, null, {}, null, {});
@@ -4125,10 +4216,10 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
     check('procedures: picking a choice enables Start', !go.disabled);
     check('procedures: arg choices: no script errors', [c, e].every((x) => x.errors.length === 0), [c, e].flatMap((x) => x.errors).join('\n'));
     e.close();
-  }
+  });
 
   // Failure controls use the installed file hash and ask for explicit rehearsal args.
-  {
+  section(async () => {
     const doc = fx('procedures.json');
     doc.procedures[0].args.scope.choices = ['all', 'lan'];
     const idle = { ...fixtureRuns, runs: [] };
@@ -4222,9 +4313,9 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
     check('procedures: a failure rehearsal with no declared args sends an empty map without prompting', !q.q('[data-failure-args]').length
       && JSON.stringify(qStub.acts?.[0].args) === '{"retry":false,"mode":"continue","test_args":{}}', JSON.stringify(qStub.acts?.[0]));
     q.close();
-  }
+  });
 
-  {
+  section(async () => {
     const doc = fx('procedures.json');
     const history = fx('procedure-versions.json');
     const idle = { ...fixtureRuns, runs: [] };
@@ -4326,12 +4417,12 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
       !!q.q('[data-version-diff]')[0] && !q.q('[data-load-history]').length && !q.q('[data-propose-revert]').length
       && q.q('[data-revert-proposals] button').every((button) => button.disabled) && !reader.acts?.length);
     q.close();
-  }
+  });
 
   // A deploy while the page is open: a poll that names another build reloads the page, once per
   // build; while the args form is open the page keeps what was typed, says a new version is live,
   // and reloads on the first poll after the form is gone.
-  {
+  section(async () => {
     const live = (p) => { const e = p.q('[data-build-notice]')[0]; return e && !e.hidden ? e.textContent : ''; };
     const poll = async (p) => { await p.dom.window.__aiConsole.load(); await sleep(20); };
     const p = await open(allFeeds());
@@ -4366,13 +4457,13 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
     check('build: once the input is gone, the next poll reloads', q.dom.window.__reloads === 1, String(q.dom.window.__reloads));
     check('build: mid-input: no script errors', q.errors.length === 0, q.errors.join('\n'));
     q.close();
-  }
+  });
 }
 
 // Back after the app was hidden: the page's own reading is 25 minutes old, and the add-on answers
 // HTTP 401 until Home Assistant renews the ingress session. The gap is the page's, so no source is
 // called late for it; a 401 is retried before the page says the add-on did not answer.
-{
+section(async () => {
   const feeds = allFeeds();
   const p = await open(feeds);
   const w = p.dom.window;
@@ -4430,11 +4521,11 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
   q.dom.window.__aiConsole.tick();
   check('behind: a source late at the last answer is still named', q.q('#notice [data-notice]').map((e) => e.dataset.notice).join() === 'projects', notice(q));
   q.close();
-}
+});
 
 // The first-run card: shown while setup is open, driven from the console's answers, and never on an
 // install whose setup is not open.
-{
+section(async () => {
   const wait = () => new Promise((r) => setTimeout(r, 30));
   const state = { open: true, owner: 'none', allowed: [], services: [], refused: [
     { address: '192.0.2.40', wanted: ['answers', 'projects', 'quota'], count: 3, at: NOW }] };
@@ -4496,7 +4587,40 @@ for (const display_name of ['Alex Chen', 'Zoë Rivera', null, '<img src=x onerro
   await wait();
   check('setup: without word on the user\'s groups the card says why and offers nothing', /2026\.11/.test(unknown.doc.getElementById('setup').textContent) && !unknown.doc.querySelector('#setup button'));
   unknown.close();
+});
+
+async function runSection(index) {
+  failures = 0;
+  lines = [];
+  try { await sections[index](); } catch (e) { check(`section ${index + 1} of ${sections.length} ran to its end`, false, String(e?.stack || e)); }
+  return { index, failures, lines };
 }
 
-console.log(failures ? `${failures} check(s) failed` : 'all page checks passed');
-process.exit(failures ? 1 : 0);
+if (process.send) {
+  process.on('message', async (index) => process.send(await runSection(index)));
+  process.send({ ready: true });
+} else {
+  const total = sections.length;
+  let next = 0, done = 0, failed = 0, checks = 0;
+  await Promise.all(Array.from({ length: Math.min(total, 8, 2 * availableParallelism()) }, () => new Promise((resolve) => {
+    const child = fork(fileURLToPath(import.meta.url));
+    let working = false;
+    child.on('message', (result) => {
+      if (!result.ready) {
+        working = false;
+        done += 1;
+        failed += result.failures;
+        checks += result.lines.length;
+        console.log(result.lines.join('\n'));
+      }
+      if (next < total) { working = true; child.send(next++); } else child.kill();
+    });
+    child.on('exit', (code, signal) => {
+      if (working) console.log(`FAIL a section's process ended early (${signal ?? code})`);
+      resolve();
+    });
+  })));
+  if (done !== total) { failed += total - done; console.log(`FAIL ${total - done} of ${total} sections did not finish`); }
+  console.log(failed ? `${failed} check(s) failed` : `all ${checks} page checks passed`);
+  process.exitCode = failed ? 1 : 0;
+}

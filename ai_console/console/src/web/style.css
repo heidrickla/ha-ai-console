@@ -123,6 +123,8 @@ details summary { cursor: pointer; color: var(--dim); font-size: var(--fs-md); m
 .dot { margin-right: 5px; }
 .call-strip { width: 238px; margin: 0; }
 .daily-usage > .bar { max-width: 160px; }
+/* A model past the series palette. */
+.f-dim { --fill: var(--dim); --fill-glow: none; }
 /* Model proxy: quota rows and usage. */
 [data-summary] .seg > .bar { margin: 0; }
 .qhead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin-bottom: var(--sp-3); }

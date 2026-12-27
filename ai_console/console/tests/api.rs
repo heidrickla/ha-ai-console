@@ -17,6 +17,41 @@ fn a_push_from_a_listed_source_is_stored() {
 }
 
 #[test]
+fn any_model_name_is_kept_as_sent() {
+    let r = rig("model-names");
+    for model in [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6",
+        "claude-opus-5-6[1m]",
+        "claude-new-9",
+    ] {
+        let mut meter = fixture_json("meter.json");
+        for list in ["hourly", "by_model", "records"] {
+            meter[list][0]["model"] = json!(model);
+        }
+        let mut routes = fixture_json("routes.json");
+        routes["events"][0]["model"] = json!(model);
+        for (feed, doc) in [("meter", &meter), ("routes", &routes)] {
+            let reply = post(&r, feed, &doc.to_string(), workstation());
+            assert_eq!(reply.status, 204, "{model} {feed}: {}", text(&reply));
+        }
+        let feeds = json(&get(&r, "/api/feeds"));
+        for list in ["hourly", "by_model", "records"] {
+            assert_eq!(feeds["feeds"]["meter"]["data"][list], meter[list]);
+        }
+        let events = &feeds["feeds"]["routes"]["data"]["events"];
+        assert!(
+            events
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|e| e["model"] == model),
+            "{model}: {events}"
+        );
+    }
+}
+
+#[test]
 fn projects_uses_the_push_rules_and_survives_restart() {
     let r = rig("projects");
     let mut doc = fixture_json("projects.json");
@@ -112,7 +147,7 @@ fn routes_body(at: i64, events: &[(&str, i64, bool)]) -> String {
         .iter()
         .map(|(id, t, ok)| {
             json!({"id": id, "t": ai_console::clock::format_rfc3339(*t), "caller": "delegate",
-                   "route": "claude", "model": "claude-opus-5-5", "ok": ok})
+                   "route": "claude", "model": "claude-opus-5-6", "ok": ok})
         })
         .collect();
     json!({"v": 1, "at": ai_console::clock::format_rfc3339(at), "source": "workstation", "events": evs}).to_string()
